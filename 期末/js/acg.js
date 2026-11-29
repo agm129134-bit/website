@@ -319,82 +319,23 @@
     // 記住開場動畫的時間軸，重複進入頁面時可以先還原
     let acgIntroTl = null;
 
-    // ===== 捲動進場動畫（GSAP ScrollTrigger，雙向）=====
-    // 往下捲進入：從下方淡入上滑；往上捲回來：從上方淡入下滑；離開畫面就重設成隱藏，下次進入再播。
-    // 只用 JS 把元素設成透明（不寫在 CSS），所以 GSAP 沒載入或使用者開了「減少動態效果」時內容照常顯示。
-    const REVEAL_Y = 24;
-    const reducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // ===== 捲動進場動畫（雙向，共用 js/scroll-reveal.js 的 window.ScrollReveal）=====
     let acgScrollCtx = null;      // 主頁面的 gsap.context，SPA 重新進入時先 revert 再重建
-    let scrollTriggerLoading = null;
-
-    // 從首頁無縫換頁進來時 acg.html 的 <script> 不會執行，所以缺 ScrollTrigger 就從本地補載一次
-    function ensureScrollTrigger() {
-        if (typeof ScrollTrigger !== "undefined") return Promise.resolve(true);
-        if (!scrollTriggerLoading) {
-            scrollTriggerLoading = new Promise((resolve) => {
-                const s = document.createElement("script");
-                s.src = "js/vendor/ScrollTrigger.min.js";
-                s.onload = () => resolve(typeof ScrollTrigger !== "undefined");
-                s.onerror = () => { scrollTriggerLoading = null; resolve(false); };
-                document.head.appendChild(s);
-            });
-        }
-        return scrollTriggerLoading;
-    }
-
-    // dir = 1 從下方進場，-1 從上方進場
-    const playIn = (els, dir) => {
-        els = els.filter((el) => !el._stSkip || (el._stSkip = false));
-        if (els.length) gsap.fromTo(els, { opacity: 0, y: REVEAL_Y * dir },
-            { opacity: 1, y: 0, duration: 0.6, ease: "power2.out", stagger: 0.08, overwrite: true });
-    };
-    const hide = (els, dir) => gsap.set(els, { opacity: 0, y: REVEAL_Y * dir, overwrite: true });
-
-    // 一組元素捲到時依序進場；scroller 省略 = 整個視窗。
-    // hideAll=false 用在 Vue 新產生的卡片：已在畫面內的不藏也不重播，只藏畫面外的
-    function revealBatch(els, scroller, hideAll = true) {
-        if (!els.length) return;
-        els.forEach((el) => {
-            el._stBound = true;
-            if (hideAll || !inView(el, scroller)) hide([el], 1);
-            else el._stSkip = true; // 建立觸發器時會立刻觸發 onEnter，略過這一次
-        });
-        ScrollTrigger.batch(els, {
-            scroller,
-            start: "top 92%",
-            end: "bottom 8%",
-            onEnter: (b) => playIn(b, 1),
-            onEnterBack: (b) => playIn(b, -1),
-            onLeave: (b) => hide(b, -1),
-            onLeaveBack: (b) => hide(b, 1)
-        });
-    }
-
-    function inView(el, scroller) {
-        const r = el.getBoundingClientRect();
-        const box = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-        return r.bottom > box.top && r.top < box.bottom;
-    }
-
-    // 保險：畫面內若有卡片停在透明（例如 Modal 隱藏時量到錯誤位置），直接補播
-    function rescueVisible(els, scroller) {
-        const stuck = els.filter((el) => inView(el, scroller) && !gsap.isTweening(el) && +getComputedStyle(el).opacity < 1);
-        if (stuck.length) playIn(stuck, 1);
-    }
 
     async function initAcgScrollReveal() {
         if (acgScrollCtx) { acgScrollCtx.revert(); acgScrollCtx = null; }
-        if (typeof gsap === "undefined" || reducedMotion() || !(await ensureScrollTrigger())) return;
-        gsap.registerPlugin(ScrollTrigger);
+        const SR = window.ScrollReveal;
+        if (!SR || !(await SR.ready())) return;
+        SR.prune(); // 從首頁換頁過來時，收藏列表留下的觸發器已沒用
 
         acgScrollCtx = gsap.context(() => {
             // 四大核心卡片：依序進場
-            revealBatch(gsap.utils.toArray("#acgFeaturesSection .acg-feature-card"));
+            SR.batch(gsap.utils.toArray("#acgFeaturesSection .acg-feature-card"));
             // 觀看紀錄與放送表：只動 section 本身，裡面晚到的動態卡片不受影響（不會卡在透明）
             const grid = document.getElementById("bangumiAnimeGrid");
             [document.getElementById("acgWatchHistorySection"), grid && grid.closest("section")]
                 .filter(Boolean)
-                .forEach((sec) => revealBatch([sec]));
+                .forEach((sec) => SR.batch([sec]));
         });
 
         // 觀看紀錄 / 放送表資料晚到會改變頁面高度，重新計算觸發位置
@@ -418,11 +359,12 @@
         const modal = document.getElementById("gameHubModal");
         if (!modal || modal.dataset.stBound) return;
         modal.dataset.stBound = "true";
+        const SR = window.ScrollReveal;
 
         // Vue 掛載時會重建 Modal 內容，所以每次都重新查網格元素，不能先存起來
         const gridEl = () => document.getElementById("gameHubGridContainer");
         const cards = () => gsap.utils.toArray(gridEl().children);
-        const refresh = () => { ScrollTrigger.refresh(); rescueVisible(cards(), modal); };
+        const refresh = () => { ScrollTrigger.refresh(); SR.rescue(cards(), modal); };
         let started = false;
         // Modal 淡入時 Vue 可能還在重繪卡片，所以第一次先藏整個網格容器，等 shown 再換成逐張卡片進場（避免閃一下）
         modal.addEventListener("show.bs.modal", () => {
@@ -435,15 +377,16 @@
             // 加進主頁面的 context，SPA 換頁 revert 時一起清掉
             acgScrollCtx.add(() => {
                 gsap.set(gridEl(), { clearProps: "opacity" });
-                revealBatch(cards(), modal);
+                SR.batch(cards(), { scroller: modal });
             });
             let t = 0;
             new MutationObserver(() => {
                 clearTimeout(t);
                 t = setTimeout(() => {
                     if (!acgScrollCtx) return;
-                    const fresh = cards().filter((el) => !el._stBound);
-                    if (fresh.length) acgScrollCtx.add(() => revealBatch(fresh, modal, false));
+                    SR.prune(); // 被 Vue 移除的舊卡片，觸發器一併清掉
+                    const fresh = cards().filter((el) => !el._srBound);
+                    if (fresh.length) acgScrollCtx.add(() => SR.batch(fresh, { scroller: modal, hideAll: false }));
                     refresh();
                 }, 50);
             }).observe(gridEl(), { childList: true });
