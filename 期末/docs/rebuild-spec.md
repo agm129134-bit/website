@@ -15,7 +15,7 @@
 【硬性限制】
 1. 後端：Node.js（20 以上）原生 http 模組寫 server.js，不用 Express；唯一的 npm 依賴是 nedb-promises。
 2. 資料庫：NeDB（data/*.db），密碼用 crypto.scrypt 加鹽雜湊，不准存明文。
-3. 前端：原生 HTML + Bootstrap 5.3.3 + Bootstrap Icons + GSAP 3.12.5（CDN），遊戲專區用 Vue 3（js/vendor/vue.global.prod.js）。
+3. 前端：原生 HTML + Bootstrap 5.3.3 + Bootstrap Icons + GSAP 3.12.5（主頁與 ACG 頁用本地 js/vendor/gsap.min.js + ScrollTrigger.min.js，登入頁仍用 CDN），遊戲專區用 Vue 3（js/vendor/vue.global.prod.js）。
 4. 不使用 localStorage 存使用者資料；登入者資料一律存伺服器（NeDB），訪客只存 sessionStorage。
    唯一例外：「記住登入狀態 30 天」的 token。
 5. 原始碼裡不能寫死任何個人帳號、密碼或個資；預設帳號一律叫 guest；擁有者帳號只從環境變數 OWNER_USER 讀。
@@ -158,6 +158,7 @@
 - 搜尋（標題、網址、描述、標籤），按 `/` 聚焦；搜尋框放在直覺的位置。標籤晶片篩選（去掉前後空白）。
 - 排序：最新、最多點擊、標題 A–Z、置頂優先；**任何排序都先排置頂**。預設排序與預設分類存在伺服器，重整後保留。
 - 網格 ⟷ 列表切換（GSAP 平順動畫，不能卡、不能跑版）。
+- **收藏列表雙向捲動進場**（共用 `js/scroll-reveal.js`，見 6.4）：動畫套在外層 `.bookmark-col`，不碰卡片本身的 hover / 3D 傾斜 / 勾選樣式，結束 `clearProps`。`renderBookmarks()` 每次都重建全部卡片，所以每次重繪呼叫 `ScrollReveal.group("bookmarks", cols)`：先 kill 上一次的全部觸發器，再替新卡片建立；畫面內的卡片直接顯示、不重播，畫面外的才藏起來等捲到。分類、搜尋、排序、批次模式、新增刪除編輯、格狀/列表切換都走同一條路。列表模式封面高度不固定，整個容器只掛一個 capture 的圖片 `load` 監聽，防抖後 `ScrollTrigger.refresh()`（不要每張卡片各掛觀察器）。
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
 - 匯出/匯入 JSON（匯入要驗證欄位型別，0 筆不能顯示成功）。
@@ -187,6 +188,7 @@
 - **沉浸小說閱讀器**：只要日本小說（小説家になろう syosetu API、カクヨム kakuyomu），不要中國小說；可上傳 EPUB/TXT（存 IndexedDB），「搜尋結果」與「自行上傳」分開，上傳的書點了直接開不要再去搜尋；主題羊皮紙 / 純白 / 暗黑三種下的文字、按鈕、關閉鈕都要看得清楚；A-/A+ 字級；章節切分要濾掉正文句（長度 > 40 或句中有。，；且「第X章」後沒接分隔符）。
 - **立體書架（漫畫、小說共用設計）**：不要預設陳列；收藏直接放進書架，不放主頁圖書館；滑鼠滑過書本有 3D 抽書起伏＋相鄰琴鍵波浪＋書本打開的感覺（不要右邊書籤）；書本要排成一直線；**畫面右下角固定一個垃圾桶**，把書拖進去刪除，放開處出現慢速灰燼粉末特效；垃圾桶只在漫畫/小說書架待命畫面顯示，進閱讀器（瀑布流、正文、目錄）就隱藏；書架跨裝置同步。
 - **遊戲專區（Vue 3）**：預設卡片每個帳號都有，個人新增的卡片各自獨立存 `games.db`；點進 wiki 的介面 RWD 要做好；功能列縮放樣式跟動畫區一樣（小圓球）。預設卡片見 `api/game-defaults.js`，至少包含：Chaldea 迦勒底、Mooncell FGO Wiki、GameKee 魔法紀錄（gamekee.com/mfme）、game8 madoka-exedra、AstroDX 譜面資源庫（adxdls.saop.cc，用來試聽/下載 maimai 譜面）、bilibili fx-simple 小遊戲、「強風大背頭」（itch.io，說明寫節奏獨立小遊戲；會拒絕 iframe 的要 `openInNewTab`）。不要原神、星穹鐵道。
+- **捲動進場動畫（GSAP ScrollTrigger，雙向，共用模組 `js/scroll-reveal.js`）**：`index.html` 與 `acg.html` 都從本地 `js/vendor/gsap.min.js` + `js/vendor/ScrollTrigger.min.js`（固定 3.12.5）＋ `js/scroll-reveal.js` 載入；SPA 換頁進來缺 ScrollTrigger 時 `ScrollReveal.ready()` 會補載。對外介面 `window.ScrollReveal`：`ready()`、`enabled()`、`batch(els, {scroller, hideAll})`、`group(name, els)`（重繪用：先清掉同名上一批觸發器）、`prune()`（清掉元素已不在頁面上的觸發器）、`rescue()`、`verify()`。往下捲進入畫面從下方淡入上滑（y 24→0），往上捲回來從上方淡入下滑（y -24→0），離開畫面用 `gsap.set` 重設成隱藏、下次進入再播；進出場線離畫面上下緣 40px。每個元素一個 ScrollTrigger，用 `onToggle` 依「當下」`isActive` 決定：離開立即重設，進場收集到下一個 tick 一起播（stagger，播前再確認仍在範圍內）。**不要用 `ScrollTrigger.batch`**：它把 onEnter/onLeave 分類排隊後分批執行，大跳躍捲動或 refresh 時同一張卡片可能同時排到兩種，最後執行的那個蓋掉正確狀態，卡片會在畫面內被藏起來。另外每次全域 refresh 後 `verify()` 抽查以視窗捲動的觸發器，位置偏差 > 60px 就個別 `st.refresh()`（實測偶爾會整批偏掉一個捲動距離）。進場 `fromTo` + `overwrite: true`，0.6s，結束 `clearProps`。ACG 頁套用在四張核心功能卡、「最近觀看紀錄」與「每週放送表」（只動 section 本身，資料晚到時 refresh）、遊戲專區 Modal 卡片（scroller 是 `.modal`；第一次打開時先藏整個網格避免閃爍；Vue 過濾/新增刪除後先 `prune()` 再替新卡片補掛觸發器，畫面內的直接顯示不重播）。透明度只由 JS 設定（不寫在 CSS），`prefers-reduced-motion` 開啟或 GSAP/ScrollTrigger 載入失敗時不做動畫、內容直接顯示；SPA 重進 ACG 頁時用 `gsap.context().revert()` 清掉舊觸發器。
 - **自訂來源規則**：動畫（Kazumi 規則 JSON 格式，可參考「Kazumi 自定義規則懶人版」）、漫畫、小說都能自訂；主頁外面也有入口按鈕；提供「給 AI 的規則生成指令」讓使用者複製去叫別的 AI 產生規則 JSON；規則記錄 owner，登出清除。
 
 ### 6.5 音樂庫（動態島）

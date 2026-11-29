@@ -1459,6 +1459,23 @@ window.resetAllFilters = function () {
   );
 };
 
+// 收藏列表的雙向捲動進場：動畫套在外層 .bookmark-col，不碰卡片本身的 hover / 勾選樣式。
+// 沒載入 scroll-reveal.js、GSAP，或開了「減少動態效果」時什麼都不做，卡片照常顯示。
+function revealBookmarkCols(cols) {
+  if (!window.ScrollReveal) return;
+  window.ScrollReveal.group("bookmarks", cols);
+  // 列表模式封面高度不固定，圖片晚到會改變卡片位置：整個容器只掛一個 load 監聽（capture），防抖後重算一次
+  const container = document.getElementById("bookmarkContainer");
+  if (container && !container._srImgBound && window.ScrollReveal.enabled()) {
+    container._srImgBound = true;
+    let t = 0;
+    container.addEventListener("load", () => {
+      clearTimeout(t);
+      t = setTimeout(() => ScrollTrigger.refresh(), 200);
+    }, true);
+  }
+}
+
 // 收藏卡片生成渲染
 // （首頁最核心的畫面函式）
 // 做法：取得篩選排序後的書籤 -> 清空容器 -> 每筆書籤組出一張卡片的 HTML 字串（template literal）-> 塞進容器。
@@ -1501,6 +1518,7 @@ function renderBookmarks(skipAnimation = false) {
     }
 
     container._renderedIds = new Set();
+    revealBookmarkCols([]); // 清掉舊卡片的捲動觸發器
     return;
   }
 
@@ -1713,6 +1731,10 @@ function renderBookmarks(skipAnimation = false) {
   const viewChanged = container._renderedView !== state.viewMode;
   container._renderedIds = new Set(items.map((it) => it.id));
   container._renderedView = state.viewMode;
+
+  // 雙向捲動進場（js/scroll-reveal.js）：每次重繪都是全新的卡片，舊觸發器整批清掉再替新卡片建立；
+  // 畫面內的卡片直接顯示不重播，畫面外的等捲到再進場
+  revealBookmarkCols(Array.from(container.children));
 
   if (!skipAnimation && typeof gsap !== "undefined") {
     const cols = container.children;
