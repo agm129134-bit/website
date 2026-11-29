@@ -45,43 +45,33 @@
       })();
     </script>
 
-    <!-- 【外部 CSS 1】Bootstrap 5.3：提供格線(row/col)、按鈕、彈窗(modal)等現成樣式，整頁版面幾乎都靠它 -->
+    <!-- 【第三方 CSS 1，已放本地 css/vendor/】Bootstrap 5.3：提供格線(row/col)、按鈕、彈窗(modal)等現成樣式，整頁版面幾乎都靠它 -->
     <!-- Bootstrap 5.3 CSS -->
 
     <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      href="css/vendor/bootstrap.min.css"
       rel="stylesheet"
     />
 
-    <!-- 【外部 CSS 2】Bootstrap Icons：圖示字型，頁面上的 <i class="bi bi-..."> 都是用它顯示 -->
+    <!-- 【第三方 CSS 2，已放本地 css/vendor/】Bootstrap Icons：圖示字型，頁面上的 <i class="bi bi-..."> 都是用它顯示 -->
     <!-- Bootstrap Icons -->
 
     <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      href="css/vendor/bootstrap-icons.min.css"
       rel="stylesheet"
     />
 
-    <!-- 【外部字型】Google Fonts：Inter(英文)與 Noto Sans TC(繁體中文)；preconnect 是預先連線以加快載入 -->
-    <!-- Google Fonts: Inter & Noto Sans TC -->
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- 【字型】不再載入 Google Fonts：中文改用系統字型（css/style.css 的 font-family 堆疊：微軟正黑體 / 蘋方），不連外部網站 -->
 
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
     <link rel="stylesheet" href="css/style.css?v=20261114_fix2" />
 
-    <!-- 【外部 JS】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
+    <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
 
-    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="js/vendor/jszip.min.js"></script>
   </head>
 
   <body class="bg-light">
@@ -5211,7 +5201,7 @@
 <!-- 【頁尾腳本載入區】以下 script 放在 body 最後面，等 HTML 都畫好才載入，才找得到前面的元素。順序有意義：先載函式庫，最後才載我們自己的 JS。 -->
 <!-- Bootstrap 5.3 Bundle JS -->
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/vendor/bootstrap.bundle.min.js"></script>
 
     <!-- 【外部 JS】Bootstrap Bundle 內含 Popper，讓 modal、下拉選單、頁籤、折疊等元件能運作 -->
     <!-- GSAP 3 物理動態引擎 (微互動與流暢彈入動畫) -->
@@ -5224,10 +5214,10 @@
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
     <script>if (typeof gsap !== "undefined") gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => { gsap.globalTimeline.timeScale(20); return () => gsap.globalTimeline.timeScale(1); });</script>
 
-    <!-- 【外部 JS】hls.js：讓 Chrome/Edge 能播放 .m3u8 (HLS) 串流影片，動漫播放器需要 -->
+    <!-- 【第三方 JS，本地 js/vendor/，固定 1.7.4】hls.js：讓 Chrome/Edge 能播放 .m3u8 (HLS) 串流影片，動漫播放器需要 -->
     <!-- Hls.js for native m3u8 playback in Chrome/Edge -->
 
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <script src="js/vendor/hls.min.js"></script>
 
     <!-- 【我們自己的 JS】app.js：收藏的新增/編輯/刪除/搜尋/篩選/渲染、登入與個人資料、深色模式、靈動島音樂等主程式；
          acg.js：Bangumi 同步、新番時刻表、Kazumi 播放器與彈幕、漫畫與小說閱讀器；

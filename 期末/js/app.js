@@ -10256,7 +10256,7 @@ function splitTextIntoParagraphs(text) {
 
 // EPUB 電子書解析
 // EPUB 其實是一個 zip 壓縮檔，裡面是很多 xhtml 章節檔。做法：
-// 1) 沒載入 JSZip 套件就動態從 CDN 插入 <script> 載入；2) 解壓、挑出 html 檔（排除封面）並依檔名「自然排序」；
+// 1) 沒載入 JSZip 套件就動態插入本地 js/vendor/jszip.min.js 載入；2) 解壓、挑出 html 檔（排除封面）並依檔名「自然排序」；
 // 3) 每個檔用 DOMParser 解析，標題取 h1~h3/title，段落取所有 <p>。
 async function parseAndLoadEpubBook(file, bookTitle) {
   if (typeof JSZip === "undefined") {
@@ -10268,14 +10268,14 @@ async function parseAndLoadEpubBook(file, bookTitle) {
     try {
       await new Promise((resolve, reject) => {
         const s = document.createElement("script");
-        s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+        s.src = "js/vendor/jszip.min.js";
         s.onload = resolve;
         s.onerror = reject;
         document.head.appendChild(s);
       });
     } catch (e) {
       showToast(
-        "載入 EPUB 解析器失敗，請確認網路！",
+        "載入 EPUB 解析器失敗，請重新整理頁面再試！",
         "bi-x-circle text-danger",
       );
 
