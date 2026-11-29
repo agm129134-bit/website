@@ -343,11 +343,8 @@
             const el = document.getElementById(id);
             if (!el || el.dataset.stRefreshBound) return;
             el.dataset.stRefreshBound = "true";
-            let t = 0;
-            new MutationObserver(() => {
-                clearTimeout(t);
-                t = setTimeout(() => ScrollTrigger.refresh(), 150);
-            }).observe(el, { childList: true, subtree: true });
+            // refreshSoon：防抖，捲動中先不重算，等捲動停止再 refresh
+            new MutationObserver(() => SR.refreshSoon()).observe(el, { childList: true, subtree: true });
         });
 
         initGameHubScrollReveal();
@@ -364,7 +361,8 @@
         // Vue 掛載時會重建 Modal 內容，所以每次都重新查網格元素，不能先存起來
         const gridEl = () => document.getElementById("gameHubGridContainer");
         const cards = () => gsap.utils.toArray(gridEl().children);
-        const refresh = () => { ScrollTrigger.refresh(); SR.rescue(cards(), modal); };
+        // refresh 結束後 scroll-reveal.js 會依實際位置校正，畫面內的卡片不會卡在透明
+        const refresh = () => ScrollTrigger.refresh();
         let started = false;
         // Modal 淡入時 Vue 可能還在重繪卡片，所以第一次先藏整個網格容器，等 shown 再換成逐張卡片進場（避免閃一下）
         modal.addEventListener("show.bs.modal", () => {
@@ -387,7 +385,7 @@
                     SR.prune(); // 被 Vue 移除的舊卡片，觸發器一併清掉
                     const fresh = cards().filter((el) => !el._srBound);
                     if (fresh.length) acgScrollCtx.add(() => SR.batch(fresh, { scroller: modal, hideAll: false }));
-                    refresh();
+                    SR.refreshSoon(50);
                 }, 50);
             }).observe(gridEl(), { childList: true });
         });
