@@ -11,9 +11,9 @@
     <link rel="shortcut icon" href="favicon.ico">
     <!-- 外部資源：Bootstrap（版面與元件）、Bootstrap Icons（圖示）、GSAP（淡入動畫），以及專案自己的 css/style.css -->
     <!-- Bootstrap 5.3 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/vendor/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <!-- GSAP 3 專業動態庫 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
@@ -31,7 +31,7 @@
             align-items: center;
             justify-content: center;
             padding: 32px 16px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
         }
 
         .login-card {
@@ -431,7 +431,7 @@
 
     <!-- Bootstrap 的 JS（彈窗、Toast 需要它）；下面是本頁自己的邏輯 -->
     <!-- Bootstrap 5.3 JS Bundle -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/vendor/bootstrap.bundle.min.js"></script>
 
     <script>
         // 1. 徹底掃除本機歷史 localStorage 殘留，杜絕任何硬碟持久化依賴 (遵守全域無 localStorage 鐵律)

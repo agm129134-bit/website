@@ -48,6 +48,7 @@ const MIME_TYPES = {
     '.ico': 'image/x-icon',
     '.webp': 'image/webp',
     '.woff2': 'font/woff2',
+    '.woff': 'font/woff',
     '.mp4': 'video/mp4'
 };
 
