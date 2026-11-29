@@ -2047,8 +2047,9 @@
     </button>
 
     <!-- ========== 腳本載入區（順序有意義）：GSAP 動畫 -> Bootstrap -> app.js -> acg.js -> custom-rules.js；放在 body 最後是為了讓畫面先出現 ========== -->
-    <!-- GSAP 3 高效能專業動畫庫 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <!-- GSAP 3 高效能專業動畫庫 + ScrollTrigger（捲動進場動畫），固定 3.12.5 版、放在本地 js/vendor/ 不依賴 CDN -->
+    <script src="js/vendor/gsap.min.js"></script>
+    <script src="js/vendor/ScrollTrigger.min.js"></script>
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
     <script>if (typeof gsap !== "undefined") gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => { gsap.globalTimeline.timeScale(20); return () => gsap.globalTimeline.timeScale(1); });</script>
     <!-- Bootstrap 5 Bundle JS -->

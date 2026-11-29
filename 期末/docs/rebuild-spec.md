@@ -187,6 +187,7 @@
 - **沉浸小說閱讀器**：只要日本小說（小説家になろう syosetu API、カクヨム kakuyomu），不要中國小說；可上傳 EPUB/TXT（存 IndexedDB），「搜尋結果」與「自行上傳」分開，上傳的書點了直接開不要再去搜尋；主題羊皮紙 / 純白 / 暗黑三種下的文字、按鈕、關閉鈕都要看得清楚；A-/A+ 字級；章節切分要濾掉正文句（長度 > 40 或句中有。，；且「第X章」後沒接分隔符）。
 - **立體書架（漫畫、小說共用設計）**：不要預設陳列；收藏直接放進書架，不放主頁圖書館；滑鼠滑過書本有 3D 抽書起伏＋相鄰琴鍵波浪＋書本打開的感覺（不要右邊書籤）；書本要排成一直線；**畫面右下角固定一個垃圾桶**，把書拖進去刪除，放開處出現慢速灰燼粉末特效；垃圾桶只在漫畫/小說書架待命畫面顯示，進閱讀器（瀑布流、正文、目錄）就隱藏；書架跨裝置同步。
 - **遊戲專區（Vue 3）**：預設卡片每個帳號都有，個人新增的卡片各自獨立存 `games.db`；點進 wiki 的介面 RWD 要做好；功能列縮放樣式跟動畫區一樣（小圓球）。預設卡片見 `api/game-defaults.js`，至少包含：Chaldea 迦勒底、Mooncell FGO Wiki、GameKee 魔法紀錄（gamekee.com/mfme）、game8 madoka-exedra、AstroDX 譜面資源庫（adxdls.saop.cc，用來試聽/下載 maimai 譜面）、bilibili fx-simple 小遊戲、「強風大背頭」（itch.io，說明寫節奏獨立小遊戲；會拒絕 iframe 的要 `openInNewTab`）。不要原神、星穹鐵道。
+- **捲動進場動畫（GSAP ScrollTrigger）**：`acg.html` 改從本地 `js/vendor/gsap.min.js` + `js/vendor/ScrollTrigger.min.js`（固定 3.12.5）載入；從主頁 SPA 切進來時由 `acg.js` 補載 ScrollTrigger。四張核心功能卡捲到時依序淡入上滑（stagger）；「最近觀看紀錄」與「每週放送表」只動 section 本身（裡面晚到的動態卡片不受影響），資料載入後 `ScrollTrigger.refresh()`；遊戲專區 Modal 卡片（scroller 是 `.modal`）只在第一次打開時進場，Modal 淡入時先藏整個網格避免閃爍，之後搜尋過濾/新增刪除只 refresh、不重播。參數：y 24px、0.6s、`once: true`、結束後 `clearProps`。透明度只由 JS 設定（不寫在 CSS），`prefers-reduced-motion` 開啟或 GSAP/ScrollTrigger 載入失敗時不做動畫、內容直接顯示；SPA 重進時用 `gsap.context().revert()` 清掉舊的觸發器。程式在 `js/acg.js` 的 `initAcgScrollReveal()` / `initGameHubScrollReveal()`。
 - **自訂來源規則**：動畫（Kazumi 規則 JSON 格式，可參考「Kazumi 自定義規則懶人版」）、漫畫、小說都能自訂；主頁外面也有入口按鈕；提供「給 AI 的規則生成指令」讓使用者複製去叫別的 AI 產生規則 JSON；規則記錄 owner，登出清除。
 
 ### 6.5 音樂庫（動態島）
