@@ -1464,15 +1464,12 @@ window.resetAllFilters = function () {
 function revealBookmarkCols(cols) {
   if (!window.ScrollReveal) return;
   window.ScrollReveal.group("bookmarks", cols);
-  // 列表模式封面高度不固定，圖片晚到會改變卡片位置：整個容器只掛一個 load 監聽（capture），防抖後重算一次
+  // 列表模式封面高度不固定，圖片晚到會改變卡片位置：整個容器只掛一個 load 監聽（capture）。
+  // 不直接 refresh：捲動中途 refresh 會讓畫面內的卡片被誤判離開而閃一下，所以交給 refreshSoon（防抖、等捲動停止）
   const container = document.getElementById("bookmarkContainer");
   if (container && !container._srImgBound && window.ScrollReveal.enabled()) {
     container._srImgBound = true;
-    let t = 0;
-    container.addEventListener("load", () => {
-      clearTimeout(t);
-      t = setTimeout(() => ScrollTrigger.refresh(), 200);
-    }, true);
+    container.addEventListener("load", () => window.ScrollReveal.refreshSoon(), true);
   }
 }
 
