@@ -2522,6 +2522,169 @@ function exportDataAsJSON() {
   showToast("書籤備份 JSON 已開始下載！", "bi-download text-success");
 }
 
+// ==================== 完整帳號備份 / 還原 ====================
+// 「匯出書籤」只有主頁書籤；完整備份把帳號在伺服器上的所有資料打包成一個 JSON：
+// 個人資料與偏好、主頁書籤、漫畫/小說書架與三種閱讀/觀看紀錄、ACG 自訂來源規則、遊戲專區自訂卡片與隱藏清單、音樂庫。
+// 直接沿用各功能原本的 GET / POST API，伺服器端的欄位驗證與上限一樣有效。密碼、登入憑證不在備份內。
+const FULL_BACKUP_TYPE = "web-library-full-backup";
+
+function isLoggedInAccount() {
+  const u = state.currentUser;
+  return !!(u && u !== "guest" && u !== "訪客" && u !== "default" && getAuthToken());
+}
+
+async function fetchJsonOrThrow(url, label) {
+  const res = await fetch(url);
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.success) throw new Error(`${label}讀取失敗`);
+  return data;
+}
+
+async function exportFullBackup() {
+  if (!isLoggedInAccount()) {
+    showToast("完整備份需要登入帳號；訪客模式請用「匯出書籤」", "bi-exclamation-triangle text-warning");
+    return;
+  }
+  showToast("正在打包完整帳號備份…", "bi-hourglass-split text-info");
+  try {
+    const [profile, bookmarks, shelf, rules, games, music] = await Promise.all([
+      fetchJsonOrThrow("/api/user/profile", "個人資料"),
+      fetchJsonOrThrow("/api/user/bookmarks", "書籤"),
+      fetchJsonOrThrow("/api/user/bookshelf", "書架"),
+      fetchJsonOrThrow("/api/user/custom-rules", "自訂規則"),
+      fetchJsonOrThrow("/api/user/games", "遊戲專區"),
+      fetchJsonOrThrow("/api/user/music", "音樂庫"),
+    ]);
+    const p = profile.profile || {};
+    const backup = {
+      type: FULL_BACKUP_TYPE,
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      user: p.username || state.currentUser,
+      profile: {
+        name: p.name, bio: p.bio, avatar: p.avatar,
+        sortPref: p.sortPref, themePref: p.themePref,
+        defaultSort: p.defaultSort, defaultCategory: p.defaultCategory,
+        spotlightPref: p.spotlightPref,
+      },
+      bookmarks: bookmarks.bookmarks || [],
+      bookshelf: {
+        manga: shelf.manga || [],
+        novel: shelf.novel || [],
+        mangaHistory: shelf.mangaHistory || [],
+        watchHistory: shelf.watchHistory || [],
+        novelHistory: shelf.novelHistory || [],
+      },
+      customRules: rules.rules || [],
+      games: { custom: games.custom || [], hidden: games.hidden || [] },
+      music: music.tracks || [],
+    };
+
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `web_library_full_${backup.user}_${backup.exportedAt.slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+
+    showToast(
+      `完整備份已下載：書籤 ${backup.bookmarks.length}、書架 ${backup.bookshelf.manga.length + backup.bookshelf.novel.length}、音樂 ${backup.music.length} 首`,
+      "bi-cloud-arrow-down-fill text-success",
+    );
+  } catch (err) {
+    showToast(`完整備份失敗：${err.message}`, "bi-x-circle text-danger");
+  }
+}
+
+async function postJsonOrThrow(url, body, label) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.success) {
+    throw new Error(`${label}：${(data && data.error) || "HTTP " + res.status}`);
+  }
+}
+
+// 還原：整份覆蓋目前帳號的資料（不是合併），所以先確認；完成後重新載入頁面，讓各功能從伺服器讀回新資料。
+window.handleImportFullBackup = function (event) {
+  const input = event.target;
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      if (!isLoggedInAccount()) {
+        showToast("還原完整備份需要先登入帳號", "bi-exclamation-triangle text-warning");
+        return;
+      }
+      let b;
+      try { b = JSON.parse(e.target.result); } catch (_) { b = null; }
+      if (!b || b.type !== FULL_BACKUP_TYPE) {
+        showToast("這不是完整帳號備份檔（單純書籤請用「匯入書籤」）", "bi-exclamation-triangle text-warning");
+        return;
+      }
+      const arr = (v) => (Array.isArray(v) ? v : []);
+      const shelf = b.bookshelf || {};
+      const games = b.games || {};
+      const from = b.user && b.user !== state.currentUser ? `（備份來自帳號 ${b.user}）` : "";
+      const ok = confirm(
+        `確定要用這份備份覆蓋帳號「${state.currentUser}」目前的所有資料嗎？${from}\n\n` +
+          `書籤 ${arr(b.bookmarks).length} 筆、漫畫書架 ${arr(shelf.manga).length}、小說書架 ${arr(shelf.novel).length}、` +
+          `自訂規則 ${arr(b.customRules).length}、遊戲自訂卡 ${arr(games.custom).length}、音樂 ${arr(b.music).length} 首\n\n` +
+          `目前的資料會被取代，無法復原。建議先做一次完整備份。`,
+      );
+      if (!ok) return;
+
+      showToast("正在還原完整備份…", "bi-hourglass-split text-info");
+      const failed = [];
+      const step = (fn) => fn().catch((err) => failed.push(err.message));
+      const prof = b.profile || {};
+      const profileBody = {};
+      ["name", "bio", "avatar", "sortPref", "themePref", "defaultSort", "defaultCategory"].forEach((k) => {
+        if (typeof prof[k] === "string" && prof[k]) profileBody[k] = prof[k];
+      });
+      if (typeof prof.spotlightPref === "boolean") profileBody.spotlightPref = prof.spotlightPref;
+
+      await Promise.all([
+        step(() => postJsonOrThrow("/api/user/profile", profileBody, "個人資料")),
+        step(() => postJsonOrThrow("/api/user/bookmarks", { bookmarks: arr(b.bookmarks) }, "書籤")),
+        step(() =>
+          postJsonOrThrow("/api/user/bookshelf", {
+            manga: arr(shelf.manga), novel: arr(shelf.novel),
+            mangaHistory: arr(shelf.mangaHistory), watchHistory: arr(shelf.watchHistory), novelHistory: arr(shelf.novelHistory),
+          }, "書架"),
+        ),
+        // updatedAt 用現在時間，讓伺服器版本比本機快取新，重新載入後以還原的規則為準
+        step(() => postJsonOrThrow("/api/user/custom-rules", { rules: arr(b.customRules), updatedAt: new Date().toISOString() }, "自訂規則")),
+        step(() => postJsonOrThrow("/api/user/games", { custom: arr(games.custom), hidden: arr(games.hidden) }, "遊戲專區")),
+        step(() => postJsonOrThrow("/api/user/music", { tracks: arr(b.music) }, "音樂庫")),
+      ]);
+
+      // 清掉本分頁的偏好快取，重新載入後從伺服器拿還原後的版本
+      sessionStorage.removeItem("web_library_bookmarks");
+      const u = state.currentUser;
+      sessionStorage.removeItem("web_library_default_sort_" + u);
+      sessionStorage.removeItem("web_library_default_category_" + u);
+
+      if (failed.length) {
+        showToast(`部分資料還原失敗：${failed.join("；")}`, "bi-exclamation-triangle text-warning");
+        setTimeout(() => location.reload(), 4000);
+      } else {
+        showToast("完整備份已還原，正在重新載入…", "bi-check-circle-fill text-success");
+        setTimeout(() => location.reload(), 1500);
+      }
+    } finally {
+      input.value = "";
+    }
+  };
+  reader.readAsText(file);
+};
+
 // ==================== iPhone 靈動島 (Dynamic Island) 通知與音樂控制中心 ====================
 // 「靈動島」是頁面頂端仿 iPhone Dynamic Island 的膠囊：平常顯示音樂狀態，有通知時展開顯示訊息。
 // 它同時取代了傳統的 toast 通知，整個網站的提示都由 showToast 顯示在這裡。

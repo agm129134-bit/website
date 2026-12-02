@@ -161,7 +161,8 @@
 - **收藏列表雙向捲動進場**（共用 `js/scroll-reveal.js`，見 6.4）：動畫套在外層 `.bookmark-col`，不碰卡片本身的 hover / 3D 傾斜 / 勾選樣式，結束 `clearProps`。`renderBookmarks()` 每次都重建全部卡片，所以每次重繪呼叫 `ScrollReveal.group("bookmarks", cols)`：先 kill 上一次的全部觸發器，再替新卡片建立；畫面內的卡片直接顯示、不重播，畫面外的才藏起來等捲到。分類、搜尋、排序、批次模式、新增刪除編輯、格狀/列表切換都走同一條路。列表模式封面高度不固定，整個容器只掛一個 capture 的圖片 `load` 監聽，呼叫 `ScrollReveal.refreshSoon()`（不要每張卡片各掛觀察器，也不要直接 `ScrollTrigger.refresh()`，見 6.4 的「捲動中 refresh 會閃」）。
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
-- 匯出/匯入 JSON（匯入要驗證欄位型別，0 筆不能顯示成功）。
+- 匯出/匯入 JSON（匯入要驗證欄位型別，0 筆不能顯示成功）。這組只處理主頁書籤。
+- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
 - Bangumi 雙向同步：Access Token 驗證、類別（動畫/書籍/全部）、狀態（在看/想看/看過）、僅匯入 vs 雙向、衝突優先權；在看/看過標示要正確。
 - 篡改猴導引彈窗（不需要 API Token 那一步）＋「模擬採集」（不可重複新增）。
 - 導覽列：漢堡選單（Docker 選單、篡改猴、關於、深色模式等），縮窗時按鍵不能重疊；「關於」和「深色模式」按鈕放最右邊、名字旁。名字後面不要加「專案開發者」。

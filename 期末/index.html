@@ -602,6 +602,31 @@
                   <a
                     class="dropdown-item d-flex align-items-center gap-2"
                     href="#"
+                    id="exportFullBackupBtn"
+                    onclick="
+                      exportFullBackup();
+                      return false;
+                    "
+                    ><i class="bi bi-safe text-muted"></i> 完整帳號備份 (JSON)</a
+                  >
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
+                    id="importFullBackupBtn"
+                    onclick="
+                      document.getElementById('importFullBackupInput').click();
+                      return false;
+                    "
+                    ><i class="bi bi-cloud-upload text-muted"></i>
+                    還原完整備份</a
+                  >
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
                     id="resetDemoBtn"
                     ><i class="bi bi-arrow-counterclockwise text-muted"></i>
                     重置清空資料</a
@@ -636,6 +661,13 @@
                 accept=".json,application/json"
                 style="display: none"
                 onchange="handleImportBookmarks(event)"
+              />
+              <input
+                type="file"
+                id="importFullBackupInput"
+                accept=".json,application/json"
+                style="display: none"
+                onchange="handleImportFullBackup(event)"
               />
             </div>
 
@@ -1656,7 +1688,7 @@
               <a
                 href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo"
                 target="_blank"
-                class="btn btn-sm btn-outline-dark"
+                class="btn btn-sm btn-outline-secondary"
               >
                 <i class="bi bi-google"></i> Chrome / Edge 線上應用程式商店
               </a>
