@@ -32,6 +32,11 @@
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-tertiary: #94a3b8;
+  /* 浮層(彈窗/下拉選單)、輸入框、次面板的底色；深色模式會各自改值 */
+  --bg-elevated: #ffffff;
+  --bg-input: #ffffff;
+  --bg-panel: #f8fafc;
+  --border-input: #dee2e6;
   /* 低飽和度分類色調 */
   --cat-web-bg: #f0f7ff;
   --cat-web-text: #1d4ed8;
@@ -84,7 +89,7 @@ body {
 /* ---------- 3. 導覽列 (Navbar) ---------- */
 
 .navbar {
-  background-color: #ffffff !important;
+  background-color: var(--bg-surface) !important;
   border-bottom: 1px solid var(--border);
 }
 
@@ -178,19 +183,19 @@ body {
 .search-input-group {
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: #f8fafc;
+  background: var(--bg-page);
   overflow: hidden;
   transition: all 0.2s ease;
   height: 38px;
 }
 
 .search-input-group:hover {
-  background: #ffffff;
-  border-color: #cbd5e1;
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
 }
 
 .search-input-group:focus-within {
-  background: #ffffff;
+  background: var(--bg-surface);
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
 }
@@ -285,15 +290,15 @@ body {
 }
 
 .category-pills .nav-link.active {
-  background-color: #0f172a;
-  color: #ffffff;
-  border-color: #0f172a;
+  background-color: var(--ink);
+  color: var(--on-ink);
+  border-color: var(--ink);
   box-shadow: var(--shadow-xs);
 }
 
 .category-pills .nav-link.active .badge {
   background-color: rgba(255, 255, 255, 0.2) !important;
-  color: #ffffff !important;
+  color: var(--on-ink) !important;
 }
 
 /* 標籤 Chips */
@@ -315,9 +320,9 @@ body {
 }
 
 .tag-chip.active {
-  background-color: #0f172a;
-  color: #ffffff;
-  border-color: #0f172a;
+  background-color: var(--ink);
+  color: var(--on-ink);
+  border-color: var(--ink);
   box-shadow: none;
 }
 
@@ -1358,7 +1363,7 @@ body {
 }
 
 .bookmark-card.batch-selected {
-  outline: 2px solid #2563eb !important;
+  outline: 2px solid var(--accent) !important;
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18) !important;
   background-color: #f8faff !important;
 }
@@ -1376,8 +1381,8 @@ body {
 }
 
 .bookmark-batch-checkbox .form-check-input:checked {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background-color: var(--accent);
+  border-color: var(--accent);
   animation: batch-check-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -1793,7 +1798,7 @@ body {
 .watch-history-card {
   transition: transform 0.22s ease, box-shadow 0.22s ease;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  background: #ffffff;
+  background: var(--bg-surface);
   overflow: hidden;
   border-radius: 12px;
 }
@@ -2745,63 +2750,63 @@ body.bookshelf-reader-mode .global-bookshelf-trash {
 
 [data-bs-theme="dark"] .navbar,
 body.dark-theme .navbar {
-  background-color: rgba(15, 23, 42, 0.88) !important;
+  background-color: color-mix(in srgb, var(--bg-input) 88%, transparent) !important;
   backdrop-filter: blur(12px) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-bottom: 1px solid var(--border) !important;
 }
 
 [data-bs-theme="dark"] .card,
 body.dark-theme .card {
-  background-color: rgba(30, 41, 59, 0.85) !important;
-  color: #f1f5f9 !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background-color: color-mix(in srgb, var(--bg-surface) 85%, transparent) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
 }
 
 [data-bs-theme="dark"] .modal-content,
 body.dark-theme .modal-content {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
 }
 
 [data-bs-theme="dark"] .dropdown-menu,
 body.dark-theme .dropdown-menu {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
 }
 
 [data-bs-theme="dark"] .dropdown-item,
 body.dark-theme .dropdown-item {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 [data-bs-theme="dark"] .dropdown-item:hover,
 body.dark-theme .dropdown-item:hover {
-  background-color: rgba(59, 130, 246, 0.15) !important;
-  color: #60a5fa !important;
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent) !important;
+  color: var(--accent) !important;
 }
 
 [data-bs-theme="dark"] .bg-light,
 body.dark-theme .bg-light {
-  background-color: rgba(15, 23, 42, 0.6) !important;
+  background-color: color-mix(in srgb, var(--bg-input) 60%, transparent) !important;
 }
 
 [data-bs-theme="dark"] .form-control,
 body.dark-theme .form-control {
-  background-color: #0f172a !important;
-  color: #f8fafc !important;
-  border-color: #334155 !important;
+  background-color: var(--bg-input) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-input) !important;
 }
 
 [data-bs-theme="dark"] .text-dark,
 body.dark-theme .text-dark {
-  color: #f8fafc !important;
+  color: var(--text-primary) !important;
 }
 
 [data-bs-theme="dark"] .text-muted,
 body.dark-theme .text-muted {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* 遊戲區的圓形小按鈕，>=768px 與動畫區對齊。 */
@@ -2885,7 +2890,7 @@ body.dark-theme .text-muted {
   background: rgba(30, 41, 59, 0.55);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border: 1.5px solid var(--border);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
 
@@ -2911,13 +2916,13 @@ body.dark-theme .text-muted {
 .floating-book-card {
   position: relative;
   z-index: 2;
-  background: #ffffff;
+  background: var(--bg-surface);
   transition: box-shadow 0.3s ease;
 }
 
 [data-bs-theme="dark"] .floating-book-card {
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: var(--bg-surface);
+  border: 1px solid var(--border) !important;
 }
 
 /* 關於網頁手冊卡片統一恆定高度與防抽動規範 */
@@ -2968,23 +2973,23 @@ body.dark-theme .text-muted {
 /* ==================== Task: 深色模式全域無死角暗夜覆蓋 (徹底解決只做一點) ==================== */
 [data-bs-theme="dark"] body,
 body.dark-theme {
-  background-color: #0b0f19 !important;
-  color: #f1f5f9 !important;
+  background-color: var(--bg-page) !important;
+  color: var(--text-primary) !important;
 }
 
 /* 頂部 3 個統計大卡片深色化 */
 [data-bs-theme="dark"] .stat-card,
 body.dark-theme .stat-card,
 [data-bs-theme="dark"] .bg-gradient-web {
-  background: linear-gradient(135deg, #161f30 0%, #0f172a 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: linear-gradient(135deg, var(--bg-panel) 0%, var(--bg-input) 100%) !important;
+  border: 1px solid var(--border) !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
 }
 
 [data-bs-theme="dark"] .stat-card h3,
 body.dark-theme .stat-card h3,
 [data-bs-theme="dark"] .stat-card .fs-2 {
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
   text-shadow: 0 0 12px rgba(255, 255, 255, 0.2);
 }
 
@@ -2992,32 +2997,32 @@ body.dark-theme .stat-card h3,
 [data-bs-theme="dark"] section.card.bg-light,
 body.dark-theme section.card.bg-light,
 [data-bs-theme="dark"] div[class*="bg-light"] {
-  background-color: #131b2e !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border) !important;
 }
 
 /* 搜尋框深色化 */
 [data-bs-theme="dark"] #searchInput,
 body.dark-theme #searchInput {
-  background-color: #161f30 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border) !important;
+  color: var(--text-primary) !important;
 }
 
 /* 浮動卡片手冊在深色模式下的標題與底欄 */
 [data-bs-theme="dark"] .floating-book-card .card-header,
 [data-bs-theme="dark"] .floating-book-card .card-footer {
-  background-color: #161f30 !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--bg-panel) !important;
+  border-color: var(--border) !important;
 }
 
 [data-bs-theme="dark"] .floating-book-card .card-body {
-  background-color: #0f172a !important;
+  background-color: var(--bg-input) !important;
 }
 
 [data-bs-theme="dark"] .floating-book-card .bg-light {
-  background-color: #1e293b !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border) !important;
 }
 
 /* iPhone Duo 內螢幕 (1878x2670) 專用版面。之後「摺疊螢幕適配」區有更通用的版本。 */
@@ -3083,7 +3088,10 @@ body.dark-theme {
   --bg-primary: #0b0f19 !important;
   --bg-surface: #1e293b !important;
   --bg-subtle: #1e293b !important;
-  --bg-elevated: #334155 !important;
+  --bg-elevated: #1e293b !important;
+  --bg-input: #0f172a !important;
+  --bg-panel: #161f30 !important;
+  --border-input: #334155 !important;
   --border: rgba(255, 255, 255, 0.14) !important;
   --border-subtle: rgba(255, 255, 255, 0.12) !important;
 }
@@ -3099,19 +3107,19 @@ body.dark-theme .navbar-brand .brand-icon {
 
 [data-bs-theme="dark"] .navbar-brand,
 body.dark-theme .navbar-brand {
-  color: #f8fafc !important;
+  color: var(--text-primary) !important;
 }
 
 [data-bs-theme="dark"] .card-title-text,
 body.dark-theme .card-title-text {
-  color: #f8fafc !important;
+  color: var(--text-primary) !important;
   font-weight: 600 !important;
   letter-spacing: -0.2px;
 }
 
 [data-bs-theme="dark"] .card-desc-text,
 body.dark-theme .card-desc-text {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
   line-height: 1.55 !important;
 }
 
@@ -3119,7 +3127,7 @@ body.dark-theme .card-desc-text {
 [data-bs-theme="dark"] .card-site-meta span,
 body.dark-theme .card-site-meta,
 body.dark-theme .card-site-meta span {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
   font-weight: 500 !important;
 }
 
@@ -3142,17 +3150,17 @@ body.dark-theme .tag-badge {
 [data-bs-theme="dark"] .stat-card,
 body.dark-theme .stat-card {
   background: rgba(30, 41, 59, 0.75) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid var(--border) !important;
 }
 
 [data-bs-theme="dark"] .stat-card h3,
 body.dark-theme .stat-card h3 {
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
 }
 
 [data-bs-theme="dark"] .stat-card span,
 body.dark-theme .stat-card span {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 [data-bs-theme="dark"] .action-jump-btn,
@@ -4663,6 +4671,12 @@ body.dark-theme .carousel-control-next-icon {
   --on-ink: #ffffff;
   --accent: #2563eb;
   --accent-ring: rgba(37, 99, 235, 0.2);
+  /* 壓在強調色上的文字顏色 */
+  --accent-contrast: #ffffff;
+  /* 書架層板木紋(深色木、上緣高光)與紙張雜訊透明度；classic 不顯示雜訊 */
+  --shelf-wood: #8d6b41;
+  --shelf-wood-hi: #d4ba97;
+  --paper-noise-opacity: 0;
   --primary: var(--accent);
   /* 陰影：只留三層，都很淡 */
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -4692,6 +4706,9 @@ body.dark-theme .carousel-control-next-icon {
   --on-ink: #0f172a;
   --accent: #60a5fa;
   --accent-ring: rgba(96, 165, 250, 0.3);
+  --accent-contrast: #0f172a;
+  --shelf-wood: #30241b;
+  --shelf-wood-hi: #443428;
   --shadow-md: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 24px 56px -16px rgba(0, 0, 0, 0.7);
 }
