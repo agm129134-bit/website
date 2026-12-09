@@ -316,6 +316,8 @@ async function seamlessNavigateTo(url, isPopState = false) {
       if (typeof window.syncBookshelfFromServer === "function") window.syncBookshelfFromServer();
       if (typeof window.initTheaterControls === "function") window.initTheaterControls();
     } else {
+      // 首頁區塊的順序與隱藏靠 <head> 的 #wlLayoutStyle（換頁不會被換掉）；這裡再同步新 DOM 的 hidden 屬性
+      if (window.AppearanceSettings) window.AppearanceSettings.applyLayout();
       // 首頁的 DOM 是新換上的，原本綁在舊元素上的事件 (分類、搜尋、排序、視圖切換…) 都已失效，必須重綁
       if (document.getElementById("categoryNav") && typeof setupEventListeners === "function") setupEventListeners();
       // 切回首頁時完整更新 UI (包含統計計數 updateStats、標籤 renderTagChips、卡片 renderBookmarks、右上角使用者名稱與自訂頭像)
@@ -378,7 +380,8 @@ const state = {
   activeTag: "all",
   searchQuery: "",
   sortMode: "newest",
-  viewMode: sessionStorage.getItem("web_library_view_mode") || "grid", // 'grid' | 'list' (持久化視圖偏好)
+  viewMode: sessionStorage.getItem("web_library_view_mode") || "shelf", // 'shelf' | 'grid' | 'list' (持久化視圖偏好；classic 色系沒有書架，shelf 會當成 grid)
+  shelfOpenId: null, // 書架檢視：目前放在閱覽檯上的書籤 id
   currentUser: sessionStorage.getItem("web_library_user") || "guest",
   isBatchMode: false,
   selectedBookmarkIds: new Set(),
@@ -1473,6 +1476,570 @@ function revealBookmarkCols(cols) {
   }
 }
 
+// 卡片底部與閱覽檯共用的操作按鈕（前往、播放、漫畫、小說、Bangumi 狀態、置頂、編輯、刪除）。
+// 卡片版與書架閱覽檯輸出同一段 HTML，功能完全一致。
+function buildBookmarkActionsHtml(item) {
+  return `<div class="d-flex align-items-center gap-1 flex-wrap">
+                            <button class="btn btn-dark btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="jumpToBookmark(${jsArg(item.id)})">
+                                <i class="bi bi-box-arrow-up-right"></i> 前往
+                            </button>
+                            ${
+                              isAnimeItem(item)
+                                ? `
+                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="playAnimeBookmark(${jsArg(item.id)})" title="透過 Kazumi 全網檢索並開播">
+                                <i class="bi bi-play-circle-fill"></i> Kazumi 播放
+                            </button>`
+                                : ""
+                            }
+                            ${
+                              (item.category === "video" ||
+                                (item.url &&
+                                  (item.url.includes("bilibili.com") ||
+                                    item.url.includes("youtube.com") ||
+                                    item.url.includes("youtu.be")))) &&
+                              !isAnimeItem(item)
+                                ? `
+                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="playVideoBookmark(${jsArg(item.id)})">
+                                <i class="bi bi-play-circle-fill"></i> 播放
+                            </button>`
+                                : ""
+                            }
+                            ${
+                              Array.isArray(item.tags) &&
+                              item.tags.some(
+                                (t) => t.includes("漫畫") || t.includes("条漫"),
+                              )
+                                ? `
+                            <button class="btn btn-outline-primary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="readMangaBookmark(${jsArg(item.id)})">
+                                <i class="bi bi-journal-richtext"></i> 漫畫
+                            </button>`
+                                : ""
+                            }
+                            ${
+                              Array.isArray(item.tags) &&
+                              item.tags.some(
+                                (t) => t.includes("小說") || t.includes("文庫"),
+                              )
+                                ? `
+                            <button class="btn btn-outline-success btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="openLegadoWithTitle(${jsArg(item.title)})">
+                                <i class="bi bi-book-half"></i> 小說
+                            </button>`
+                                : ""
+                            }
+                            ${
+                              isAnimeItem(item) ||
+                              (Array.isArray(item.tags) &&
+                                item.tags.some(
+                                  (t) =>
+                                    t.includes("漫畫") ||
+                                    t.includes("条漫") ||
+                                    t.includes("動畫") ||
+                                    t.includes("番劇"),
+                                ))
+                                ? `
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-outline-info btn-sm action-jump-btn dropdown-toggle d-flex align-items-center gap-1 bookmark-watch-status-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="變更是否看/讀過並同步至 Bangumi">
+                                    <i class="bi bi-bookmark-check"></i> <span id="bmWatchStatusText_${item.id}">${getBookmarkWatchStatusLabel(item)}</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-dark shadow-sm" style="font-size: 0.8rem; z-index: 1050;">
+                                    <li><h6 class="dropdown-header small" style="color: #38bdf8 !important;">Bangumi 狀態同步</h6></li>
+                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 3); return false;"><i class="bi bi-play-circle text-success me-1"></i> ${isMangaItem(item) ? "已在讀" : "已在看"}</a></li>
+                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 1); return false;"><i class="bi bi-heart text-danger me-1"></i> ${isMangaItem(item) ? "想讀" : "想看"}</a></li>
+                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 2); return false;"><i class="bi bi-check2-circle text-primary me-1"></i> ${isMangaItem(item) ? "已讀過" : "已看過"}</a></li>
+                                </ul>
+                            </div>`
+                                : ""
+                            }
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary" onclick="togglePinBookmark(${jsArg(item.id)})" title="${item.pinned ? "取消置頂" : "設為置頂"}">
+                                <i class="bi bi-pin-angle${item.pinned ? "-fill text-warning" : ""}"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="editBookmark(${jsArg(item.id)})" title="編輯此收藏">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="deleteBookmark(${jsArg(item.id)})" title="刪除此收藏">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </div>`;
+}
+
+// ==========================================
+// 書架檢視（oak / walnut / birch 色系的主頁預設版面）
+// ==========================================
+// 書籤變成直排書脊，依分類排在木頭層板上；點書（或鍵盤 Enter）在右側「閱覽檯」顯示詳情與所有操作按鈕。
+// - 書本用 flex-wrap 由左往右排、排滿換下一層，層板是容器背景每隔一層高重複一次，所以書少時不會留下一整排空層板。
+// - 每本書的 margin-top 補足到同一層高，flex 每一行因此一樣高，剛好對上背景的層板。
+// - classic 色系不提供書架（維持原本卡片版面），檢視偏好是 shelf 時自動當成 grid。
+const SHELF_CATEGORY_ORDER = ["anime", "web", "video", "manga", "other", "note"];
+// 索書號（仿杜威十進位分類），只是裝飾
+const SHELF_CALL_NUMBERS = { anime: "791.4", web: "004.6", video: "791.43", manga: "741.5", other: "020", note: "080" };
+const SHELF_SHEET_MQ = "(max-width: 991.98px)"; // 這個寬度以下閱覽檯改成底部抽屜
+
+function isShelfPalette() {
+  const p = document.documentElement.getAttribute("data-palette");
+  return !!p && p !== "classic";
+}
+
+// 實際使用的檢視：grid | list | shelf
+function getEffectiveViewMode() {
+  const m = state.viewMode;
+  if (m === "list") return "list";
+  if (m === "shelf" && isShelfPalette()) return "shelf";
+  return "grid";
+}
+
+function applyViewModeClasses() {
+  const m = getEffectiveViewMode();
+  document.body.classList.toggle("list-view-mode", m === "list");
+  document.body.classList.toggle("shelf-view-mode", m === "shelf");
+}
+
+// 檢視切換按鈕：非 classic 色系才插入「書架」按鈕（classic 的按鈕組與改版前完全相同）
+function syncViewToggleButtons() {
+  const gridBtn = document.getElementById("viewGridBtn");
+  const listBtn = document.getElementById("viewListBtn");
+  if (!gridBtn || !listBtn) return;
+  let shelfBtn = document.getElementById("viewShelfBtn");
+  if (isShelfPalette()) {
+    if (!shelfBtn) {
+      shelfBtn = document.createElement("button");
+      shelfBtn.type = "button";
+      shelfBtn.className = "btn btn-outline-secondary";
+      shelfBtn.id = "viewShelfBtn";
+      shelfBtn.title = "書架檢視";
+      shelfBtn.setAttribute("aria-label", "書架檢視");
+      shelfBtn.innerHTML = '<i class="bi bi-bookshelf"></i>';
+      shelfBtn.addEventListener("click", () => {
+        if (typeof window.switchBookmarkView === "function") window.switchBookmarkView("shelf");
+      });
+      gridBtn.parentNode.insertBefore(shelfBtn, gridBtn);
+    }
+  } else if (shelfBtn) {
+    shelfBtn.remove();
+    shelfBtn = null;
+  }
+  const m = getEffectiveViewMode();
+  [[shelfBtn, "shelf"], [gridBtn, "grid"], [listBtn, "list"]].forEach(([btn, mode]) => {
+    if (!btn) return;
+    btn.classList.toggle("active", m === mode);
+    btn.setAttribute("aria-pressed", m === mode ? "true" : "false");
+  });
+}
+
+// 色系切換（抽屜、profile 同步、任何地方改 data-palette）時，檢視可能要在書架與卡片之間換
+if (!window._shelfPaletteObserver && typeof MutationObserver !== "undefined") {
+  window._shelfPaletteObserver = new MutationObserver(() => {
+    const container = document.getElementById("bookmarkContainer");
+    if (!container) return;
+    syncViewToggleButtons();
+    applyViewModeClasses();
+    syncMastheadScroll();
+    requestAnimationFrame(syncCatalogMarker);
+    if (container._renderedView !== getEffectiveViewMode()) renderBookmarks(true);
+  });
+  window._shelfPaletteObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette"] });
+}
+
+// 字串雜湊：讓同一本書每次的高度、寬度、色調都固定
+function shelfHash(str) {
+  let h = 2166136261;
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shelfCallNumber(item) {
+  const cat = getBookmarkCategory(item);
+  const code = (shelfHash(item.id) % 90) + 10;
+  const initial = (String(item.title || "").trim().charAt(0) || "#").toUpperCase();
+  return `${SHELF_CALL_NUMBERS[cat] || "000"} / ${initial}${code}`;
+}
+
+function shelfHostname(url) {
+  try {
+    return new URL(url).hostname;
+  } catch (e) {
+    return url || "";
+  }
+}
+
+function shelfFormatDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function shelfReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function shelfIsSheet() {
+  return !!(window.matchMedia && window.matchMedia(SHELF_SHEET_MQ).matches);
+}
+
+function renderShelfBook(item, rovingId) {
+  const cat = getBookmarkCategory(item);
+  const meta = BOOKMARK_CATEGORY_META[cat];
+  const h = shelfHash(item.id || item.title);
+  const hr = (0.78 + (h % 23) / 100).toFixed(2); // 高度比例 0.78～1.00
+  const wr = (0.8 + ((h >>> 7) % 21) / 100).toFixed(2); // 寬度比例 0.80～1.00
+  const tone = (h >>> 13) % 3;
+  const title = item.title && String(item.title).trim() ? item.title : "（未命名）";
+  const isOpen = !state.isBatchMode && state.shelfOpenId === item.id;
+  const isSel = state.isBatchMode && state.selectedBookmarkIds.has(item.id);
+  const label = `${title}（${meta.label}${item.pinned ? "，已置頂" : ""}）`;
+  const stateAttr = state.isBatchMode
+    ? `aria-pressed="${isSel ? "true" : "false"}"`
+    : `aria-expanded="${isOpen ? "true" : "false"}" aria-controls="readingDesk"`;
+  return `<button type="button" class="shelf-book${isOpen ? " is-open" : ""}${isSel ? " is-selected" : ""}" data-id="${escapeHtml(item.id)}" data-cat="${cat}" data-tone="${tone}" style="--hr:${hr};--wr:${wr}" tabindex="${item.id === rovingId ? 0 : -1}" aria-label="${escapeHtml(label)}" ${stateAttr}>${
+    item.pinned ? '<span class="shelf-book-ribbon" aria-hidden="true"></span>' : ""
+  }<span class="shelf-book-title" aria-hidden="true">${escapeHtml(title)}</span><span class="shelf-book-label" aria-hidden="true"><i class="bi ${meta.icon}"></i></span>${
+    state.isBatchMode ? '<span class="shelf-book-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>' : ""
+  }</button>`;
+}
+
+// 畫書架；items 已經過篩選與排序（置頂在前），這裡只依分類分組、組內保持原順序
+function renderShelf(container, items, skipAnimation) {
+  const layout = document.getElementById("shelfLayout");
+  if (layout) layout.classList.remove("is-empty");
+
+  const groups = new Map(SHELF_CATEGORY_ORDER.map((c) => [c, []]));
+  items.forEach((it) => {
+    const c = getBookmarkCategory(it);
+    (groups.get(c) || groups.get("other")).push(it);
+  });
+
+  if (state.shelfOpenId && !items.some((it) => it.id === state.shelfOpenId)) state.shelfOpenId = null;
+
+  // 重畫會換掉所有書本：記下焦點所在的書／閱覽檯按鈕，畫完再放回去
+  const active = document.activeElement;
+  const focusBook = active && active.closest ? active.closest("#bookmarkContainer .shelf-book") : null;
+  const focusId = focusBook ? focusBook.dataset.id : null;
+  const prevRoving = container.querySelector('.shelf-book[tabindex="0"]');
+  const ids = new Set(items.map((it) => it.id));
+  let rovingId = focusId || state.shelfOpenId || (prevRoving && prevRoving.dataset.id);
+  if (!rovingId || !ids.has(rovingId)) rovingId = items[0].id;
+
+  let html = `<div class="shelf-case"><div class="shelf-case-head"><span class="shelf-plate">館藏書架</span><span class="shelf-case-count">顯示 ${items.length} / ${state.bookmarks.length} 冊</span></div><div class="shelf-books">`;
+  groups.forEach((list, cat) => {
+    if (!list.length) return;
+    const meta = BOOKMARK_CATEGORY_META[cat];
+    html += `<div class="shelf-group" role="group" aria-label="${escapeHtml(meta.label)}，${list.length} 冊"><div class="shelf-lead"><div class="shelf-divider" data-cat="${cat}" aria-hidden="true"><span class="shelf-divider-code">${SHELF_CALL_NUMBERS[cat]}</span><span class="shelf-divider-name">${escapeHtml(meta.label)}</span><span class="shelf-divider-count">${list.length}</span></div>${renderShelfBook(list[0], rovingId)}</div>`;
+    list.slice(1).forEach((it) => {
+      html += renderShelfBook(it, rovingId);
+    });
+    html += "</div>";
+  });
+  // 最後一層剩下的空位：平放的書堆（空位夠寬時再加一盆小植物），不讓層板空蕩蕩
+  html += '<div class="shelf-filler" aria-hidden="true"><span class="shelf-stack"><i></i><i></i><i></i></span><span class="shelf-plant"></span></div>';
+  html += '</div><div class="shelf-tip" role="tooltip" hidden></div></div>';
+  container.innerHTML = html;
+  bindShelfEvents(container);
+
+  if (focusId) {
+    const again = container.querySelector(`.shelf-book[data-id="${CSS.escape(focusId)}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }
+
+  renderReadingDesk(state.shelfOpenId ? items.find((it) => it.id === state.shelfOpenId) : null, { keepFocus: true });
+
+  const prevIds = container._renderedIds;
+  const viewChanged = container._renderedView !== "shelf";
+  container._renderedIds = ids;
+  container._renderedView = "shelf";
+
+  const revealEls = Array.from(container.querySelectorAll(".shelf-divider, .shelf-book"));
+  revealBookmarkCols(revealEls);
+
+  if (!skipAnimation && typeof gsap !== "undefined" && !shelfReducedMotion()) {
+    const fresh = Array.from(container.querySelectorAll(".shelf-book")).filter(
+      (el) => !prevIds || viewChanged || !prevIds.has(el.dataset.id),
+    );
+    if (fresh.length > 0) {
+      // 新上架的書從層板下方滑上來
+      gsap.fromTo(
+        fresh,
+        { y: 14, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.3,
+          stagger: Math.min(0.015, 0.35 / fresh.length),
+          ease: "power2.out",
+          clearProps: "transform,opacity",
+        },
+      );
+    }
+  }
+}
+
+// 書架的事件都掛在容器上（事件委派），容器重畫內容不必重綁；SPA 換頁後是新容器，用旗標判斷
+function bindShelfEvents(container) {
+  if (container._shelfBound) return;
+  container._shelfBound = true;
+
+  container.addEventListener("click", (e) => {
+    const book = e.target.closest(".shelf-book");
+    if (!book || !container.contains(book)) return;
+    const id = book.dataset.id;
+    if (state.isBatchMode) {
+      toggleSelectBookmark(id);
+      return;
+    }
+    openShelfBook(id);
+  });
+
+  // 方向鍵在書本之間移動（roving tabindex：整排書只佔一個 Tab 停駐點）
+  container.addEventListener("keydown", (e) => {
+    const book = e.target.closest(".shelf-book");
+    if (!book) return;
+    const books = Array.from(container.querySelectorAll(".shelf-book"));
+    const i = books.indexOf(book);
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = Math.min(books.length - 1, i + 1);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = Math.max(0, i - 1);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = books.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    books.forEach((b) => (b.tabIndex = -1));
+    books[next].tabIndex = 0;
+    books[next].focus();
+  });
+
+  const showTip = (book) => {
+    const tip = container.querySelector(".shelf-tip");
+    const box = container.querySelector(".shelf-case");
+    const item = state.bookmarks.find((b) => b.id === book.dataset.id);
+    if (!tip || !box || !item) return;
+    tip.textContent = item.title || "（未命名）";
+    tip.hidden = false;
+    const r = book.getBoundingClientRect();
+    const c = box.getBoundingClientRect();
+    const half = tip.offsetWidth / 2;
+    let left = r.left - c.left + r.width / 2;
+    left = Math.max(half + 6, Math.min(c.width - half - 6, left));
+    tip.style.left = `${left}px`;
+    tip.style.top = `${r.top - c.top - 8}px`;
+  };
+  const hideTip = () => {
+    const tip = container.querySelector(".shelf-tip");
+    if (tip) tip.hidden = true;
+  };
+  container.addEventListener("pointerover", (e) => {
+    const book = e.target.closest(".shelf-book");
+    if (book && e.pointerType !== "touch") showTip(book);
+  });
+  container.addEventListener("pointerout", (e) => {
+    const book = e.target.closest(".shelf-book");
+    if (book && !book.contains(e.relatedTarget)) hideTip();
+  });
+  container.addEventListener("focusin", (e) => {
+    const book = e.target.closest(".shelf-book");
+    if (book && book.matches(":focus-visible")) showTip(book);
+  });
+  container.addEventListener("focusout", hideTip);
+}
+
+// 抽出一本書：書脊標成「已抽出」、閱覽檯換成這本書的內容；手機寬度下閱覽檯是底部抽屜，打開並把焦點移進去
+function openShelfBook(id) {
+  const item = state.bookmarks.find((b) => b.id === id);
+  if (!item) return;
+  state.shelfOpenId = id;
+  document.querySelectorAll("#bookmarkContainer .shelf-book").forEach((b) => {
+    const on = b.dataset.id === id;
+    b.classList.toggle("is-open", on);
+    b.setAttribute("aria-expanded", on ? "true" : "false");
+    b.tabIndex = on ? 0 : -1;
+  });
+  renderReadingDesk(item);
+  const status = document.getElementById("readingDeskStatus");
+  if (status) status.textContent = `閱覽檯：${item.title || "（未命名）"}`;
+  const desk = document.getElementById("readingDesk");
+  if (!desk) return;
+  const sheet = shelfIsSheet();
+  desk.classList.add("is-open");
+  const body = document.getElementById("readingDeskBody");
+  if (body && typeof gsap !== "undefined" && !shelfReducedMotion()) {
+    gsap.fromTo(body, { opacity: 0, x: sheet ? 0 : 10, y: sheet ? 10 : 0 }, { opacity: 1, x: 0, y: 0, duration: 0.25, ease: "power2.out", clearProps: "transform,opacity" });
+  }
+  // 底部抽屜會蓋住書架，焦點移進去；桌機閱覽檯在旁邊，焦點留在書上方便繼續用方向鍵挑書
+  if (sheet) {
+    const title = document.getElementById("readingDeskTitle");
+    if (title) title.focus({ preventScroll: true });
+  }
+}
+
+window.closeReadingDesk = function () {
+  const desk = document.getElementById("readingDesk");
+  const openId = state.shelfOpenId;
+  state.shelfOpenId = null;
+  if (desk) desk.classList.remove("is-open");
+  document.querySelectorAll("#bookmarkContainer .shelf-book.is-open").forEach((b) => {
+    b.classList.remove("is-open");
+    b.setAttribute("aria-expanded", "false");
+  });
+  renderReadingDesk(null);
+  const status = document.getElementById("readingDeskStatus");
+  if (status) status.textContent = "已收起閱覽檯";
+  if (openId) {
+    const book = document.querySelector(`#bookmarkContainer .shelf-book[data-id="${CSS.escape(openId)}"]`);
+    if (book) book.focus({ preventScroll: true });
+  }
+};
+
+// Esc 收起底部抽屜式的閱覽檯（有對話框開著時交給對話框處理）
+if (!window._shelfEscBound) {
+  window._shelfEscBound = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const desk = document.getElementById("readingDesk");
+    if (!desk || !desk.classList.contains("is-open") || !shelfIsSheet()) return;
+    if (document.querySelector(".modal.show, .offcanvas.show")) return;
+    window.closeReadingDesk();
+  });
+}
+
+// 閱覽檯內容：完整標題、封面、索書號、網域、備註、點擊數、日期、標籤，以及與卡片相同的所有操作按鈕
+function renderReadingDesk(item, { keepFocus = false } = {}) {
+  const body = document.getElementById("readingDeskBody");
+  const desk = document.getElementById("readingDesk");
+  if (!body || !desk) return;
+
+  // 重畫前記下閱覽檯裡有焦點的按鈕（例如按了置頂），畫完放回同一個按鈕
+  let focusKey = null;
+  const active = document.activeElement;
+  if (keepFocus && active && body.contains(active)) {
+    focusKey = active.id ? `#${CSS.escape(active.id)}` : active.getAttribute("onclick") ? `[onclick="${CSS.escape(active.getAttribute("onclick"))}"]` : null;
+  }
+
+  if (!item) {
+    desk.classList.remove("has-book", "is-open");
+    body.innerHTML = `
+      <div class="desk-empty">
+        <div class="desk-empty-icon" aria-hidden="true"><i class="bi bi-book"></i></div>
+        <p class="desk-empty-title">閱覽檯空著</p>
+        <p class="desk-empty-hint">點一下書脊，或用 Tab 移到書架、方向鍵挑書、Enter 抽出來看。</p>
+      </div>`;
+    return;
+  }
+
+  desk.classList.add("has-book");
+  const cat = getBookmarkCategory(item);
+  const meta = BOOKMARK_CATEGORY_META[cat];
+  let catLabel = meta.label;
+  if (cat === "anime") {
+    const tags = Array.isArray(item.tags) ? item.tags.join(" ") : item.tags || "";
+    if (/新番/i.test(tags)) catLabel = "動畫新番";
+  }
+  const hostname = shelfHostname(item.url);
+  const faviconUrl = escapeHtml(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=32`);
+  const fallbackCover = "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=700&q=80";
+  const coverSrc = item.cover && item.cover.trim() !== "" ? item.cover : fallbackCover;
+  const isNote = cat === "note";
+  const tagsHtml = (item.tags || []).map((t) => `<span class="tag-badge">#${escapeHtml(t)}</span>`).join("");
+
+  body.innerHTML = `
+    <div class="desk-head">
+      <span class="desk-kicker">閱覽檯 · 索書號 ${escapeHtml(shelfCallNumber(item))}</span>
+      <button type="button" class="btn-close desk-close" aria-label="收起閱覽檯" onclick="closeReadingDesk()"></button>
+    </div>
+    <button type="button" class="desk-cover" onclick="openImagePreview(${jsArg(coverSrc)}, ${jsArg(item.title)})" aria-label="放大預覽封面">
+      <img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='${fallbackCover}'">
+    </button>
+    <div class="desk-badges">
+      <span class="desk-cat ${meta.badge}"><i class="bi ${meta.icon} me-1"></i>${escapeHtml(catLabel)}</span>
+      ${item.pinned ? '<span class="desk-pin"><i class="bi bi-pin-angle-fill"></i> 置頂</span>' : ""}
+    </div>
+    <h3 class="desk-title" id="readingDeskTitle" tabindex="-1">${escapeHtml(item.title || "（未命名）")}</h3>
+    <div class="desk-site">
+      <img src="${faviconUrl}" alt="" onerror="this.style.display='none'">
+      <span>${escapeHtml(hostname)}</span>
+    </div>
+    <p class="desk-desc${isNote ? " note-desc-text" : ""}">${escapeHtml(item.desc || (isNote ? "（空白筆記）" : "暫無備註資訊。"))}</p>
+    <dl class="desk-stats">
+      <div><dt>點擊次數</dt><dd>${Number(item.clicks) || 0}</dd></div>
+      <div><dt>入館日期</dt><dd>${shelfFormatDate(item.createdAt)}</dd></div>
+      <div><dt>上次閱覽</dt><dd>${shelfFormatDate(item.lastVisited)}</dd></div>
+    </dl>
+    ${tagsHtml ? `<div class="desk-tags card-tags">${tagsHtml}</div>` : ""}
+    <div class="desk-actions card-actions-footer">
+      ${buildBookmarkActionsHtml(item)}
+    </div>`;
+
+  if (focusKey) {
+    const again = body.querySelector(focusKey);
+    if (again) again.focus({ preventScroll: true });
+  }
+}
+
+// ==========================================
+// 主頁上半部（館門檐板、館藏告示牌、目錄索引）的動態效果，只在 oak / walnut / birch
+// ==========================================
+// - 檐板：往下捲超過 80px 加 .is-compact 收成細條（捲回 20px 內才放大）；同時把導覽列高度寫進 --mh-nav-h，給側欄與閱覽檯的 sticky top 用。
+// - 告示牌標題「館藏總覽」：第一次畫主頁時逐字從下方浮出（減少動態時不播）。
+// - 目錄索引：目前分類左邊的強調色指標，分類改變時用 GSAP 滑過去。
+// 由 renderBookmarks() 呼叫，SPA 換頁回主頁、重設篩選等情況都會經過這裡。
+function mastheadActive() {
+  return isShelfPalette();
+}
+
+function syncMastheadScroll() {
+  const nav = document.querySelector(".navbar");
+  if (!nav) return;
+  // 收細會讓導覽列變矮、捲動位置跟著被瀏覽器往回調；收和放用不同門檻(80／20px)，避免在門檻上來回抖動
+  const y = window.scrollY;
+  const compact = nav.classList.contains("is-compact") ? y > 20 : y > 80;
+  nav.classList.toggle("is-compact", mastheadActive() && compact);
+  document.documentElement.style.setProperty("--mh-nav-h", `${Math.round(nav.getBoundingClientRect().height)}px`);
+}
+
+function revealMastheadTitle() {
+  const box = document.querySelector(".masthead-title");
+  if (!box || box._revealed) return;
+  box._revealed = true;
+  if (!mastheadActive() || typeof gsap === "undefined" || shelfReducedMotion()) return;
+  gsap.from(box.querySelectorAll(".mh-ch"), { yPercent: 110, opacity: 0, duration: 0.7, ease: "power3.out", stagger: 0.06, delay: 0.1, clearProps: "transform,opacity" });
+  gsap.from(box.querySelector(".masthead-kicker"), { opacity: 0, y: 6, duration: 0.5, delay: 0.05, clearProps: "transform,opacity" });
+}
+
+function syncCatalogMarker() {
+  const nav = document.getElementById("categoryNav");
+  const marker = nav && nav.querySelector(".catalog-marker");
+  const link = nav && nav.querySelector(".nav-link.active");
+  if (!marker || !link || getComputedStyle(marker).display === "none" || typeof gsap === "undefined") return;
+  const props = { y: link.getBoundingClientRect().top - nav.getBoundingClientRect().top, height: link.offsetHeight };
+  const cat = link.getAttribute("data-category");
+  const changed = marker._cat !== undefined && marker._cat !== cat;
+  marker._cat = cat;
+  if (changed && !shelfReducedMotion()) gsap.to(marker, { ...props, duration: 0.35, ease: "power3.out", overwrite: true });
+  else gsap.set(marker, props);
+}
+
+if (!window._mastheadBound) {
+  window._mastheadBound = true;
+  let mhTicking = false;
+  window.addEventListener("scroll", () => {
+    if (mhTicking) return;
+    mhTicking = true;
+    requestAnimationFrame(() => {
+      mhTicking = false;
+      syncMastheadScroll();
+    });
+  }, { passive: true });
+  window.addEventListener("resize", () => {
+    syncMastheadScroll();
+    syncCatalogMarker();
+  });
+  // 襯線字型載入後分類列高度會變，指標重新對齊一次
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncCatalogMarker());
+}
+
 // 收藏卡片生成渲染
 // （首頁最核心的畫面函式）
 // 做法：取得篩選排序後的書籤 -> 清空容器 -> 每筆書籤組出一張卡片的 HTML 字串（template literal）-> 塞進容器。
@@ -1481,6 +2048,10 @@ function revealBookmarkCols(cols) {
 function renderBookmarks(skipAnimation = false) {
   // 自動連動更新頂部統計計數與分類標籤數字，杜絕統計歸零
   if (typeof updateStats === "function") updateStats();
+  applyViewModeClasses();
+  syncMastheadScroll();
+  syncCatalogMarker();
+  revealMastheadTitle();
 
   const container = document.getElementById("bookmarkContainer");
   const emptyState = document.getElementById("emptyState");
@@ -1515,12 +2086,25 @@ function renderBookmarks(skipAnimation = false) {
     }
 
     container._renderedIds = new Set();
+    container._renderedView = getEffectiveViewMode();
+    const shelfLayout = document.getElementById("shelfLayout");
+    if (shelfLayout) shelfLayout.classList.add("is-empty");
+    if (state.shelfOpenId) renderReadingDesk(null);
+    state.shelfOpenId = null;
     revealBookmarkCols([]); // 清掉舊卡片的捲動觸發器
     return;
   }
 
   emptyState.classList.add("d-none");
-  const isList = state.viewMode === "list";
+
+  // 書架檢視另外畫（只在 oak / walnut / birch）
+  if (getEffectiveViewMode() === "shelf") {
+    renderShelf(container, items, skipAnimation);
+    return;
+  }
+  const shelfLayoutEl = document.getElementById("shelfLayout");
+  if (shelfLayoutEl) shelfLayoutEl.classList.remove("is-empty");
+  const isList = getEffectiveViewMode() === "list";
 
   const colClass = isList
     ? "col-12 bookmark-col"
@@ -1631,89 +2215,7 @@ function renderBookmarks(skipAnimation = false) {
                     </div>
                     <!-- 底部操作列 -->
                     <div class="card-actions-footer" onclick="event.stopPropagation()">
-                        <div class="d-flex align-items-center gap-1 flex-wrap">
-                            <button class="btn btn-dark btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="jumpToBookmark(${jsArg(item.id)})">
-                                <i class="bi bi-box-arrow-up-right"></i> 前往
-                            </button>
-                            ${
-                              isAnimeItem(item)
-                                ? `
-                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="playAnimeBookmark(${jsArg(item.id)})" title="透過 Kazumi 全網檢索並開播">
-                                <i class="bi bi-play-circle-fill"></i> Kazumi 播放
-                            </button>`
-                                : ""
-                            }
-                            ${
-                              (item.category === "video" ||
-                                (item.url &&
-                                  (item.url.includes("bilibili.com") ||
-                                    item.url.includes("youtube.com") ||
-                                    item.url.includes("youtu.be")))) &&
-                              !isAnimeItem(item)
-                                ? `
-                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="playVideoBookmark(${jsArg(item.id)})">
-                                <i class="bi bi-play-circle-fill"></i> 播放
-                            </button>`
-                                : ""
-                            }
-                            ${
-                              Array.isArray(item.tags) &&
-                              item.tags.some(
-                                (t) => t.includes("漫畫") || t.includes("条漫"),
-                              )
-                                ? `
-                            <button class="btn btn-outline-primary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="readMangaBookmark(${jsArg(item.id)})">
-                                <i class="bi bi-journal-richtext"></i> 漫畫
-                            </button>`
-                                : ""
-                            }
-                            ${
-                              Array.isArray(item.tags) &&
-                              item.tags.some(
-                                (t) => t.includes("小說") || t.includes("文庫"),
-                              )
-                                ? `
-                            <button class="btn btn-outline-success btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="openLegadoWithTitle(${jsArg(item.title)})">
-                                <i class="bi bi-book-half"></i> 小說
-                            </button>`
-                                : ""
-                            }
-                            ${
-                              isAnimeItem(item) ||
-                              (Array.isArray(item.tags) &&
-                                item.tags.some(
-                                  (t) =>
-                                    t.includes("漫畫") ||
-                                    t.includes("条漫") ||
-                                    t.includes("動畫") ||
-                                    t.includes("番劇"),
-                                ))
-                                ? `
-                            <div class="dropdown d-inline-block">
-                                <button class="btn btn-outline-info btn-sm action-jump-btn dropdown-toggle d-flex align-items-center gap-1 bookmark-watch-status-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="變更是否看/讀過並同步至 Bangumi">
-                                    <i class="bi bi-bookmark-check"></i> <span id="bmWatchStatusText_${item.id}">${getBookmarkWatchStatusLabel(item)}</span>
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-dark shadow-sm" style="font-size: 0.8rem; z-index: 1050;">
-                                    <li><h6 class="dropdown-header small" style="color: #38bdf8 !important;">Bangumi 狀態同步</h6></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 3); return false;"><i class="bi bi-play-circle text-success me-1"></i> ${isMangaItem(item) ? "已在讀" : "已在看"}</a></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 1); return false;"><i class="bi bi-heart text-danger me-1"></i> ${isMangaItem(item) ? "想讀" : "想看"}</a></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 2); return false;"><i class="bi bi-check2-circle text-primary me-1"></i> ${isMangaItem(item) ? "已讀過" : "已看過"}</a></li>
-                                </ul>
-                            </div>`
-                                : ""
-                            }
-                        </div>
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-secondary" onclick="togglePinBookmark(${jsArg(item.id)})" title="${item.pinned ? "取消置頂" : "設為置頂"}">
-                                <i class="bi bi-pin-angle${item.pinned ? "-fill text-warning" : ""}"></i>
-                            </button>
-                            <button class="btn btn-outline-secondary" onclick="editBookmark(${jsArg(item.id)})" title="編輯此收藏">
-                                <i class="bi bi-pencil-square"></i>
-                            </button>
-                            <button class="btn btn-outline-danger" onclick="deleteBookmark(${jsArg(item.id)})" title="刪除此收藏">
-                                <i class="bi bi-trash3"></i>
-                            </button>
-                        </div>
+                        ${buildBookmarkActionsHtml(item)}
                     </div>
                 </div>
             </div>
@@ -1725,9 +2227,9 @@ function renderBookmarks(skipAnimation = false) {
   // 進場動畫只給「這次新出現」的卡片 (首次載入、切換分類/搜尋後新符合的卡片)。
   // 點擊次數、置頂、批量勾選、狀態變更等原地重繪不再整片重播，避免閃爍。
   const prevIds = container._renderedIds;
-  const viewChanged = container._renderedView !== state.viewMode;
+  const viewChanged = container._renderedView !== getEffectiveViewMode();
   container._renderedIds = new Set(items.map((it) => it.id));
-  container._renderedView = state.viewMode;
+  container._renderedView = getEffectiveViewMode();
 
   // 雙向捲動進場（js/scroll-reveal.js）：每次重繪都是全新的卡片，舊觸發器整批清掉再替新卡片建立；
   // 畫面內的卡片直接顯示不重播，畫面外的等捲到再進場
@@ -1744,7 +2246,7 @@ function renderBookmarks(skipAnimation = false) {
       .filter(Boolean);
 
     if (freshCards.length > 0) {
-      const isList = state.viewMode === "list";
+      const isList = getEffectiveViewMode() === "list";
       gsap.fromTo(
         freshCards,
         isList ? { x: -8, opacity: 0 } : { y: 8, opacity: 0 },
@@ -1903,50 +2405,43 @@ function setupEventListeners() {
     renderBookmarks();
   });
 
-  // 4. 視圖切換 (卡片 / 清單，支援 localStorage 持久化儲存與重整自動還原)
+  // 4. 視圖切換 (書架 / 卡片 / 清單；偏好存 sessionStorage，重整後還原)
+  // 書架按鈕只在 oak / walnut / birch 色系出現（由 syncViewToggleButtons 插入）；classic 維持卡片 / 清單兩顆。
   const gridBtn = document.getElementById("viewGridBtn");
 
   const listBtn = document.getElementById("viewListBtn");
 
   if (gridBtn && listBtn) {
     // 依照持久化狀態初始化按鈕外觀與 body class
-    if (state.viewMode === "list") {
-      listBtn.classList.add("active");
-
-      gridBtn.classList.remove("active");
-
-      document.body.classList.add("list-view-mode");
-    } else {
-      gridBtn.classList.add("active");
-
-      listBtn.classList.remove("active");
-
-      document.body.classList.remove("list-view-mode");
-    }
+    applyViewModeClasses();
+    syncViewToggleButtons();
 
     // 帶有 GSAP 容器無縫轉場效果的視圖切換器 (徹底杜絕卡頓與跑版破格)
-    // 流程：容器淡出 -> 趁看不見時切換 grid/list 並重畫 -> 容器淡入。
+    // 流程：容器淡出 -> 趁看不見時切換檢視並重畫 -> 容器淡入。
     // isSwitchingView 是「動畫進行中」的鎖，避免使用者連點造成動畫疊在一起。
     // 檢視偏好存在 sessionStorage 的 web_library_view_mode，重整後還原。
     let isSwitchingView = false;
 
+    const commitViewMode = (targetMode) => {
+      state.viewMode = targetMode;
+      sessionStorage.setItem("web_library_view_mode", targetMode);
+      applyViewModeClasses();
+    };
+
     const switchViewWithAnimation = (targetMode) => {
-      if (state.viewMode === targetMode || isSwitchingView) return;
+      if (getEffectiveViewMode() === targetMode || isSwitchingView) return;
 
       isSwitchingView = true;
 
       const container = document.getElementById("bookmarkContainer");
 
       // 1. 立即更新按鈕狀態 (給予使用者即時點擊反饋)
-      if (targetMode === "list") {
-        listBtn.classList.add("active");
-
-        gridBtn.classList.remove("active");
-      } else {
-        gridBtn.classList.add("active");
-
-        listBtn.classList.remove("active");
-      }
+      [["viewShelfBtn", "shelf"], ["viewGridBtn", "grid"], ["viewListBtn", "list"]].forEach(([btnId, mode]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.classList.toggle("active", mode === targetMode);
+        btn.setAttribute("aria-pressed", mode === targetMode ? "true" : "false");
+      });
 
       if (
         typeof gsap !== "undefined" &&
@@ -1961,15 +2456,7 @@ function setupEventListeners() {
           ease: "power2.in",
           onComplete: () => {
             // 3. 在完全隱形狀態下切換模式，絕不破版！
-            state.viewMode = targetMode;
-
-            sessionStorage.setItem("web_library_view_mode", targetMode);
-
-            if (targetMode === "list") {
-              document.body.classList.add("list-view-mode");
-            } else {
-              document.body.classList.remove("list-view-mode");
-            }
+            commitViewMode(targetMode);
 
             // 4. 重繪新版面
             renderBookmarks(true);
@@ -1992,21 +2479,14 @@ function setupEventListeners() {
           },
         });
       } else {
-        state.viewMode = targetMode;
-
-        sessionStorage.setItem("web_library_view_mode", targetMode);
-
-        if (targetMode === "list") {
-          document.body.classList.add("list-view-mode");
-        } else {
-          document.body.classList.remove("list-view-mode");
-        }
+        commitViewMode(targetMode);
 
         renderBookmarks();
 
         isSwitchingView = false;
       }
     };
+    window.switchBookmarkView = switchViewWithAnimation;
 
     gridBtn.addEventListener("click", () => switchViewWithAnimation("grid"));
 
@@ -2566,6 +3046,8 @@ async function exportFullBackup() {
         sortPref: p.sortPref, themePref: p.themePref,
         defaultSort: p.defaultSort, defaultCategory: p.defaultCategory,
         spotlightPref: p.spotlightPref,
+        // 外觀與版面設定（階段 0 B4 新增；舊備份沒有這兩欄，還原時會略過）
+        palette: p.palette, layoutPref: p.layoutPref,
       },
       bookmarks: bookmarks.bookmarks || [],
       bookshelf: {
@@ -2649,6 +3131,11 @@ window.handleImportFullBackup = function (event) {
         if (typeof prof[k] === "string" && prof[k]) profileBody[k] = prof[k];
       });
       if (typeof prof.spotlightPref === "boolean") profileBody.spotlightPref = prof.spotlightPref;
+      // 外觀與版面：舊備份沒有就不送（維持目前設定）；有的話先清理成後端接受的格式
+      if (APPEARANCE_PALETTES.includes(prof.palette)) profileBody.palette = prof.palette;
+      if (prof.layoutPref && typeof prof.layoutPref === "object" && window.AppearanceSettings) {
+        profileBody.layoutPref = window.AppearanceSettings.cleanLayout(prof.layoutPref);
+      }
 
       await Promise.all([
         step(() => postJsonOrThrow("/api/user/profile", profileBody, "個人資料")),
@@ -2670,6 +3157,16 @@ window.handleImportFullBackup = function (event) {
       const u = state.currentUser;
       sessionStorage.removeItem("web_library_default_sort_" + u);
       sessionStorage.removeItem("web_library_default_category_" + u);
+      // 重新載入時 <head> 會先讀 currentUser 的色系與版面，所以把還原的值寫回去；並讓外觀設定重新向伺服器同步一次
+      try {
+        const cu = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+        if (cu && cu.token) {
+          if (profileBody.palette) cu.palette = profileBody.palette;
+          if (profileBody.layoutPref) cu.layoutPref = profileBody.layoutPref;
+          sessionStorage.setItem("currentUser", JSON.stringify(cu));
+        }
+        sessionStorage.removeItem("web_library_appearance_synced");
+      } catch (_) {}
 
       if (failed.length) {
         showToast(`部分資料還原失敗：${failed.join("；")}`, "bi-exclamation-triangle text-warning");
@@ -11437,9 +11934,10 @@ window.toggleBatchMode = function (forceState) {
   renderBookmarks(true);
 
   // 進入批量模式時讓勾選框輕巧地彈入
-  if (state.isBatchMode && typeof gsap !== "undefined") {
+  const batchMarks = document.querySelectorAll("#bookmarkContainer .bookmark-batch-checkbox, #bookmarkContainer .shelf-book-check");
+  if (state.isBatchMode && typeof gsap !== "undefined" && batchMarks.length) {
     gsap.fromTo(
-      "#bookmarkContainer .bookmark-batch-checkbox",
+      batchMarks,
       { scale: 0.8, opacity: 0 },
       { scale: 1, opacity: 1, duration: 0.2, stagger: 0.01, ease: "power2.out", clearProps: "transform,opacity" },
     );
@@ -11506,6 +12004,13 @@ window.toggleSelectBookmark = function (id, explicitChecked) {
 
 // 就地同步單張卡片的勾選外觀；找不到卡片 (不在目前篩選畫面) 則不動
 function syncCardSelection(id) {
+  const book = document.querySelector(`#bookmarkContainer .shelf-book[data-id="${CSS.escape(id)}"]`);
+  if (book) {
+    const on = state.selectedBookmarkIds.has(id);
+    book.classList.toggle("is-selected", on);
+    book.setAttribute("aria-pressed", on ? "true" : "false");
+    return;
+  }
   const checkbox = document.getElementById("check_" + id);
   const card = checkbox && checkbox.closest(".bookmark-card");
   if (!card) return;
@@ -15539,6 +16044,9 @@ function applyThemeMode(theme) {
     const bodyEl = document.body;
     const isDark = (theme === 'dark');
 
+    // 色系(data-palette)由 <head> 的外觀初始化腳本先設好；這裡只補防呆，不覆蓋使用者選的色系
+    if (!htmlEl.getAttribute('data-palette')) htmlEl.setAttribute('data-palette', 'oak');
+
     if (isDark) {
         htmlEl.setAttribute('data-bs-theme', 'dark');
         htmlEl.setAttribute('data-theme', 'dark');
@@ -15557,6 +16065,26 @@ function applyThemeMode(theme) {
         themeBtn.title = isDark ? '切換為淺色模式' : '切換為深色模式';
     }
 };
+
+// 套用色系：palette 為 oak / walnut / birch / classic。只改 <html> 的 data-palette，所有顏色靠 CSS 變數即時換掉，
+// 不重新整理頁面、不重跑 GSAP。訪客記在 sessionStorage 的 web_library_palette；登入者同步更新 currentUser.palette
+// (寫回伺服器 profile 的部分留給「外觀與版面」設定抽屜做)。回傳實際套用的色系。
+const APPEARANCE_PALETTES = ['oak', 'walnut', 'birch', 'classic'];
+function applyPalette(palette) {
+    const p = APPEARANCE_PALETTES.includes(palette) ? palette : 'oak';
+    document.documentElement.setAttribute('data-palette', p);
+    try {
+        const user = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
+        if (user && user.token) {
+            user.palette = p;
+            sessionStorage.setItem('currentUser', JSON.stringify(user));
+        } else {
+            sessionStorage.setItem('web_library_palette', p);
+        }
+    } catch (e) {}
+    return p;
+}
+window.applyPalette = applyPalette;
 
 // 切換深/淺色：讀目前主題、反轉後套用，並記到 sessionStorage 的 web_library_theme
 function toggleThemeMode() {

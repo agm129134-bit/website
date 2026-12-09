@@ -38,6 +38,24 @@
         }
       })();
     </script>
+    <!-- 【外觀初始化】渲染前就設好色系(data-palette)與深淺色(data-bs-theme)，避免先閃一下預設樣式。
+         登入者讀 sessionStorage 的 currentUser.palette(來自伺服器 profile)；訪客讀 sessionStorage 的 web_library_palette；
+         都沒有就用 oak。深淺色沿用原本的 web_library_theme(預設淺色)。 -->
+    <script>
+      (function initAppearance() {
+        var d = document.documentElement, ok = { oak: 1, walnut: 1, birch: 1, classic: 1 }, p = null, t = null;
+        try {
+          var u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+          if (u && u.token && ok[u.palette] === 1) p = u.palette;
+          if (!p && ok[sessionStorage.getItem("web_library_palette")] === 1) p = sessionStorage.getItem("web_library_palette");
+          t = sessionStorage.getItem("web_library_theme");
+        } catch (e) {}
+        t = t === "dark" ? "dark" : "light";
+        d.setAttribute("data-palette", p || "oak");
+        d.setAttribute("data-bs-theme", t);
+        d.setAttribute("data-theme", t);
+      })();
+    </script>
     <!-- 第三方資源：Bootstrap（版面與元件）、Bootstrap Icons（圖示）皆放在本地 css/vendor、js/vendor；字型用系統字型 -->
     <!-- Bootstrap 5.3 CSS -->
     <link href="css/vendor/bootstrap.min.css" rel="stylesheet">
@@ -45,7 +63,7 @@
     <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <!-- 專案自己的全站樣式；下方 <style> 是只給 ACG 頁面用的樣式 -->
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="css/style.css?v=20261114_fix2">
+    <link rel="stylesheet" href="css/style.css?v=20261209_p0shelf2">
     <!-- JSZip：用來解析使用者上傳的 EPUB 電子書（EPUB 本質上是壓縮檔） -->
     <!-- JSZip for EPUB Ebook Parsing -->
     <script src="js/vendor/jszip.min.js"></script>
@@ -2054,7 +2072,8 @@
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
     <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
     <!-- App Logic JS -->
-    <script src="js/app.js"></script>
+    <script src="js/app.js?v=20261209_p0shelf2"></script>
+    <script src="js/appearance.js?v=20261209_p0b4"></script>
     <!-- ACG Dedicated Module JS -->
     <script src="js/acg.js"></script>
     <!-- 使用者自訂來源規則 (動畫 Kazumi 規則 / 漫畫 XPath 規則 / 搜尋跳轉) -->

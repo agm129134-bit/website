@@ -159,12 +159,12 @@
 - 分類 Pill：全部 / 一般網頁 / 影片 / 動畫 / 漫畫 / 小說 / 資源 / 筆記，附計數徽章；分類要明確（漫畫不能跑進動畫類）。動畫類卡片多一顆紅色「Kazumi 播放」按鈕。
 - 搜尋（標題、網址、描述、標籤），按 `/` 聚焦；搜尋框放在直覺的位置。標籤晶片篩選（去掉前後空白）。
 - 排序：最新、最多點擊、標題 A–Z、置頂優先；**任何排序都先排置頂**。預設排序與預設分類存在伺服器，重整後保留。
-- 網格 ⟷ 列表切換（GSAP 平順動畫，不能卡、不能跑版）。
+- 網格 ⟷ 列表切換（GSAP 平順動畫，不能卡、不能跑版）。oak／walnut／birch 色系多一個「書架」檢視（預設），見 6.12。
 - **收藏列表雙向捲動進場**（共用 `js/scroll-reveal.js`，見 6.4）：動畫套在外層 `.bookmark-col`，不碰卡片本身的 hover / 3D 傾斜 / 勾選樣式，結束 `clearProps`。`renderBookmarks()` 每次都重建全部卡片，所以每次重繪呼叫 `ScrollReveal.group("bookmarks", cols)`：先 kill 上一次的全部觸發器，再替新卡片建立；畫面內的卡片直接顯示、不重播，畫面外的才藏起來等捲到。分類、搜尋、排序、批次模式、新增刪除編輯、格狀/列表切換都走同一條路。列表模式封面高度不固定，整個容器只掛一個 capture 的圖片 `load` 監聽，呼叫 `ScrollReveal.refreshSoon()`（不要每張卡片各掛觀察器，也不要直接 `ScrollTrigger.refresh()`，見 6.4 的「捲動中 refresh 會閃」）。
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
 - 匯出/匯入 JSON（匯入要驗證欄位型別，0 筆不能顯示成功）。這組只處理主頁書籤。
-- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
+- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。profile 內含外觀 `palette`、`layoutPref`（見 6.11）；還原時 palette 不在白名單或舊備份沒有這兩欄就不送（維持目前設定），layoutPref 先用 `AppearanceSettings.cleanLayout` 清理，並同步寫回 sessionStorage 的 currentUser 再重新載入。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
 - Bangumi 雙向同步：Access Token 驗證、類別（動畫/書籍/全部）、狀態（在看/想看/看過）、僅匯入 vs 雙向、衝突優先權；在看/看過標示要正確。
 - 篡改猴導引彈窗（不需要 API Token 那一步）＋「模擬採集」（不可重複新增）。
 - 導覽列：漢堡選單（Docker 選單、篡改猴、關於、深色模式等），縮窗時按鍵不能重疊；「關於」和「深色模式」按鈕放最右邊、名字旁。名字後面不要加「專案開發者」。
@@ -222,6 +222,34 @@
 - `Alt+N` 快捷記事本：打字後存進圖書館（筆記類），可選擇附上當前畫面截圖；記事本也放畫面中間。
 - 不需要 API Token：收藏存到「在該網站登入過的帳號」的 token；訪客收藏改複製到剪貼簿。
 - 伺服器選擇：8090 和 8095 都開 → 送 8090；只開 8095 → 送 8095；設定面板可填自訂伺服器（優先）。
+
+### 6.11 外觀與版面設定（階段 0 B4）
+- 入口：帳號選單「外觀與版面」（只在主頁；ACG 頁沒有個人選單，但色系與深淺色兩頁共用）。開啟 Bootstrap offcanvas 右側抽屜，寬 `min(380px, 100vw)`；抽屜由 `js/appearance.js` 動態建立，SPA 換頁後再開會自動重建。開著時動態島退到遮罩後面（同對話框做法，通知除外）。
+- 色系：四張色卡 oak／walnut／birch／classic（`role="radiogroup"`，方向鍵可切換），點了立即呼叫 `applyPalette()` 換 `<html data-palette>`，不重新整理、不重跑 GSAP。深淺色開關沿用 `applyThemeMode()`，記在 sessionStorage `web_library_theme`（不存伺服器，與原本一致）。強調色微調沒做（後端沒有欄位可存）。
+- 版面區塊：主頁 `<main data-layout-root>` 改成直向 flex（`row-gap: 1.5rem` 取代各區塊的 `mb-4`），區塊 id：`stats`（統計卡）、`acg-entry`（ACG 入口）、`toolbar`（分類與工具列）、`bookmarks`（書籤清單）可排序；`search`（導覽列搜尋框，不在 main 裡）只能顯示／隱藏。
+- 套用方式：`<head>` 一個 `<style id="wlLayoutStyle">`，寫 `[data-section-id="x"]{order:n}` 與 `{display:none!important}`，不重建 DOM；元素同步加 `hidden` 屬性。這個 style 在 head，SPA 換頁不會被換掉，回主頁時 `seamlessNavigateTo` 再呼叫 `AppearanceSettings.applyLayout()` 同步 hidden 屬性。防閃爍：index.html `<head>` 的「版面初始化」內嵌腳本在渲染前先依 currentUser.layoutPref（登入者）或 sessionStorage `web_library_layout`（訪客）放 `#wlLayoutBoot`，appearance.js 載入後改由 `#wlLayoutStyle` 接手。每次套用後呼叫 `ScrollReveal.refreshSoon()`。
+- 重排：每列最左邊拖曳把手 ⋮⋮（只有把手，不做上下按鈕）。Pointer Events + `setPointerCapture`，把手 `touch-action: none`，清單其他地方照常捲動（手機不衝突）；拖曳中被拖的列變虛線半透明，插入位置顯示 4px 強調色橫線，**放開才寫入**。鍵盤：把手聚焦後 ↑↓ 移一格、Home/End 移到頭尾，焦點留在原把手，`aria-live` 唸出新位置。「還原預設」恢復預設順序並全部顯示。
+- 防呆：書籤清單與搜尋列不能同時隱藏；不能把最後一個可見區塊藏掉；擋下時開關彈回並用動態島提示。`cleanLayout()` 只留 `^[a-z0-9-]{1,32}$`、去重、各 ≤30，order 補齊所有可排序區塊。
+- 儲存：登入者（currentUser 有 token）立即更新 sessionStorage 的 currentUser，再防抖 600ms `POST /api/user/profile { palette, layoutPref }`（連點多次只送一次；關頁前有待送的變更用 `keepalive` 立刻送）。每個分頁第一次載入 GET 一次 profile 補正（「記住我」還原的是舊資料、或在別台裝置改過；旗標 sessionStorage `web_library_appearance_synced`）。訪客只存 sessionStorage（`web_library_palette`、`web_library_layout`），不寫伺服器、不用 localStorage。
+- 對外介面：`window.AppearanceSettings = { open, applyLayout, getLayout, cleanLayout, SECTIONS, PALETTE_IDS }`、`window.openAppearanceDrawer()`。
+
+### 6.12 書架檢視（設計方向 A「書架型」）
+- 範圍：只在 oak／walnut／birch 色系（深淺色都有）。`classic` 維持原本的簡約卡片版面，與改版前逐像素相同（主頁 1440／768／375、ACG、登入頁，淺深色都比對過）。
+- 檢視：`state.viewMode` 為 `shelf`｜`grid`｜`list`，存 sessionStorage `web_library_view_mode`，沒存過預設 `shelf`。實際檢視由 `getEffectiveViewMode()` 決定：classic 下的 `shelf` 一律當成 `grid`。工具列的檢視按鈕組在非 classic 時由 `syncViewToggleButtons()` 在最前面插入「書架」按鈕（`#viewShelfBtn`），classic 時移除，所以 classic 的按鈕組 DOM 不變。`<html data-palette>` 改變（抽屜、profile 同步、任何地方）由一個 MutationObserver 偵測，必要時以 `renderBookmarks(true)` 換版面。body 加 `shelf-view-mode`／`list-view-mode`。
+- 畫法：`renderBookmarks()` 篩選排序後，書架檢視交給 `renderShelf()`：依分類分組（順序：動畫、一般網頁、影片、漫畫/小說、資源/其他、筆記），組內保留原排序（置頂在前）。每組前面一塊黃銅「分類隔板」（索書號＋分類名＋冊數），隔板和該組第一本書包在 `.shelf-lead` 裡一起換行。
+- 書脊：`<button class="shelf-book">`，直排書名（`writing-mode: vertical-rl`，單行、超出省略），高度／寬度／深淺依書籤 id 雜湊固定；書皮顏色依分類（奶油色字在每種色調上都 ≥4.5:1）；底部索書標籤放分類圖示；置頂是從書頂垂出的緞帶。完整書名靠滑鼠停留或鍵盤聚焦時浮出的提示，以及閱覽檯。
+- 層板與空位：書本用 flex-wrap 由左往右排滿換層；每本書的上外距補到同一「層高」，層板是容器背景（每 `--shelf-row` 重複一次），所以只會有實際用到的層數，不會留下空層板。最後一層剩下的空位放 `.shelf-filler`（flex-basis 0，永遠在最後一行吃掉剩餘寬度），用容器查詢：≥110px 放平躺的書堆、≥300px 再加一盆小植物；最後一本書右邊掛書擋。
+- 閱覽檯（`#readingDesk`）：點書（或 Enter／空白鍵）顯示封面（點了開大圖）、分類、置頂、完整標題、網域、備註、點擊次數／入館日期／上次閱覽、標籤，以及與卡片相同的所有操作（`buildBookmarkActionsHtml()`，卡片與閱覽檯共用：前往、Kazumi 播放、播放、漫畫、小說、Bangumi 狀態、置頂、編輯、刪除）。≥992px 是書架右側的 sticky 欄（300px，≥1400px 340px）；<992px 改成底部抽屜，點書才滑上來，焦點移到標題，Esc 或 × 收起、焦點回到書。重畫後若那本書還在就保留在閱覽檯，閱覽檯裡按過的按鈕焦點也會放回去。抽出／收起用一個 `visually-hidden` 的 `aria-live` 唸短句。
+- 鍵盤：整個書架只佔一個 Tab 停駐點（roving tabindex），←→↑↓ 移動、Home／End 到頭尾。
+- 批量管理：書頂出現圓形勾選記號，點書＝勾選（`aria-pressed`），不開閱覽檯；`syncCardSelection()` 會就地更新書本外觀。
+- 動畫：新上架的書用本地 GSAP 從層板下方滑上來；書架元素也交給 `ScrollReveal.group("bookmarks", …)` 做雙向捲動進場。hover／抽出的傾斜與上移只在 `prefers-reduced-motion: no-preference` 時做；減少動態時改用外框標示。
+- 統計卡（所有檢視）改成黃銅館藏標牌（四角鉚釘、刻線），淺色亮黃銅＋深字、深色暗古銅＋淺字；ACG 入口改成「特藏室」：深色石室底、黃銅拱門與拱心石、門內透出強調色燈光，多一行副標（`.acg-arch-sub`，classic 下 `d-none`）。這兩項都只作用在非 classic。
+- 主頁上半部（使用者 2026-12-09 選定：方向 B 的目錄側欄＋方向 A 的告示牌與拱門，導覽列用 A 的檐板）：
+  - 導覽列＝木製檐板（主頁與 ACG 頁共用），品牌是黃銅門牌，按鈕是木色上的淺字、滑過變黃銅（搜尋框裡的 btn-link 除外）。往下捲超過 80px 加 `.is-compact` 收成細條，捲回 20px 內才放大（門檻不同，避免導覽列變矮造成捲動位置回調而來回抖動）；導覽列高度寫進 `--mh-nav-h` 給側欄與閱覽檯的 sticky top。
+  - 統計＝木框「館藏告示牌」：`[data-section-id="stats"]` 第一格是 `.masthead-title`（kicker＋h1「館藏總覽」，每個字一個 `.mh-ch`），首次畫主頁時 GSAP 逐字浮出，減少動態時不播；下面三面黃銅牌。classic 下 `.masthead-title` 為 display:none。
+  - ACG 入口在 ≥992px 是告示牌右邊 250px 寬的直立拱門（拱形卡片、拱門圖在上、文字置中、按鈕用短字）。
+  - 版面：≥992px `main[data-layout-root]` 改成 grid（告示牌｜拱門）；≥1200px 三欄 `250px 1fr 250px`：告示牌跨前兩欄、拱門第三欄，下一列左欄是目錄索引、右邊兩欄是書架。B4 的 order／隱藏照樣生效（grid 自動排列）。
+  - 目錄索引（≥1200px）：工具列卡片變成左側 sticky 側欄，分類直排、每項有書末索引的點線導引與冊數，目前分類用強調色字並有左側 3px 指標 `.catalog-marker`（ul 內的 li，aria-hidden），分類改變時 GSAP 滑過去（`syncCatalogMarker()`，由 renderBookmarks 呼叫）；批量、同步 Bangumi、排序、檢視切換、標籤篩選直排在下面。<1200px 回到橫向工具列，分類單行可橫向捲動。
 
 ---
 
