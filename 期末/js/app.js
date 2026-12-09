@@ -15539,6 +15539,9 @@ function applyThemeMode(theme) {
     const bodyEl = document.body;
     const isDark = (theme === 'dark');
 
+    // 色系(data-palette)由 <head> 的外觀初始化腳本先設好；這裡只補防呆，不覆蓋使用者選的色系
+    if (!htmlEl.getAttribute('data-palette')) htmlEl.setAttribute('data-palette', 'oak');
+
     if (isDark) {
         htmlEl.setAttribute('data-bs-theme', 'dark');
         htmlEl.setAttribute('data-theme', 'dark');
@@ -15557,6 +15560,26 @@ function applyThemeMode(theme) {
         themeBtn.title = isDark ? '切換為淺色模式' : '切換為深色模式';
     }
 };
+
+// 套用色系：palette 為 oak / walnut / birch / classic。只改 <html> 的 data-palette，所有顏色靠 CSS 變數即時換掉，
+// 不重新整理頁面、不重跑 GSAP。訪客記在 sessionStorage 的 web_library_palette；登入者同步更新 currentUser.palette
+// (寫回伺服器 profile 的部分留給「外觀與版面」設定抽屜做)。回傳實際套用的色系。
+const APPEARANCE_PALETTES = ['oak', 'walnut', 'birch', 'classic'];
+function applyPalette(palette) {
+    const p = APPEARANCE_PALETTES.includes(palette) ? palette : 'oak';
+    document.documentElement.setAttribute('data-palette', p);
+    try {
+        const user = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
+        if (user && user.token) {
+            user.palette = p;
+            sessionStorage.setItem('currentUser', JSON.stringify(user));
+        } else {
+            sessionStorage.setItem('web_library_palette', p);
+        }
+    } catch (e) {}
+    return p;
+}
+window.applyPalette = applyPalette;
 
 // 切換深/淺色：讀目前主題、反轉後套用，並記到 sessionStorage 的 web_library_theme
 function toggleThemeMode() {

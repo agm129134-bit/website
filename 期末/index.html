@@ -44,6 +44,24 @@
         }
       })();
     </script>
+    <!-- 【外觀初始化】渲染前就設好色系(data-palette)與深淺色(data-bs-theme)，避免先閃一下預設樣式。
+         登入者讀 sessionStorage 的 currentUser.palette(來自伺服器 profile)；訪客讀 sessionStorage 的 web_library_palette；
+         都沒有就用 oak。深淺色沿用原本的 web_library_theme(預設淺色)。 -->
+    <script>
+      (function initAppearance() {
+        var d = document.documentElement, ok = { oak: 1, walnut: 1, birch: 1, classic: 1 }, p = null, t = null;
+        try {
+          var u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+          if (u && u.token && ok[u.palette] === 1) p = u.palette;
+          if (!p && ok[sessionStorage.getItem("web_library_palette")] === 1) p = sessionStorage.getItem("web_library_palette");
+          t = sessionStorage.getItem("web_library_theme");
+        } catch (e) {}
+        t = t === "dark" ? "dark" : "light";
+        d.setAttribute("data-palette", p || "oak");
+        d.setAttribute("data-bs-theme", t);
+        d.setAttribute("data-theme", t);
+      })();
+    </script>
 
     <!-- 【第三方 CSS 1，已放本地 css/vendor/】Bootstrap 5.3：提供格線(row/col)、按鈕、彈窗(modal)等現成樣式，整頁版面幾乎都靠它 -->
     <!-- Bootstrap 5.3 CSS -->
@@ -66,7 +84,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261209_p0b1" />
+    <link rel="stylesheet" href="css/style.css?v=20261209_p0b2" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->

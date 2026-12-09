@@ -9,6 +9,24 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="alternate icon" href="favicon.ico">
     <link rel="shortcut icon" href="favicon.ico">
+    <!-- 【外觀初始化】渲染前就設好色系(data-palette)與深淺色(data-bs-theme)，避免先閃一下預設樣式。
+         登入者讀 sessionStorage 的 currentUser.palette(來自伺服器 profile)；訪客讀 sessionStorage 的 web_library_palette；
+         都沒有就用 oak。深淺色沿用原本的 web_library_theme(預設淺色)。 -->
+    <script>
+      (function initAppearance() {
+        var d = document.documentElement, ok = { oak: 1, walnut: 1, birch: 1, classic: 1 }, p = null, t = null;
+        try {
+          var u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+          if (u && u.token && ok[u.palette] === 1) p = u.palette;
+          if (!p && ok[sessionStorage.getItem("web_library_palette")] === 1) p = sessionStorage.getItem("web_library_palette");
+          t = sessionStorage.getItem("web_library_theme");
+        } catch (e) {}
+        t = t === "dark" ? "dark" : "light";
+        d.setAttribute("data-palette", p || "oak");
+        d.setAttribute("data-bs-theme", t);
+        d.setAttribute("data-theme", t);
+      })();
+    </script>
     <!-- 外部資源：Bootstrap（版面與元件）、Bootstrap Icons（圖示）、GSAP（淡入動畫），以及專案自己的 css/style.css -->
     <!-- Bootstrap 5.3 CSS -->
     <link href="css/vendor/bootstrap.min.css" rel="stylesheet">
@@ -19,13 +37,32 @@
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
     <script>if (typeof gsap !== "undefined") gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => { gsap.globalTimeline.timeScale(20); return () => gsap.globalTimeline.timeScale(1); });</script>
     <!-- Custom Style Sheet -->
-    <link rel="stylesheet" href="css/style.css?v=20261209_p0b1">
+    <link rel="stylesheet" href="css/style.css?v=20261209_p0b2">
 
     <style>
-        /* 登入頁專用樣式：置中的卡片、品牌圖示、登入／註冊分頁藥丸列、輸入框與按鈕外觀 */
+        /* 登入頁專用樣式：置中的卡片、品牌圖示、登入／註冊分頁藥丸列、輸入框與按鈕外觀。
+           顏色都吃 style.css 的變數，色系與深淺色切換時跟著變(深色下不再是白色方塊)。 */
+        :root {
+            /* 分頁未選文字、欄位標籤：classic 淺色維持原本的灰藍，深色與其他色系改用次字色 */
+            --login-muted: #64748b;
+            --login-label: #334155;
+        }
+
+        [data-bs-theme="dark"],
+        html[data-palette]:not([data-palette="classic"]) {
+            --login-muted: var(--text-secondary);
+            --login-label: var(--text-secondary);
+        }
+
+        /* 顯示/隱藏密碼的小按鈕：原本 bg-white 在深色下是白塊 */
+        .pwd-toggle-btn {
+            background-color: var(--bg-input) !important;
+            border-color: var(--border-strong) !important;
+            color: var(--text-secondary);
+        }
         body {
-            background-color: #f8fafc;
-            color: #0f172a;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
             min-height: 100vh;
             display: flex;
             align-items: center;
@@ -37,8 +74,8 @@
         .login-card {
             width: 100%;
             max-width: 440px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
             border-radius: 12px;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
             padding: 32px 28px;
@@ -47,8 +84,8 @@
         .brand-icon {
             width: 44px;
             height: 44px;
-            background-color: #0f172a;
-            color: #ffffff;
+            background-color: var(--ink);
+            color: var(--on-ink);
             border-radius: 10px;
             display: inline-flex;
             align-items: center;
@@ -59,7 +96,7 @@
 
         /* 登入 / 註冊 分頁切換藥丸列 */
         .auth-nav-tabs {
-            background-color: #f1f5f9;
+            background-color: var(--bg-subtle);
             border-radius: 10px;
             padding: 4px;
             display: flex;
@@ -74,7 +111,7 @@
             padding: 8px 12px;
             font-size: 0.9rem;
             font-weight: 600;
-            color: #64748b;
+            color: var(--login-muted);
             border-radius: 8px;
             transition: background-color 0.2s ease-out, color 0.2s ease-out, box-shadow 0.2s ease-out;
             cursor: pointer;
@@ -85,26 +122,26 @@
         }
 
         .auth-tab-btn.active {
-            background-color: #ffffff;
-            color: #0f172a;
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
         }
 
         .auth-tab-btn:hover:not(.active) {
-            color: #0f172a;
+            color: var(--text-primary);
         }
 
         .form-label {
             font-weight: 600;
             font-size: 0.875rem;
-            color: #334155;
+            color: var(--login-label);
             margin-bottom: 6px;
         }
 
         .form-control {
-            background-color: #ffffff;
-            border: 1px solid #cbd5e1;
-            color: #0f172a !important;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            color: var(--text-primary) !important;
             font-size: 0.95rem;
             padding: 10px 14px;
             border-radius: 8px;
@@ -112,19 +149,19 @@
         }
 
         .form-control:focus {
-            background-color: #ffffff;
-            border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
-            color: #0f172a !important;
+            background-color: var(--bg-input);
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-ring);
+            color: var(--text-primary) !important;
         }
 
         .form-control::placeholder {
-            color: #94a3b8;
+            color: var(--text-tertiary);
         }
 
         .btn-login {
-            background-color: #0f172a;
-            color: #ffffff;
+            background-color: var(--ink);
+            color: var(--on-ink);
             font-weight: 600;
             font-size: 0.95rem;
             padding: 11px;
@@ -134,14 +171,14 @@
         }
 
         .btn-login:hover {
-            background-color: #1e293b;
-            color: #ffffff;
+            background-color: var(--ink-hover);
+            color: var(--on-ink);
         }
 
         /* 註冊與登入同為主要動作：統一墨色 */
         .btn-register {
-            background-color: #0f172a;
-            color: #ffffff;
+            background-color: var(--ink);
+            color: var(--on-ink);
             font-weight: 600;
             font-size: 0.95rem;
             padding: 11px;
@@ -151,8 +188,8 @@
         }
 
         .btn-register:hover {
-            background-color: #1e293b;
-            color: #ffffff;
+            background-color: var(--ink-hover);
+            color: var(--on-ink);
         }
     </style>
 <script>
@@ -236,7 +273,7 @@
                 <label for="passwordInput" class="form-label">登入密碼</label>
                 <div class="input-group">
                     <input type="password" class="form-control border-end-0" id="passwordInput" placeholder="請輸入密碼" required autocomplete="current-password">
-                    <button class="btn btn-outline-secondary border-start-0 bg-white" type="button" id="togglePasswordBtn" title="顯示或隱藏密碼" style="border-color: #cbd5e1;">
+                    <button class="btn btn-outline-secondary border-start-0 pwd-toggle-btn" type="button" id="togglePasswordBtn" title="顯示或隱藏密碼">
                         <i class="bi bi-eye-slash text-secondary" id="togglePasswordIcon"></i>
                     </button>
                 </div>
@@ -300,7 +337,7 @@
                 <label for="regPasswordInput" class="form-label">設定登入密碼 <span class="text-danger">*</span></label>
                 <div class="input-group">
                     <input type="password" class="form-control border-end-0" id="regPasswordInput" placeholder="請設定密碼 (至少4碼)" required autocomplete="new-password">
-                    <button class="btn btn-outline-secondary border-start-0 bg-white" type="button" id="toggleRegPasswordBtn" title="顯示或隱藏密碼" style="border-color: #cbd5e1;">
+                    <button class="btn btn-outline-secondary border-start-0 pwd-toggle-btn" type="button" id="toggleRegPasswordBtn" title="顯示或隱藏密碼">
                         <i class="bi bi-eye-slash text-secondary" id="toggleRegPasswordIcon"></i>
                     </button>
                 </div>
@@ -345,7 +382,7 @@
                 <label for="forgotPasswordInput" class="form-label">設定全新密碼 <span class="text-danger">*</span></label>
                 <div class="input-group">
                     <input type="password" class="form-control border-end-0" id="forgotPasswordInput" placeholder="請設定新密碼 (至少4碼)" required autocomplete="new-password">
-                    <button class="btn btn-outline-secondary border-start-0 bg-white" type="button" id="toggleForgotPwdBtn" title="顯示或隱藏密碼" style="border-color: #cbd5e1;">
+                    <button class="btn btn-outline-secondary border-start-0 pwd-toggle-btn" type="button" id="toggleForgotPwdBtn" title="顯示或隱藏密碼">
                         <i class="bi bi-eye-slash text-secondary" id="toggleForgotPwdIcon"></i>
                     </button>
                 </div>
@@ -356,7 +393,7 @@
                 <label for="forgotConfirmPasswordInput" class="form-label">再次確認新密碼 <span class="text-danger">*</span></label>
                 <div class="input-group">
                     <input type="password" class="form-control border-end-0" id="forgotConfirmPasswordInput" placeholder="請再次輸入上方新密碼" required autocomplete="new-password">
-                    <button class="btn btn-outline-secondary border-start-0 bg-white" type="button" id="toggleForgotConfirmPwdBtn" title="顯示或隱藏密碼" style="border-color: #cbd5e1;">
+                    <button class="btn btn-outline-secondary border-start-0 pwd-toggle-btn" type="button" id="toggleForgotConfirmPwdBtn" title="顯示或隱藏密碼">
                         <i class="bi bi-eye-slash text-secondary" id="toggleForgotConfirmPwdIcon"></i>
                     </button>
                 </div>
@@ -381,7 +418,7 @@
     <!-- ==================== 哈哈你用了相同的密碼 大字報彩蛋 Modal ==================== -->
     <div class="modal fade" id="samePasswordEasterEggModal" tabindex="-1" aria-labelledby="samePasswordModalLabel" aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden; background: linear-gradient(145deg, #ffffff, #f8fafc);">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden; background: linear-gradient(145deg, var(--bg-surface), var(--bg-page));">
                 <div class="modal-body text-center p-4 p-sm-5">
                     <div class="mb-3" style="font-size: 4.5rem; line-height: 1; filter: drop-shadow(0 8px 16px rgba(251, 191, 36, 0.4)); animation: pulseEasterEgg 1.5s infinite alternate;">
                         🤣

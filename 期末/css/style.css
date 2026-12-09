@@ -37,6 +37,18 @@
   --bg-input: #ffffff;
   --bg-panel: #f8fafc;
   --border-input: #dee2e6;
+  /* 光暈色(聚光燈、動態島、品牌圖示、徽章)：classic 維持原本的冷藍，其他色系在檔尾改跟 --accent 走 */
+  --glow-sky: #38bdf8;
+  --glow-sky-deep: #0ea5e9;
+  --glow-sky-ink: #0284c7;
+  --glow-blue: #3b82f6;
+  --glow-blue-lt: #60a5fa;
+  --glow-blue-xl: #93c5fd;
+  --glow-royal: #2563eb;
+  --glow-royal-dk: #1d4ed8;
+  --glow-royal-on: #ffffff;
+  /* 壓在木紋層板上的文字顏色 */
+  --shelf-wood-text: #ffffff;
   /* 低飽和度分類色調 */
   --cat-web-bg: #f0f7ff;
   --cat-web-text: #1d4ed8;
@@ -197,7 +209,7 @@ body {
 .search-input-group:focus-within {
   background: var(--bg-surface);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow-royal) 12%, transparent), 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .search-input-group input {
@@ -1364,7 +1376,7 @@ body {
 
 .bookmark-card.batch-selected {
   outline: 2px solid var(--accent) !important;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow-royal) 18%, transparent) !important;
   background-color: #f8faff !important;
 }
 
@@ -1773,7 +1785,7 @@ body {
 /* 改善 Bangumi 狀態同步下拉選單可讀性 (圖3修復) */
 
 .dropdown-menu-dark .dropdown-header {
-  color: #38bdf8 !important;
+  color: var(--glow-sky) !important;
   font-weight: 700 !important;
   letter-spacing: 0.5px;
 }
@@ -1781,14 +1793,14 @@ body {
 /* 標記按鈕高對比度修復 (避免文字看不清) */
 
 .bookmark-watch-status-btn {
-  background: rgba(14, 165, 233, 0.15) !important;
-  color: #0284c7 !important;
-  border: 1px solid #38bdf8 !important;
+  background: color-mix(in srgb, var(--glow-sky-deep) 15%, transparent) !important;
+  color: var(--glow-sky-ink) !important;
+  border: 1px solid var(--glow-sky) !important;
   font-weight: 600 !important;
 }
 
 [data-theme="dark"] .bookmark-watch-status-btn {
-  color: #38bdf8 !important;
+  color: var(--glow-sky) !important;
 }
 
 /* 【觀看歷史】「最近觀看」紀錄卡片的樣式，含深色模式版本。 */
@@ -2644,11 +2656,11 @@ body.bookshelf-reader-mode .global-bookshelf-trash {
 }
 .avatar-choice-item:hover {
   transform: scale(1.1);
-  border-color: #3b82f6;
+  border-color: var(--glow-blue);
 }
 .avatar-choice-item.selected {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35);
+  border-color: var(--glow-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow-blue) 35%, transparent);
   transform: scale(1.08);
 }
 
@@ -2672,7 +2684,7 @@ body.bookshelf-reader-mode .global-bookshelf-trash {
   inset: 0;
   background: radial-gradient(
     420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(59, 130, 246, 0.28),
+    color-mix(in srgb, var(--glow-blue) 28%, transparent),
     rgba(147, 51, 234, 0.12) 35%,
     transparent 65%
   );
@@ -2688,8 +2700,8 @@ body.bookshelf-reader-mode .global-bookshelf-trash {
 
 .spotlight-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 14px 34px -8px rgba(59, 130, 246, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
-  border-color: rgba(96, 165, 250, 0.6) !important;
+  box-shadow: 0 14px 34px -8px color-mix(in srgb, var(--glow-blue) 22%, transparent), 0 4px 12px rgba(15, 23, 42, 0.08);
+  border-color: color-mix(in srgb, var(--glow-blue-lt) 60%, transparent) !important;
 }
 
 /* 深色模式下的強化光暈 */
@@ -2705,7 +2717,7 @@ body.bookshelf-reader-mode .global-bookshelf-trash {
 .game-card-glass::before {
   background: radial-gradient(
     450px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(96, 165, 250, 0.35),
+    color-mix(in srgb, var(--glow-blue-lt) 35%, transparent),
     rgba(192, 132, 252, 0.18) 35%,
     transparent 65%
   );
@@ -2723,7 +2735,7 @@ body.bookshelf-reader-mode .global-bookshelf-trash {
   padding: 1.5px;
   background: radial-gradient(
     360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(96, 165, 250, 0.95),
+    color-mix(in srgb, var(--glow-blue-lt) 95%, transparent),
     rgba(192, 132, 252, 0.6) 40%,
     transparent 70%
   );
@@ -2887,7 +2899,7 @@ body.dark-theme .text-muted {
 }
 
 [data-bs-theme="dark"] .stacked-card-shadow {
-  background: rgba(30, 41, 59, 0.55);
+  background: color-mix(in srgb, var(--bg-surface) 55%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1.5px solid var(--border);
@@ -3099,9 +3111,9 @@ body.dark-theme {
 /* 主頁導航列 Brand Logo 在深色模式下的清晰對比度修正 */
 [data-bs-theme="dark"] .navbar-brand .brand-icon,
 body.dark-theme .navbar-brand .brand-icon {
-  background: rgba(30, 41, 59, 0.95) !important;
+  background: color-mix(in srgb, var(--bg-surface) 95%, transparent) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.18) !important;
-  color: #38bdf8 !important;
+  color: var(--glow-sky) !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
@@ -3133,23 +3145,23 @@ body.dark-theme .card-site-meta span {
 
 [data-bs-theme="dark"] .click-counter-badge,
 body.dark-theme .click-counter-badge {
-  background-color: rgba(59, 130, 246, 0.18) !important;
-  color: #93c5fd !important;
-  border: 1px solid rgba(59, 130, 246, 0.3) !important;
+  background-color: color-mix(in srgb, var(--glow-blue) 18%, transparent) !important;
+  color: var(--glow-blue-xl) !important;
+  border: 1px solid color-mix(in srgb, var(--glow-blue) 30%, transparent) !important;
 }
 
 [data-bs-theme="dark"] .card-tags .badge,
 [data-bs-theme="dark"] .tag-badge,
 body.dark-theme .card-tags .badge,
 body.dark-theme .tag-badge {
-  background-color: rgba(30, 41, 59, 0.9) !important;
-  color: #93c5fd !important;
-  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  background-color: color-mix(in srgb, var(--bg-surface) 90%, transparent) !important;
+  color: var(--glow-blue-xl) !important;
+  border: 1px solid color-mix(in srgb, var(--text-tertiary) 30%, transparent) !important;
 }
 
 [data-bs-theme="dark"] .stat-card,
 body.dark-theme .stat-card {
-  background: rgba(30, 41, 59, 0.75) !important;
+  background: color-mix(in srgb, var(--bg-surface) 75%, transparent) !important;
   border: 1px solid var(--border) !important;
 }
 
@@ -3165,15 +3177,15 @@ body.dark-theme .stat-card span {
 
 [data-bs-theme="dark"] .action-jump-btn,
 body.dark-theme .action-jump-btn {
-  background-color: #2563eb !important;
-  border-color: #3b82f6 !important;
-  color: #ffffff !important;
+  background-color: var(--glow-royal) !important;
+  border-color: var(--glow-blue) !important;
+  color: var(--glow-royal-on) !important;
 }
 
 [data-bs-theme="dark"] .action-jump-btn:hover,
 body.dark-theme .action-jump-btn:hover {
-  background-color: #1d4ed8 !important;
-  color: #ffffff !important;
+  background-color: var(--glow-royal-dk) !important;
+  color: var(--glow-royal-on) !important;
 }
 
 /* 飄浮書頁翻頁：perspective 提供 3D 景深，JS 用 transform 做飛入/飛出，transform-origin 設在左側像翻書。 */
@@ -3903,8 +3915,8 @@ body.dark-theme .carousel-control-next-icon {
 .dynamic-island.idle:hover {
   opacity: 1;
   background: rgba(15, 23, 42, 0.85);
-  border-color: rgba(56, 189, 248, 0.4);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), 0 0 12px rgba(56, 189, 248, 0.2);
+  border-color: color-mix(in srgb, var(--glow-sky) 40%, transparent);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), 0 0 12px color-mix(in srgb, var(--glow-sky) 20%, transparent);
   transform: scale(1.02);
 }
 
@@ -3916,8 +3928,8 @@ body.dark-theme .carousel-control-next-icon {
   background: rgba(15, 23, 42, 0.95);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 0 18px rgba(56, 189, 248, 0.25);
+  border: 1px solid color-mix(in srgb, var(--glow-sky) 45%, transparent);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--glow-sky) 25%, transparent);
   opacity: 1;
 }
 
@@ -3930,7 +3942,7 @@ body.dark-theme .carousel-control-next-icon {
   backdrop-filter: blur(34px);
   -webkit-backdrop-filter: blur(34px);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 30px rgba(56, 189, 248, 0.22);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 30px color-mix(in srgb, var(--glow-sky) 22%, transparent);
   opacity: 1;
   cursor: default;
 }
@@ -4005,7 +4017,7 @@ body.dark-theme .carousel-control-next-icon {
 
 .island-idle-icon {
   font-size: 0.95rem;
-  color: #38bdf8;
+  color: var(--glow-sky);
   opacity: 0.85;
 }
 
@@ -4051,7 +4063,7 @@ body.dark-theme .carousel-control-next-icon {
 .island-wave-bars span {
   width: 3px;
   height: 4px;
-  background: #38bdf8;
+  background: var(--glow-sky);
   border-radius: 2px;
   transition: height 0.2s ease;
 }
@@ -4131,7 +4143,7 @@ body.dark-theme .carousel-control-next-icon {
 .island-volume-range::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
-  background-color: #38bdf8;
+  background-color: var(--glow-sky);
   border-radius: 50%;
   cursor: pointer;
 }
@@ -4227,7 +4239,7 @@ body.dark-theme .carousel-control-next-icon {
   background: radial-gradient(circle at 50% 25%, #111827 0%, #030712 100%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 36px;
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 40px rgba(56, 189, 248, 0.2);
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 40px color-mix(in srgb, var(--glow-sky) 20%, transparent);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -4267,9 +4279,9 @@ body.dark-theme .carousel-control-next-icon {
 }
 
 .watch-tag-pill:hover {
-  background: rgba(56, 189, 248, 0.2);
-  color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.4);
+  background: color-mix(in srgb, var(--glow-sky) 20%, transparent);
+  color: var(--glow-sky);
+  border-color: color-mix(in srgb, var(--glow-sky) 40%, transparent);
 }
 
 /* 搜尋結果用 CSS Grid：auto-fill + minmax(260px,1fr) 代表「每格至少 260px，塞得下就多排幾欄」，自動 RWD。 */
@@ -4277,7 +4289,7 @@ body.dark-theme .carousel-control-next-icon {
 /* 搜尋結果抽屜 */
 .watch-search-drawer {
   background: rgba(15, 23, 42, 0.95);
-  border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+  border-bottom: 1px solid color-mix(in srgb, var(--glow-sky) 30%, transparent);
   padding: 14px 20px;
   max-height: 220px;
   overflow-y: auto;
@@ -4408,14 +4420,14 @@ body.dark-theme .carousel-control-next-icon {
 
 /* 當前播放中的氣泡外框發光環 (脈衝呼吸) */
 .watch-bubble-item.active .watch-bubble-circle {
-  border-color: #38bdf8;
-  box-shadow: 0 0 24px rgba(56, 189, 248, 0.75), 0 0 10px rgba(56, 189, 248, 0.4);
+  border-color: var(--glow-sky);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--glow-sky) 75%, transparent), 0 0 10px color-mix(in srgb, var(--glow-sky) 40%, transparent);
   animation: watchPulseGlow 2s infinite ease-in-out;
 }
 
 .watch-bubble-item.active .watch-bubble-overlay {
   opacity: 1;
-  background: rgba(14, 165, 233, 0.35);
+  background: color-mix(in srgb, var(--glow-sky-deep) 35%, transparent);
 }
 
 /* 懸停歌曲名與演出者微膠囊 (Tooltip) */
@@ -4426,7 +4438,7 @@ body.dark-theme .carousel-control-next-icon {
   transform: translateX(-50%) translateY(4px);
   background: rgba(15, 23, 42, 0.96);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  border: 1px solid color-mix(in srgb, var(--glow-sky) 35%, transparent);
   border-radius: 12px;
   padding: 4px 10px;
   font-size: 0.72rem;
@@ -4524,8 +4536,8 @@ body.dark-theme .carousel-control-next-icon {
 }
 
 @keyframes watchPulseGlow {
-  0%, 100% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.4), 0 0 0 2px rgba(56, 189, 248, 0.6); }
-  50% { box-shadow: 0 0 30px rgba(56, 189, 248, 0.9), 0 0 0 3px rgba(56, 189, 248, 0.95); }
+  0%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--glow-sky) 40%, transparent), 0 0 0 2px color-mix(in srgb, var(--glow-sky) 60%, transparent); }
+  50% { box-shadow: 0 0 30px color-mix(in srgb, var(--glow-sky) 90%, transparent), 0 0 0 3px color-mix(in srgb, var(--glow-sky) 95%, transparent); }
 }
 
 /* 手機(<=576px)：選歌視窗與泡泡縮小。 */
@@ -4598,7 +4610,7 @@ body.dark-theme .carousel-control-next-icon {
 
 .dynamic-island.paused:hover {
   opacity: 1;
-  border-color: rgba(56, 189, 248, 0.4);
+  border-color: color-mix(in srgb, var(--glow-sky) 40%, transparent);
 }
 
 .dynamic-island.paused .island-music-disc {
@@ -4625,7 +4637,7 @@ body.dark-theme .carousel-control-next-icon {
   transition: color 0.2s ease, transform 0.2s ease;
 }
 .watch-mode-btn:hover {
-  color: #38bdf8 !important;
+  color: var(--glow-sky) !important;
   transform: scale(1.1);
 }
 
@@ -4904,23 +4916,23 @@ body.dark-theme .stat-card h3 {
 }
 
 .spotlight-card::before {
-  background: radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.06), transparent 60%);
+  background: radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--glow-royal) 6%, transparent), transparent 60%);
   transition: opacity var(--dur) var(--ease-out);
 }
 
 [data-bs-theme="dark"] .spotlight-card::before,
 .bg-dark .spotlight-card::before,
 .game-card-glass::before {
-  background: radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(96, 165, 250, 0.08), transparent 60%);
+  background: radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--glow-blue-lt) 8%, transparent), transparent 60%);
 }
 
 .border-glow::after {
-  background: radial-gradient(240px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.45), transparent 70%);
+  background: radial-gradient(240px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--glow-royal) 45%, transparent), transparent 70%);
   transition: opacity var(--dur) var(--ease-out);
 }
 
 [data-bs-theme="dark"] .border-glow::after {
-  background: radial-gradient(240px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(96, 165, 250, 0.5), transparent 70%);
+  background: radial-gradient(240px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--glow-blue-lt) 50%, transparent), transparent 70%);
 }
 
 .card-cover-img {
@@ -4985,7 +4997,7 @@ body.dark-theme .tag-badge {
 }
 
 [data-bs-theme="dark"] .bookmark-card.batch-selected {
-  background-color: rgba(96, 165, 250, 0.08) !important;
+  background-color: color-mix(in srgb, var(--glow-blue-lt) 8%, transparent) !important;
 }
 
 .bookmark-batch-checkbox .form-check-input:checked {
@@ -5127,7 +5139,7 @@ body.modal-open .dynamic-island-container:not(:has(.notifying)) {
 
 .watch-bubble-item.active .watch-bubble-circle {
   animation: none;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow-sky) 70%, transparent);
 }
 
 .watch-music-content {
@@ -5566,8 +5578,8 @@ body:has(.batch-action-bar:not(.d-none)) .back-to-top {
 .custom-rule-test {
   padding: 0.65rem 0.75rem;
   border-radius: 0.6rem;
-  background: rgba(14, 165, 233, 0.08);
-  border: 1px solid rgba(14, 165, 233, 0.3);
+  background: color-mix(in srgb, var(--glow-sky-deep) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--glow-sky-deep) 30%, transparent);
   word-break: break-all;
 }
 .custom-rule-thumb {
@@ -5633,4 +5645,341 @@ body:has(.batch-action-bar:not(.d-none)) .back-to-top {
   .dynamic-island.idle .island-bar {
     justify-content: center;
   }
+}
+
+
+/* ============================================================
+   【B2 色系】data-palette(oak / walnut / birch / classic) × data-bs-theme(light / dark) 各自獨立、可任意組合。
+   classic 不寫在這裡，沿用前面 :root 與深色區塊的原值。
+   深色用 !important 是為了蓋過前面「深色模式高對比度」區塊(它對 html 與 body.dark-theme 都下了 !important 變數)；
+   所以選擇器同時寫 html 與 html body，權重(0,2,1)/(0,2,2) 都高過 [data-bs-theme="dark"] 與 body.dark-theme。
+   ============================================================ */
+
+/* oak：淺色 */
+html[data-palette="oak"]:not([data-bs-theme="dark"]),
+html[data-palette="oak"]:not([data-bs-theme="dark"]) body {
+  --bg-page: #F6F1E7;
+  --bg-surface: #FFFDF8;
+  --bg-subtle: #EDE4D3;
+  --bg-hover: #EDE4D3;
+  --border: #D8CBB5;
+  --border-strong: #C4B49A;
+  --border-focus: #A8957A;
+  --text-primary: #2C221B;
+  --text-secondary: #6B5B4D;
+  --text-tertiary: #968574;
+  --text-muted: #6B5B4D;
+  --bg-primary: #F6F1E7;
+  --bg-elevated: #FFFDF8;
+  --bg-input: #FFFDF8;
+  --bg-panel: #F6F1E7;
+  --border-input: #D8CBB5;
+  --accent: #935722;
+  --accent-bright: #D49B54;
+  --accent-contrast: #FFFDF8;
+  --ink: #2C221B;
+  --ink-hover: #3E3128;
+  --on-ink: #FFFDF8;
+  --shelf-wood: #8B5E3C;
+  --shelf-wood-hi: #B88A62;
+  --shelf-wood-text: #FFFDF8;
+  --paper-noise-opacity: 0.04;
+  --accent-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* oak：深色 */
+html[data-palette="oak"][data-bs-theme="dark"],
+html[data-palette="oak"][data-bs-theme="dark"] body {
+  --bg-page: #1B1714 !important;
+  --bg-surface: #25201B !important;
+  --bg-subtle: #2F2822 !important;
+  --bg-hover: rgba(239, 230, 216, 0.06) !important;
+  --border: #3F362E !important;
+  --border-strong: #54493E !important;
+  --border-focus: #6E6052 !important;
+  --text-primary: #EFE6D8 !important;
+  --text-secondary: #B0A190 !important;
+  --text-tertiary: #8A7C6D !important;
+  --text-muted: #8A7C6D !important;
+  --bg-primary: #1B1714 !important;
+  --bg-elevated: #25201B !important;
+  --bg-input: #211C18 !important;
+  --bg-panel: #2A2420 !important;
+  --border-input: #3F362E !important;
+  --accent: #D49B54 !important;
+  --accent-bright: #D49B54 !important;
+  --accent-contrast: #1B1714 !important;
+  --ink: #EFE6D8 !important;
+  --ink-hover: #FFF8EC !important;
+  --on-ink: #1B1714 !important;
+  --shelf-wood: #4A3321 !important;
+  --shelf-wood-hi: #6B4A31 !important;
+  --shelf-wood-text: #EFE6D8 !important;
+  --paper-noise-opacity: 0.025 !important;
+  --accent-ring: color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+
+/* walnut：淺色 */
+html[data-palette="walnut"]:not([data-bs-theme="dark"]),
+html[data-palette="walnut"]:not([data-bs-theme="dark"]) body {
+  --bg-page: #F3EFE6;
+  --bg-surface: #FAF7F0;
+  --bg-subtle: #E6DFD1;
+  --bg-hover: #E6DFD1;
+  --border: #CFC5B2;
+  --border-strong: #BAAE98;
+  --border-focus: #9C9280;
+  --text-primary: #1E2420;
+  --text-secondary: #566159;
+  --text-tertiary: #87907F;
+  --text-muted: #566159;
+  --bg-primary: #F3EFE6;
+  --bg-elevated: #FAF7F0;
+  --bg-input: #FAF7F0;
+  --bg-panel: #F3EFE6;
+  --border-input: #CFC5B2;
+  --accent: #245943;
+  --accent-bright: #4FA882;
+  --accent-contrast: #FAF7F0;
+  --ink: #1E2420;
+  --ink-hover: #2E3631;
+  --on-ink: #FAF7F0;
+  --shelf-wood: #5C3D2E;
+  --shelf-wood-hi: #85604A;
+  --shelf-wood-text: #FAF7F0;
+  --paper-noise-opacity: 0.04;
+  --accent-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* walnut：深色 */
+html[data-palette="walnut"][data-bs-theme="dark"],
+html[data-palette="walnut"][data-bs-theme="dark"] body {
+  --bg-page: #141916 !important;
+  --bg-surface: #1C231F !important;
+  --bg-subtle: #252F29 !important;
+  --bg-hover: rgba(232, 228, 218, 0.06) !important;
+  --border: #34423A !important;
+  --border-strong: #4A5B51 !important;
+  --border-focus: #66786D !important;
+  --text-primary: #E8E4DA !important;
+  --text-secondary: #9EABA3 !important;
+  --text-tertiary: #7A877F !important;
+  --text-muted: #7A877F !important;
+  --bg-primary: #141916 !important;
+  --bg-elevated: #1C231F !important;
+  --bg-input: #18201B !important;
+  --bg-panel: #202923 !important;
+  --border-input: #34423A !important;
+  --accent: #4FA882 !important;
+  --accent-bright: #4FA882 !important;
+  --accent-contrast: #141916 !important;
+  --ink: #E8E4DA !important;
+  --ink-hover: #FFFFFF !important;
+  --on-ink: #141916 !important;
+  --shelf-wood: #3B261C !important;
+  --shelf-wood-hi: #5A3E2F !important;
+  --shelf-wood-text: #E8E4DA !important;
+  --paper-noise-opacity: 0.025 !important;
+  --accent-ring: color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+
+/* birch：淺色 */
+html[data-palette="birch"]:not([data-bs-theme="dark"]),
+html[data-palette="birch"]:not([data-bs-theme="dark"]) body {
+  --bg-page: #F7F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE4;
+  --bg-hover: #EFECE4;
+  --border: #DFDAD0;
+  --border-strong: #CCC5B8;
+  --border-focus: #ADA597;
+  --text-primary: #26231F;
+  --text-secondary: #6E685F;
+  --text-tertiary: #9A9389;
+  --text-muted: #6E685F;
+  --bg-primary: #F7F5F0;
+  --bg-elevated: #FFFFFF;
+  --bg-input: #FFFFFF;
+  --bg-panel: #F7F5F0;
+  --border-input: #DFDAD0;
+  --accent: #A64B3C;
+  --accent-bright: #D97B6C;
+  --accent-contrast: #FFFFFF;
+  --ink: #26231F;
+  --ink-hover: #3A3631;
+  --on-ink: #FFFFFF;
+  --shelf-wood: #C2A687;
+  --shelf-wood-hi: #E0CDB4;
+  --shelf-wood-text: #26231F;
+  --paper-noise-opacity: 0.035;
+  --accent-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* birch：深色 */
+html[data-palette="birch"][data-bs-theme="dark"],
+html[data-palette="birch"][data-bs-theme="dark"] body {
+  --bg-page: #181715 !important;
+  --bg-surface: #22201D !important;
+  --bg-subtle: #2B2925 !important;
+  --bg-hover: rgba(240, 236, 228, 0.06) !important;
+  --border: #3C3933 !important;
+  --border-strong: #524E46 !important;
+  --border-focus: #6E695F !important;
+  --text-primary: #F0ECE4 !important;
+  --text-secondary: #A8A298 !important;
+  --text-tertiary: #857F75 !important;
+  --text-muted: #857F75 !important;
+  --bg-primary: #181715 !important;
+  --bg-elevated: #22201D !important;
+  --bg-input: #1D1C19 !important;
+  --bg-panel: #26241F !important;
+  --border-input: #3C3933 !important;
+  --accent: #D97B6C !important;
+  --accent-bright: #D97B6C !important;
+  --accent-contrast: #181715 !important;
+  --ink: #F0ECE4 !important;
+  --ink-hover: #FFFFFF !important;
+  --on-ink: #181715 !important;
+  --shelf-wood: #52463A !important;
+  --shelf-wood-hi: #75655A !important;
+  --shelf-wood-text: #F0ECE4 !important;
+  --paper-noise-opacity: 0.02 !important;
+  --accent-ring: color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+
+/* 非 classic 色系共用：光暈與分類色改跟強調色走，不殘留冷藍。
+   淺色時動態島等深色面板上的光暈用 --accent-bright(該色系深色版的強調色)，才看得清楚。 */
+html[data-palette]:not([data-palette="classic"]) {
+  --glow-sky: var(--accent-bright);
+  --glow-sky-deep: var(--accent-bright);
+  --glow-sky-ink: var(--accent);
+  --glow-blue: var(--accent);
+  --glow-blue-lt: var(--accent-bright);
+  --glow-blue-xl: color-mix(in srgb, var(--accent-bright) 75%, #ffffff);
+  --glow-royal: var(--accent);
+  --glow-royal-dk: color-mix(in srgb, var(--accent) 82%, #000000);
+  --glow-royal-on: var(--accent-contrast);
+  --cat-web-bg: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
+  --cat-web-text: var(--accent);
+  --cat-web-border: color-mix(in srgb, var(--accent) 30%, var(--bg-surface));
+}
+
+/* 批量選取的淡藍底改成強調色淡底 */
+html[data-palette]:not([data-palette="classic"]) .bookmark-card.batch-selected {
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)) !important;
+}
+
+/* Bootstrap 自己的變數也要跟色系走：卡片/下拉框底色(--bs-body-bg)、.bg-light、主色按鈕與連結，否則會留下白塊與 Bootstrap 藍 */
+html[data-palette]:not([data-palette="classic"]) {
+  background-color: var(--bg-page);
+  --bs-body-bg: var(--bg-surface);
+  --bs-body-color: var(--text-primary);
+  --bs-emphasis-color: var(--text-primary);
+  --bs-secondary-color: var(--text-secondary);
+  --bs-secondary-bg: var(--bg-subtle);
+  --bs-tertiary-bg: var(--bg-panel);
+  --bs-border-color: var(--border);
+  --bs-primary-text-emphasis: var(--accent);
+  --bs-primary-bg-subtle: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+  --bs-primary-border-subtle: color-mix(in srgb, var(--accent) 35%, var(--bg-surface));
+  --bs-focus-ring-color: var(--accent-ring);
+}
+
+html[data-palette="oak"]:not([data-bs-theme="dark"]) {
+  --bs-primary-rgb: 147, 87, 34;
+  --bs-link-color-rgb: 147, 87, 34;
+  --bs-link-hover-color-rgb: 147, 87, 34;
+  --bs-light-rgb: 246, 241, 231;
+  /* .bg-white 卡片改成色系的卡片色(只在淺色改，深色時 text-white 仍要是白字) */
+  --bs-white-rgb: 255, 253, 248;
+}
+
+html[data-palette="oak"][data-bs-theme="dark"] {
+  --bs-primary-rgb: 212, 155, 84;
+  --bs-link-color-rgb: 212, 155, 84;
+  --bs-link-hover-color-rgb: 212, 155, 84;
+}
+
+html[data-palette="walnut"]:not([data-bs-theme="dark"]) {
+  --bs-primary-rgb: 36, 89, 67;
+  --bs-link-color-rgb: 36, 89, 67;
+  --bs-link-hover-color-rgb: 36, 89, 67;
+  --bs-light-rgb: 243, 239, 230;
+  /* .bg-white 卡片改成色系的卡片色(只在淺色改，深色時 text-white 仍要是白字) */
+  --bs-white-rgb: 250, 247, 240;
+}
+
+html[data-palette="walnut"][data-bs-theme="dark"] {
+  --bs-primary-rgb: 79, 168, 130;
+  --bs-link-color-rgb: 79, 168, 130;
+  --bs-link-hover-color-rgb: 79, 168, 130;
+}
+
+html[data-palette="birch"]:not([data-bs-theme="dark"]) {
+  --bs-primary-rgb: 166, 75, 60;
+  --bs-link-color-rgb: 166, 75, 60;
+  --bs-link-hover-color-rgb: 166, 75, 60;
+  --bs-light-rgb: 247, 245, 240;
+  /* .bg-white 卡片改成色系的卡片色(只在淺色改，深色時 text-white 仍要是白字) */
+  --bs-white-rgb: 255, 255, 255;
+}
+
+html[data-palette="birch"][data-bs-theme="dark"] {
+  --bs-primary-rgb: 217, 123, 108;
+  --bs-link-color-rgb: 217, 123, 108;
+  --bs-link-hover-color-rgb: 217, 123, 108;
+}
+
+html[data-palette]:not([data-palette="classic"]) .btn-primary {
+  --bs-btn-color: var(--accent-contrast);
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--accent-contrast);
+  --bs-btn-hover-bg: var(--glow-royal-dk);
+  --bs-btn-hover-border-color: var(--glow-royal-dk);
+  --bs-btn-active-color: var(--accent-contrast);
+  --bs-btn-active-bg: var(--glow-royal-dk);
+  --bs-btn-active-border-color: var(--glow-royal-dk);
+  --bs-btn-disabled-color: var(--accent-contrast);
+  --bs-btn-disabled-bg: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
+}
+
+html[data-palette]:not([data-palette="classic"]) .btn-outline-primary {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--accent-contrast);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-color: var(--accent-contrast);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+  --bs-btn-disabled-color: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
+}
+
+/* Bootstrap 寫死 #0d6efd 的元件：勾選框、膠囊分頁、下拉選單選中項 */
+html[data-palette]:not([data-palette="classic"]) .form-check-input:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+html[data-palette]:not([data-palette="classic"]) .form-check-input:focus {
+  border-color: var(--accent);
+}
+
+html[data-palette]:not([data-palette="classic"]) .nav-pills {
+  --bs-nav-pills-link-active-bg: var(--accent);
+  --bs-nav-pills-link-active-color: var(--accent-contrast);
+}
+
+html[data-palette]:not([data-palette="classic"]) .dropdown-menu {
+  --bs-dropdown-link-active-bg: var(--accent);
+  --bs-dropdown-link-active-color: var(--accent-contrast);
+}
+
+/* 動態島與觀看模式按鈕上的 Bootstrap text-info(青藍)也改跟強調色光暈 */
+html[data-palette]:not([data-palette="classic"]) .dynamic-island .text-info,
+html[data-palette]:not([data-palette="classic"]) .watch-mode-btn.text-info {
+  color: var(--glow-sky) !important;
 }
