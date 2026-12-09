@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261209_p0shelf" />
+    <link rel="stylesheet" href="css/style.css?v=20261209_p0shelf2" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -751,6 +751,11 @@
       <!-- 頂部資訊與統計面板 (極簡邊框微質感) -->
 
       <header class="row g-2 g-sm-3 mb-4" data-section-id="stats">
+        <!-- 【館藏告示牌標題】只在 oak / walnut / birch 顯示(classic 隱藏)；逐字浮出的動畫由 app.js 的 revealMastheadTitle 處理 -->
+        <div class="col-12 masthead-title">
+          <p class="masthead-kicker">READING ROOM NOTICE · 本館公告</p>
+          <h1 class="masthead-h" aria-label="館藏總覽"><span class="mh-line" aria-hidden="true"><span class="mh-ch">館</span><span class="mh-ch">藏</span><span class="mh-ch">總</span><span class="mh-ch">覽</span></span></h1>
+        </div>
         <div class="col-4">
           <div class="card stat-card bg-gradient-web">
             <div
@@ -977,6 +982,8 @@
                   >
                 </button>
               </li>
+              <!-- 目錄索引的目前分類指標(只在非 classic 的桌機側欄顯示) -->
+              <li class="catalog-marker" aria-hidden="true"></li>
             </ul>
 
             <!-- 右側排序、視圖切換與批量管理 -->
@@ -5315,7 +5322,7 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261209_p0shelf"></script>
+    <script src="js/app.js?v=20261209_p0shelf2"></script>
     <script src="js/appearance.js?v=20261209_p0b4"></script>
     <script src="js/acg.js"></script>
     <script src="js/custom-rules.js"></script>

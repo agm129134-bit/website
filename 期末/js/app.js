@@ -1634,6 +1634,8 @@ if (!window._shelfPaletteObserver && typeof MutationObserver !== "undefined") {
     if (!container) return;
     syncViewToggleButtons();
     applyViewModeClasses();
+    syncMastheadScroll();
+    requestAnimationFrame(syncCatalogMarker);
     if (container._renderedView !== getEffectiveViewMode()) renderBookmarks(true);
   });
   window._shelfPaletteObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette"] });
@@ -1976,6 +1978,68 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
   }
 }
 
+// ==========================================
+// 主頁上半部（館門檐板、館藏告示牌、目錄索引）的動態效果，只在 oak / walnut / birch
+// ==========================================
+// - 檐板：往下捲超過 80px 加 .is-compact 收成細條（捲回 20px 內才放大）；同時把導覽列高度寫進 --mh-nav-h，給側欄與閱覽檯的 sticky top 用。
+// - 告示牌標題「館藏總覽」：第一次畫主頁時逐字從下方浮出（減少動態時不播）。
+// - 目錄索引：目前分類左邊的強調色指標，分類改變時用 GSAP 滑過去。
+// 由 renderBookmarks() 呼叫，SPA 換頁回主頁、重設篩選等情況都會經過這裡。
+function mastheadActive() {
+  return isShelfPalette();
+}
+
+function syncMastheadScroll() {
+  const nav = document.querySelector(".navbar");
+  if (!nav) return;
+  // 收細會讓導覽列變矮、捲動位置跟著被瀏覽器往回調；收和放用不同門檻(80／20px)，避免在門檻上來回抖動
+  const y = window.scrollY;
+  const compact = nav.classList.contains("is-compact") ? y > 20 : y > 80;
+  nav.classList.toggle("is-compact", mastheadActive() && compact);
+  document.documentElement.style.setProperty("--mh-nav-h", `${Math.round(nav.getBoundingClientRect().height)}px`);
+}
+
+function revealMastheadTitle() {
+  const box = document.querySelector(".masthead-title");
+  if (!box || box._revealed) return;
+  box._revealed = true;
+  if (!mastheadActive() || typeof gsap === "undefined" || shelfReducedMotion()) return;
+  gsap.from(box.querySelectorAll(".mh-ch"), { yPercent: 110, opacity: 0, duration: 0.7, ease: "power3.out", stagger: 0.06, delay: 0.1, clearProps: "transform,opacity" });
+  gsap.from(box.querySelector(".masthead-kicker"), { opacity: 0, y: 6, duration: 0.5, delay: 0.05, clearProps: "transform,opacity" });
+}
+
+function syncCatalogMarker() {
+  const nav = document.getElementById("categoryNav");
+  const marker = nav && nav.querySelector(".catalog-marker");
+  const link = nav && nav.querySelector(".nav-link.active");
+  if (!marker || !link || getComputedStyle(marker).display === "none" || typeof gsap === "undefined") return;
+  const props = { y: link.getBoundingClientRect().top - nav.getBoundingClientRect().top, height: link.offsetHeight };
+  const cat = link.getAttribute("data-category");
+  const changed = marker._cat !== undefined && marker._cat !== cat;
+  marker._cat = cat;
+  if (changed && !shelfReducedMotion()) gsap.to(marker, { ...props, duration: 0.35, ease: "power3.out", overwrite: true });
+  else gsap.set(marker, props);
+}
+
+if (!window._mastheadBound) {
+  window._mastheadBound = true;
+  let mhTicking = false;
+  window.addEventListener("scroll", () => {
+    if (mhTicking) return;
+    mhTicking = true;
+    requestAnimationFrame(() => {
+      mhTicking = false;
+      syncMastheadScroll();
+    });
+  }, { passive: true });
+  window.addEventListener("resize", () => {
+    syncMastheadScroll();
+    syncCatalogMarker();
+  });
+  // 襯線字型載入後分類列高度會變，指標重新對齊一次
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncCatalogMarker());
+}
+
 // 收藏卡片生成渲染
 // （首頁最核心的畫面函式）
 // 做法：取得篩選排序後的書籤 -> 清空容器 -> 每筆書籤組出一張卡片的 HTML 字串（template literal）-> 塞進容器。
@@ -1985,6 +2049,9 @@ function renderBookmarks(skipAnimation = false) {
   // 自動連動更新頂部統計計數與分類標籤數字，杜絕統計歸零
   if (typeof updateStats === "function") updateStats();
   applyViewModeClasses();
+  syncMastheadScroll();
+  syncCatalogMarker();
+  revealMastheadTitle();
 
   const container = document.getElementById("bookmarkContainer");
   const emptyState = document.getElementById("emptyState");

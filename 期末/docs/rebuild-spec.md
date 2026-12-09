@@ -244,6 +244,12 @@
 - 批量管理：書頂出現圓形勾選記號，點書＝勾選（`aria-pressed`），不開閱覽檯；`syncCardSelection()` 會就地更新書本外觀。
 - 動畫：新上架的書用本地 GSAP 從層板下方滑上來；書架元素也交給 `ScrollReveal.group("bookmarks", …)` 做雙向捲動進場。hover／抽出的傾斜與上移只在 `prefers-reduced-motion: no-preference` 時做；減少動態時改用外框標示。
 - 統計卡（所有檢視）改成黃銅館藏標牌（四角鉚釘、刻線），淺色亮黃銅＋深字、深色暗古銅＋淺字；ACG 入口改成「特藏室」：深色石室底、黃銅拱門與拱心石、門內透出強調色燈光，多一行副標（`.acg-arch-sub`，classic 下 `d-none`）。這兩項都只作用在非 classic。
+- 主頁上半部（使用者 2026-12-09 選定：方向 B 的目錄側欄＋方向 A 的告示牌與拱門，導覽列用 A 的檐板）：
+  - 導覽列＝木製檐板（主頁與 ACG 頁共用），品牌是黃銅門牌，按鈕是木色上的淺字、滑過變黃銅（搜尋框裡的 btn-link 除外）。往下捲超過 80px 加 `.is-compact` 收成細條，捲回 20px 內才放大（門檻不同，避免導覽列變矮造成捲動位置回調而來回抖動）；導覽列高度寫進 `--mh-nav-h` 給側欄與閱覽檯的 sticky top。
+  - 統計＝木框「館藏告示牌」：`[data-section-id="stats"]` 第一格是 `.masthead-title`（kicker＋h1「館藏總覽」，每個字一個 `.mh-ch`），首次畫主頁時 GSAP 逐字浮出，減少動態時不播；下面三面黃銅牌。classic 下 `.masthead-title` 為 display:none。
+  - ACG 入口在 ≥992px 是告示牌右邊 250px 寬的直立拱門（拱形卡片、拱門圖在上、文字置中、按鈕用短字）。
+  - 版面：≥992px `main[data-layout-root]` 改成 grid（告示牌｜拱門）；≥1200px 三欄 `250px 1fr 250px`：告示牌跨前兩欄、拱門第三欄，下一列左欄是目錄索引、右邊兩欄是書架。B4 的 order／隱藏照樣生效（grid 自動排列）。
+  - 目錄索引（≥1200px）：工具列卡片變成左側 sticky 側欄，分類直排、每項有書末索引的點線導引與冊數，目前分類用強調色字並有左側 3px 指標 `.catalog-marker`（ul 內的 li，aria-hidden），分類改變時 GSAP 滑過去（`syncCatalogMarker()`，由 renderBookmarks 呼叫）；批量、同步 Bangumi、排序、檢視切換、標籤篩選直排在下面。<1200px 回到橫向工具列，分類單行可橫向捲動。
 
 ---
 
