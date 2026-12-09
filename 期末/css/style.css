@@ -6566,8 +6566,8 @@ main[data-layout-root] > header.row {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
   border: 0;
   border-radius: 0.35rem;
@@ -6606,6 +6606,12 @@ main[data-layout-root] > header.row {
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-ring, transparent);
   pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .appearance-palette,
+  .appearance-row {
+    transition: none;
+  }
 }
 /* 抽屜開著時，靈動島退到遮罩後面（同對話框的做法），不蓋住抽屜標題；有通知時例外 */
 body:has(.appearance-drawer.show, .appearance-drawer.showing) .dynamic-island-container:not(:has(.notifying)) {
