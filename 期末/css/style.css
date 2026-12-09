@@ -5983,3 +5983,455 @@ html[data-palette]:not([data-palette="classic"]) .dynamic-island .text-info,
 html[data-palette]:not([data-palette="classic"]) .watch-mode-btn.text-info {
   color: var(--glow-sky) !important;
 }
+
+
+/* ============================================================
+   【B3 圖書館風格】設計方向「閱覽室目錄卡」：老圖書館的卡片目錄櫃＋閱覽室。
+   - 字：標題、品牌、統計數字用襯線字(Georgia＋系統內的思源宋體/Noto Serif TC，不連外部 CDN)；
+     內文維持無襯線求好讀；網域等中繼資料用等寬字，像索書號。
+   - 書籤卡 = 目錄卡：方角、封面下一道強調色雙線(目錄卡的紅色表頭線)、置頂是書籤緞帶、
+     每一排卡片底下是一塊木紋書架層板。
+   - 導覽列底部雙線像書頁裝訂線，品牌圖示像藏書票；分類膠囊改成目錄抽屜的標籤牌；統計卡像館藏登記簿。
+   只作用在 oak / walnut / birch；classic 完全不受影響(所有選擇器都帶 :not([data-palette="classic"]))。
+   播放器、動態島、小說閱讀器、遊戲專區都在 main 之外的 modal 或固定元件裡，這裡不碰它們的配色。
+   ============================================================ */
+
+html[data-palette]:not([data-palette="classic"]) {
+  --font-display: Georgia, "Noto Serif TC", "Source Han Serif TC", "Source Han Serif", "Songti TC", "PMingLiU", serif;
+  --font-catalog: Consolas, "SFMono-Regular", "Courier New", ui-monospace, monospace;
+  --lib-radius: 3px;
+  --lib-card-shadow: 0 1px 0 rgba(60, 40, 20, 0.04), 0 10px 18px -14px rgba(60, 40, 20, 0.45);
+  --lib-card-shadow-hover: 0 2px 0 rgba(60, 40, 20, 0.05), 0 18px 28px -16px rgba(60, 40, 20, 0.5);
+  --lib-rule: var(--accent);
+  --lib-lamp: transparent;
+}
+
+html[data-palette]:not([data-palette="classic"])[data-bs-theme="dark"] {
+  --lib-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 12px 22px -14px rgba(0, 0, 0, 0.8);
+  --lib-card-shadow-hover: 0 2px 0 rgba(0, 0, 0, 0.35), 0 20px 30px -16px rgba(0, 0, 0, 0.85);
+  /* 深色時頁面頂端一圈很淡的檯燈光暈 */
+  --lib-lamp: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* ---------- 紙張雜訊(規格 B3-1) ----------
+   最底層是 feTurbulence 雜訊圖，上面蓋一層「不透明度 = 1 - --paper-noise-opacity」的畫布色，
+   等於把雜訊以 --paper-noise-opacity 的強度疊在畫布上；設成 0 就關閉。內嵌 data-URI，不新增網路請求。 */
+html[data-palette]:not([data-palette="classic"]) body {
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(ellipse 70% 420px at 50% -120px, var(--lib-lamp), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--bg-page) calc(100% - var(--paper-noise-opacity, 0) * 100%), transparent),
+      color-mix(in srgb, var(--bg-page) calc(100% - var(--paper-noise-opacity, 0) * 100%), transparent)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .4 0 0 0 0 .3 1.6 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, repeat, repeat;
+  background-size: 100% 100%, auto, 180px 180px;
+  background-attachment: scroll;
+}
+
+/* ---------- 字型層級 ---------- */
+html[data-palette]:not([data-palette="classic"]) main h3,
+html[data-palette]:not([data-palette="classic"]) main h4,
+html[data-palette]:not([data-palette="classic"]) main h5,
+html[data-palette]:not([data-palette="classic"]) .navbar-brand,
+html[data-palette]:not([data-palette="classic"]) .login-card h4 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+html[data-palette]:not([data-palette="classic"]) main h5.fw-bold,
+html[data-palette]:not([data-palette="classic"]) .login-card h4.fw-bold {
+  font-weight: 700 !important;
+}
+
+/* ---------- 導覽列：書頁裝訂線＋藏書票 ---------- */
+html[data-palette]:not([data-palette="classic"]) .navbar {
+  background-color: var(--bg-surface) !important;
+  backdrop-filter: none !important;
+  border-bottom: 3px double var(--border-strong) !important;
+  box-shadow: none !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .navbar-brand {
+  font-weight: 700;
+  font-size: 1.12rem;
+}
+
+html[data-palette]:not([data-palette="classic"]) .navbar-brand .brand-icon,
+html[data-palette]:not([data-palette="classic"]) .login-card .brand-icon {
+  background: var(--accent) !important;
+  color: var(--accent-contrast) !important;
+  border: none !important;
+  border-radius: 2px !important;
+  /* 藏書票的雙框：外框強調色，內圈一道細細的紙色線 */
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px var(--accent-contrast) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .navbar-brand .brand-icon i {
+  color: inherit !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .navbar-brand .badge {
+  background: transparent !important;
+  color: var(--accent) !important;
+  border: 1px solid currentColor !important;
+  border-radius: 2px;
+  font-family: var(--font-catalog);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+html[data-palette]:not([data-palette="classic"]) .navbar .btn {
+  border-radius: var(--lib-radius) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .search-input-group {
+  border-radius: var(--lib-radius) !important;
+}
+
+/* ---------- 共用：方角、紙卡陰影 ---------- */
+html[data-palette]:not([data-palette="classic"]) main .card {
+  border-radius: 4px !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) main .card.shadow-sm {
+  box-shadow: var(--lib-card-shadow) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) main .btn:not(.rounded-circle):not(.btn-close),
+html[data-palette]:not([data-palette="classic"]) main .nav-pills .nav-link,
+html[data-palette]:not([data-palette="classic"]) main .form-select,
+html[data-palette]:not([data-palette="classic"]) main .tag-chip {
+  border-radius: var(--lib-radius) !important;
+}
+
+/* ---------- 統計卡：館藏登記簿(左側書脊、襯線舊式數字、圖章圖示) ---------- */
+html[data-palette]:not([data-palette="classic"]) .stat-card {
+  border-radius: var(--lib-radius) !important;
+  border-left: 4px solid var(--shelf-wood) !important;
+  background: var(--bg-surface) !important;
+  box-shadow: var(--lib-card-shadow) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-card span.fw-semibold {
+  letter-spacing: 0.12em;
+  font-size: 0.74rem;
+  color: var(--text-secondary) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-card h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-variant-numeric: oldstyle-nums;
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-icon {
+  border-radius: 50% !important;
+  background: transparent !important;
+  border: 3px double currentColor !important;
+}
+
+/* ---------- ACG 入口：銅牌式，左側強調色書脊 ---------- */
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card {
+  border-left: 4px solid var(--accent) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .badge.bg-dark {
+  background: var(--ink) !important;
+  color: var(--on-ink) !important;
+  border-radius: 2px;
+  font-family: var(--font-catalog);
+  letter-spacing: 0.06em;
+}
+
+/* ---------- 分類：目錄抽屜的標籤牌 ---------- */
+html[data-palette]:not([data-palette="classic"]) .category-pills .nav-link {
+  border-radius: 2px !important;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+html[data-palette]:not([data-palette="classic"]) .category-pills .nav-link:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+html[data-palette]:not([data-palette="classic"]) .category-pills .nav-link.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+  /* 下緣一道燙金線 */
+  box-shadow: inset 0 -3px 0 var(--accent-bright);
+}
+
+html[data-palette]:not([data-palette="classic"]) .category-pills .nav-link .badge {
+  border-radius: 2px !important;
+  font-family: var(--font-catalog);
+  font-weight: 400;
+}
+
+/* 標籤篩選：小紙條 */
+html[data-palette]:not([data-palette="classic"]) .tag-chip {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: transparent;
+}
+
+html[data-palette]:not([data-palette="classic"]) .tag-chip.active {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+/* ---------- 書籤卡：目錄卡 ---------- */
+html[data-palette]:not([data-palette="classic"]) .bookmark-card {
+  border-radius: var(--lib-radius);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: var(--lib-card-shadow);
+}
+
+html[data-palette]:not([data-palette="classic"]) .bookmark-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--lib-card-shadow-hover) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .card-cover-wrapper {
+  border-bottom: none;
+}
+
+/* 目錄卡的紅色表頭線：封面與內文之間的雙線 */
+html[data-palette]:not([data-palette="classic"]) .card-content-body {
+  border-top: 3px double var(--lib-rule);
+  padding: 0.9rem 1rem 1rem;
+}
+
+html[data-palette]:not([data-palette="classic"]) .card-title-text {
+  font-family: var(--font-display);
+  font-weight: 700 !important;
+  font-size: 1.02rem;
+  letter-spacing: 0.01em !important;
+  line-height: 1.4;
+}
+
+/* 網域與點擊數：索書號式的等寬小字；用次字色確保對比達 AA */
+html[data-palette]:not([data-palette="classic"]) .card-site-meta,
+html[data-palette]:not([data-palette="classic"]) .card-site-meta span {
+  font-family: var(--font-catalog);
+  font-size: 0.74rem;
+  font-weight: 400 !important;
+  color: var(--text-secondary) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .click-counter-badge {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-secondary) !important;
+  padding: 0;
+}
+
+html[data-palette]:not([data-palette="classic"]) .card-desc-text {
+  color: var(--text-secondary) !important;
+}
+
+/* 卡片標籤：借書章 */
+html[data-palette]:not([data-palette="classic"]) .tag-badge {
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  border: 1px dashed var(--border-strong) !important;
+  border-radius: 2px;
+}
+
+html[data-palette]:not([data-palette="classic"]) .card-actions-footer {
+  border-top: 1px dashed var(--border-strong);
+}
+
+html[data-palette]:not([data-palette="classic"]) .card-actions-footer .btn,
+html[data-palette]:not([data-palette="classic"]) .action-jump-btn {
+  border-radius: 2px !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .category-floating-badge {
+  border-radius: 2px;
+}
+
+/* 置頂：書籤緞帶，從封面上緣垂下來 */
+html[data-palette]:not([data-palette="classic"]) .pin-badge {
+  top: 0;
+  left: 14px;
+  padding: 0.35rem 0.45rem 0.7rem;
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  backdrop-filter: none;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+/* ---------- 書架層板(規格 B3-2) ----------
+   每張卡片的欄位底部加一段層板，同一排的欄位緊鄰，所以會連成一整條；清單檢視不加。
+   顏色吃 --shelf-wood / --shelf-wood-hi，純 CSS：上緣高光、縱向木紋、下方柔和陰影。 */
+html[data-palette]:not([data-palette="classic"]) body:not(.list-view-mode) #bookmarkContainer > .bookmark-col {
+  position: relative;
+  padding-bottom: 16px;
+}
+
+html[data-palette]:not([data-palette="classic"]) body:not(.list-view-mode) #bookmarkContainer > .bookmark-col::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, var(--shelf-wood-hi) 0 2px, transparent 2px),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 4px, rgba(255, 255, 255, 0.06) 4px 5px, transparent 5px 7px),
+    repeating-linear-gradient(90deg, transparent 0 140px, rgba(0, 0, 0, 0.06) 140px 210px, transparent 210px 330px, rgba(255, 255, 255, 0.05) 330px 380px, transparent 380px 460px),
+    linear-gradient(to bottom, var(--shelf-wood), color-mix(in srgb, var(--shelf-wood) 78%, #000));
+  box-shadow: 0 8px 12px -6px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- 空狀態 ---------- */
+html[data-palette]:not([data-palette="classic"]) #emptyState .empty-icon {
+  width: 88px;
+  height: 88px;
+  margin-left: auto;
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 50%;
+  color: var(--accent) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) #emptyState .empty-icon .bi-inbox::before {
+  content: "\f1a5"; /* 換成書架圖示 */
+}
+
+html[data-palette]:not([data-palette="classic"]) #emptyState h5 {
+  font-family: var(--font-display);
+  color: var(--text-primary) !important;
+}
+
+/* ---------- ACG 專區 ---------- */
+html[data-palette]:not([data-palette="classic"]) .acg-feature-card {
+  border-top: 3px double var(--lib-rule) !important;
+}
+
+/* ---------- 登入頁：借書證 ---------- */
+html[data-palette]:not([data-palette="classic"]) .login-card {
+  border-radius: 4px;
+  border-top: 3px double var(--lib-rule);
+  box-shadow: var(--lib-card-shadow);
+}
+
+html[data-palette]:not([data-palette="classic"]) .login-card .brand-icon {
+  border-radius: 2px !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .auth-nav-tabs,
+html[data-palette]:not([data-palette="classic"]) .auth-tab-btn,
+html[data-palette]:not([data-palette="classic"]) .login-card .form-control,
+html[data-palette]:not([data-palette="classic"]) .login-card .btn,
+html[data-palette]:not([data-palette="classic"]) .pwd-toggle-btn {
+  border-radius: var(--lib-radius) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .login-card .text-center > p.text-secondary {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+}
+
+/* 一般膠囊分頁(ACG 週一～週日)：未選取的字用次字色，不殘留 Bootstrap 藍 */
+html[data-palette]:not([data-palette="classic"]) main .nav-pills .nav-link:not(.active) {
+  color: var(--text-secondary);
+}
+
+html[data-palette]:not([data-palette="classic"]) main .nav-pills .nav-link:not(.active):hover {
+  color: var(--text-primary);
+}
+
+@media (max-width: 575.98px) {
+  html[data-palette]:not([data-palette="classic"]) .stat-card span.fw-semibold {
+    letter-spacing: 0.04em;
+  }
+}
+
+/* ---------- 對比度(WCAG AA)補強：只在新色系 ----------
+   深色的第三層字色(--text-tertiary，也是 .text-muted)原本在卡片底上約 4.0～4.3:1，調亮到 ≥4.5:1。 */
+html[data-palette="oak"][data-bs-theme="dark"],
+html[data-palette="oak"][data-bs-theme="dark"] body {
+  --text-tertiary: #9C8D7C !important;
+  --text-muted: #9C8D7C !important;
+}
+
+html[data-palette="walnut"][data-bs-theme="dark"],
+html[data-palette="walnut"][data-bs-theme="dark"] body {
+  --text-tertiary: #8A978E !important;
+  --text-muted: #8A978E !important;
+}
+
+html[data-palette="birch"][data-bs-theme="dark"],
+html[data-palette="birch"][data-bs-theme="dark"] body {
+  --text-tertiary: #99938A !important;
+  --text-muted: #99938A !important;
+}
+
+/* Bootstrap 的 .text-secondary 是寫死的灰(#6c757d)，改吃色系的次字色 */
+html[data-palette]:not([data-palette="classic"]) .text-secondary {
+  color: var(--text-secondary) !important;
+}
+
+/* 淺色底徽章(bg-*-subtle)上的字改用 Bootstrap 的加深版(text-emphasis)，深淺色都 ≥4.5:1 */
+html[data-palette]:not([data-palette="classic"]) .badge.bg-danger-subtle.text-danger { color: var(--bs-danger-text-emphasis) !important; }
+html[data-palette]:not([data-palette="classic"]) .badge.bg-success-subtle.text-success { color: var(--bs-success-text-emphasis) !important; }
+html[data-palette]:not([data-palette="classic"]) .badge.bg-primary-subtle.text-primary { color: var(--bs-primary-text-emphasis) !important; }
+html[data-palette]:not([data-palette="classic"]) .badge.bg-secondary-subtle.text-white-50 { color: var(--text-primary) !important; }
+
+/* 實心紅徽章與「動畫」分類徽章：白字在亮紅上不到 4.5，改深一階的紅 */
+html[data-palette]:not([data-palette="classic"]) .badge.bg-danger,
+html[data-palette]:not([data-palette="classic"]) .badge-cat-anime {
+  background-color: #B42318 !important;
+  border-color: #B42318 !important;
+}
+
+/* 黃底「今日放送」在深色時 .text-dark 會被改成淺色字，固定回深字 */
+html[data-palette]:not([data-palette="classic"])[data-bs-theme="dark"] .bg-warning.text-dark {
+  color: #1B1714 !important;
+}
+
+/* 外框按鈕：字色改用加深/提亮版，淺深色都達標 */
+html[data-palette]:not([data-palette="classic"]) main .btn-outline-secondary {
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: var(--border-strong);
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-subtle);
+  --bs-btn-hover-border-color: var(--border-focus);
+}
+
+html[data-palette]:not([data-palette="classic"]) main .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+}
+
+html[data-palette]:not([data-palette="classic"]) main .btn-outline-success {
+  --bs-btn-color: var(--bs-success-text-emphasis);
+}
+
+/* ---------- 動態效果(規格 B3-3)：只有使用者沒要求減少動態時才浮起卡片 ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-palette]:not([data-palette="classic"]) .bookmark-card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-palette]:not([data-palette="classic"]) .bookmark-card:hover,
+  html[data-palette]:not([data-palette="classic"]) .bookmark-card:hover .card-cover-img {
+    transform: none;
+  }
+}
