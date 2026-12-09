@@ -6617,3 +6617,898 @@ main[data-layout-root] > header.row {
 body:has(.appearance-drawer.show, .appearance-drawer.showing) .dynamic-island-container:not(:has(.notifying)) {
   z-index: 1039;
 }
+
+/* ============================================================
+   【書架檢視】設計方向 A「書架型」：書籤是直排書脊，依分類站在木頭層板上；點書在右側「閱覽檯」看詳情。
+   只在 oak / walnut / birch 色系、而且檢視選「書架」時生效（body.shelf-view-mode，由 app.js 設定）；
+   classic 色系不會進入書架檢視，閱覽檯一律隱藏，版面與改版前相同。
+   ============================================================ */
+.reading-desk {
+  display: none;
+}
+
+/* 黃銅的顏色(統計標牌、分類隔板、書架名牌)：淺色是亮黃銅＋深字，深色是暗古銅＋淺字，字與底都 ≥4.5:1 */
+html[data-palette]:not([data-palette="classic"]) {
+  --brass-hi: #E3C98A;
+  --brass: #C9A75C;
+  --brass-lo: #B08D45;
+  --brass-ink: #2E2110;
+  --brass-shine: rgba(255, 255, 255, 0.45);
+  --shelf-back: color-mix(in srgb, var(--shelf-wood) 30%, var(--bg-subtle));
+  --shelf-gilt: rgba(222, 190, 112, 0.75);
+}
+
+html[data-palette]:not([data-palette="classic"])[data-bs-theme="dark"] {
+  --brass-hi: #6A5329;
+  --brass: #5A4622;
+  --brass-lo: #463619;
+  --brass-ink: #F1DDA8;
+  --brass-shine: rgba(255, 235, 190, 0.18);
+  --shelf-back: color-mix(in srgb, var(--shelf-wood) 45%, #0c0907);
+  --shelf-gilt: rgba(200, 168, 98, 0.6);
+}
+
+body.shelf-view-mode {
+  --shelf-row: 258px; /* 一層的高度(含層板) */
+  --shelf-plank: 18px; /* 層板厚度 */
+  --book-max: 220px; /* 最高的書 */
+  --book-wmax: 50px; /* 最寬的書 */
+}
+
+@media (max-width: 575.98px) {
+  body.shelf-view-mode {
+    /* 手機：書本窄一點、但不矮，直排書名仍能顯示約 9 個字 */
+    --shelf-row: 238px;
+    --shelf-plank: 14px;
+    --book-max: 206px;
+    --book-wmax: 40px;
+  }
+}
+
+/* 書架容器不用 Bootstrap 的格線 */
+body.shelf-view-mode #bookmarkContainer {
+  display: block;
+  margin: 0;
+  --bs-gutter-x: 0;
+  --bs-gutter-y: 0;
+}
+
+/* ---------- 兩欄：書架＋閱覽檯 ---------- */
+body.shelf-view-mode .shelf-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 992px) {
+  body.shelf-view-mode .shelf-layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (min-width: 1400px) {
+  body.shelf-view-mode .shelf-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+body.shelf-view-mode .shelf-layout.is-empty {
+  display: block;
+}
+
+body.shelf-view-mode .shelf-layout.is-empty .reading-desk {
+  display: none !important;
+}
+
+/* ---------- 書櫃外框 ---------- */
+.shelf-case {
+  position: relative;
+  padding: 0 12px 14px;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 11px, rgba(255, 255, 255, 0.04) 11px 12px, transparent 12px 23px),
+    linear-gradient(to bottom, var(--shelf-wood-hi), var(--shelf-wood) 46px, color-mix(in srgb, var(--shelf-wood) 84%, #000));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 30px -18px rgba(40, 25, 10, 0.6);
+}
+
+.shelf-case-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 10px 2px;
+}
+
+/* 書櫃頂上的黃銅名牌 */
+.shelf-plate {
+  padding: 0.18rem 0.85rem;
+  border-radius: 2px;
+  background: linear-gradient(160deg, var(--brass-hi), var(--brass) 50%, var(--brass-lo));
+  color: var(--brass-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  box-shadow: inset 0 1px 0 var(--brass-shine), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 2px 3px rgba(0, 0, 0, 0.3);
+}
+
+.shelf-case-count {
+  padding: 0.1rem 0.5rem;
+  border-radius: 2px;
+  /* 實心木色底：外框上緣是較亮的木色，字直接壓在上面對比不夠 */
+  background: var(--shelf-wood);
+  font-family: var(--font-catalog);
+  font-size: 0.76rem;
+  color: var(--shelf-wood-text);
+}
+
+/* ---------- 書格：書本由左往右排、排滿換層；層板是背景，每隔一層高重複一次 ---------- */
+.shelf-books {
+  --plank-top: calc(var(--shelf-row) - var(--shelf-plank));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 3px;
+  padding: 0 14px;
+  border-radius: 2px;
+  background:
+    linear-gradient(to bottom,
+      transparent var(--plank-top),
+      var(--shelf-wood-hi) var(--plank-top),
+      var(--shelf-wood-hi) calc(var(--plank-top) + 2px),
+      var(--shelf-wood) calc(var(--plank-top) + 2px),
+      color-mix(in srgb, var(--shelf-wood) 70%, #000) 100%) 0 0 / 100% var(--shelf-row) repeat-y,
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.3), transparent 22px) 0 0 / 100% var(--shelf-row) repeat-y,
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.035) 0 1px, transparent 1px 7px, rgba(255, 255, 255, 0.03) 7px 8px, transparent 8px 17px),
+    var(--shelf-back);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.25),
+    inset 10px 0 14px -10px rgba(0, 0, 0, 0.5),
+    inset -10px 0 14px -10px rgba(0, 0, 0, 0.5);
+}
+
+/* 分組外層不佔版面，書本直接參與換行 */
+.shelf-group {
+  display: contents;
+}
+
+/* ---------- 書脊 ---------- */
+.shelf-book {
+  --bh: calc(var(--book-max) * var(--hr, 0.9));
+  --spine: var(--spine-base);
+  position: relative;
+  flex: none;
+  width: calc(var(--book-wmax) * var(--wr, 0.9));
+  height: var(--bh);
+  /* 每本書的上下外距補到「一層高」，每一行就一樣高，剛好站在背景的層板上 */
+  margin-top: calc(var(--shelf-row) - var(--shelf-plank) - var(--bh));
+  margin-bottom: var(--shelf-plank);
+  padding: 22px 0 38px;
+  border: 0;
+  border-radius: 3px 3px 1px 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #F6EEDC;
+  background:
+    linear-gradient(to bottom, transparent 10px, var(--shelf-gilt) 10px 11px, transparent 11px 14px, var(--shelf-gilt) 14px 15px, transparent 15px),
+    linear-gradient(to top, transparent 9px, var(--shelf-gilt) 9px 10px, transparent 10px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.3), rgba(255, 255, 255, 0.1) 22%, rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, 0.22)),
+    var(--spine);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 2px 0 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 書皮顏色：依分類一個底色，再依書本雜湊分三種深淺；奶油色字在每一種上都 ≥4.5:1 */
+.shelf-book[data-cat="anime"] { --spine-base: #8C2A2A; }
+.shelf-book[data-cat="manga"] { --spine-base: #5B2C55; }
+.shelf-book[data-cat="video"] { --spine-base: #1F4E5A; }
+.shelf-book[data-cat="web"] { --spine-base: #23395B; }
+.shelf-book[data-cat="other"] { --spine-base: #6B4A1F; }
+.shelf-book[data-cat="note"] { --spine-base: #3E4A2E; }
+.shelf-book[data-tone="1"] { --spine: color-mix(in srgb, var(--spine-base) 76%, #000); }
+.shelf-book[data-tone="2"] { --spine: color-mix(in srgb, var(--spine-base) 82%, #8A7350); }
+
+.shelf-book-title {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+}
+
+/* 書背下方的索書標籤（分類圖示） */
+.shelf-book-label {
+  position: absolute;
+  left: 50%;
+  bottom: 15px;
+  transform: translateX(-50%);
+  width: min(26px, 72%);
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: #F3E9D2;
+  color: #3A2A18;
+  font-size: 10px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+/* 置頂：書頂垂出一條書籤緞帶 */
+.shelf-book-ribbon {
+  position: absolute;
+  top: -9px;
+  right: 7px;
+  width: 7px;
+  height: 34px;
+  background: var(--accent-bright, var(--accent));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* 批量模式：書頂的圓形勾選記號 */
+.shelf-book-check {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(246, 238, 220, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  color: transparent;
+  font-size: 12px;
+}
+
+.shelf-book.is-selected .shelf-book-check {
+  background: var(--accent);
+  border-color: var(--accent-contrast);
+  color: var(--accent-contrast);
+}
+
+.shelf-book.is-selected {
+  outline: 3px solid var(--accent-bright, var(--accent));
+  outline-offset: 1px;
+}
+
+.shelf-book.is-open {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.25),
+    0 0 0 2px var(--brass-hi),
+    0 10px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+.shelf-book:focus {
+  outline: none;
+}
+
+.shelf-book:focus-visible {
+  outline: 3px solid var(--accent-bright, var(--accent));
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-book {
+    transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.22s;
+  }
+
+  .shelf-book:hover,
+  .shelf-book:focus-visible {
+    transform: translateY(-8px) rotate(-1.5deg);
+  }
+
+  .shelf-book.is-open,
+  .shelf-book.is-open:hover {
+    transform: translateY(-14px);
+  }
+}
+
+/* ---------- 分類隔板（黃銅導卡）＋書擋 ---------- */
+.shelf-divider {
+  --dh: calc(var(--book-max) * 0.72);
+  flex: none;
+  width: 32px;
+  height: var(--dh);
+  margin: calc(var(--shelf-row) - var(--shelf-plank) - var(--dh)) 6px var(--shelf-plank) 16px;
+  padding: 9px 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, var(--brass-lo), var(--brass-hi) 40%, var(--brass) 70%, var(--brass-lo));
+  color: var(--brass-ink);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 2px 0 3px rgba(0, 0, 0, 0.3);
+}
+
+.shelf-group:first-child .shelf-divider {
+  margin-left: 0;
+}
+
+.shelf-divider-code {
+  writing-mode: vertical-rl;
+  font-family: var(--font-catalog);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.shelf-divider-name {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.shelf-divider-count {
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid currentColor;
+  font-family: var(--font-catalog);
+  font-size: 11px;
+}
+
+/* 分類隔板和該類第一本書綁在一起換行，隔板不會孤零零留在上一層的尾巴 */
+.shelf-lead {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  column-gap: 3px;
+  height: calc(var(--shelf-row) - var(--shelf-plank));
+  margin-bottom: var(--shelf-plank);
+}
+
+.shelf-lead > .shelf-book,
+.shelf-lead > .shelf-divider {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* 書擋：掛在最後一本書右邊（不是獨立元素，才不會自己被擠到下一層） */
+.shelf-group:last-child > .shelf-lead:last-child > .shelf-book::after,
+.shelf-group:last-child > .shelf-book:last-child::after {
+  content: "";
+  position: absolute;
+  right: -12px;
+  bottom: 0;
+  width: 9px;
+  height: min(110px, 55%);
+  pointer-events: none;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #3c3c3c, #8d8d8d 40%, #2f2f2f);
+  box-shadow: 1px 0 2px rgba(0, 0, 0, 0.35);
+}
+
+/* 最後一層的空位：flex-basis 0 → 永遠留在最後一行、吃掉剩下的寬度；用容器查詢決定放什麼 */
+.shelf-filler {
+  flex: 1 1 0;
+  min-width: 0;
+  height: calc(var(--shelf-row) - var(--shelf-plank));
+  margin-bottom: var(--shelf-plank);
+  padding: 0 8px 0 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  overflow: hidden;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.shelf-stack,
+.shelf-plant {
+  display: none;
+}
+
+@container (min-width: 110px) {
+  .shelf-stack {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+}
+
+@container (min-width: 300px) {
+  .shelf-plant {
+    display: block;
+  }
+}
+
+/* 平放的三本書 */
+.shelf-stack i {
+  display: block;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 2px 1px 1px 2px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.3);
+  background:
+    linear-gradient(90deg, transparent 8px, var(--shelf-gilt) 8px 9px, transparent 9px calc(100% - 9px), var(--shelf-gilt) calc(100% - 9px) calc(100% - 8px), transparent calc(100% - 8px)),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.2)),
+    var(--c);
+}
+
+.shelf-stack i:nth-child(1) { width: min(124px, 96cqw); --c: #6B4A1F; }
+.shelf-stack i:nth-child(2) { width: min(104px, 82cqw); margin-left: 8px; --c: #23395B; }
+.shelf-stack i:nth-child(3) { width: min(116px, 90cqw); margin-left: 3px; height: 15px; --c: #8C2A2A; }
+
+/* 小盆栽：陶盆＋幾片葉子 */
+.shelf-plant {
+  position: relative;
+  width: 48px;
+  height: 92px;
+  flex: none;
+}
+
+.shelf-plant::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  bottom: 0;
+  width: 34px;
+  height: 30px;
+  background: linear-gradient(90deg, #8a4426, #c4734a 45%, #8a4426);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+}
+
+.shelf-plant::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 26px;
+  width: 48px;
+  height: 66px;
+  background:
+    radial-gradient(ellipse 7px 22px at 50% 34%, #5C8A4E 95%, transparent 100%),
+    radial-gradient(ellipse 7px 18px at 30% 52%, #4A7741 95%, transparent 100%),
+    radial-gradient(ellipse 7px 18px at 70% 52%, #4A7741 95%, transparent 100%),
+    radial-gradient(ellipse 6px 14px at 14% 74%, #3E6837 95%, transparent 100%),
+    radial-gradient(ellipse 6px 14px at 86% 74%, #3E6837 95%, transparent 100%);
+}
+
+/* 滑鼠停在書上（或鍵盤聚焦）時，書頂浮出完整書名 */
+.shelf-tip {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -100%);
+  max-width: min(320px, 86%);
+  padding: 0.35rem 0.6rem;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.shelf-tip[hidden] {
+  display: none;
+}
+
+/* ---------- 閱覽檯 ---------- */
+body.shelf-view-mode .reading-desk {
+  display: block;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-top: 5px solid var(--shelf-wood);
+  border-radius: 4px;
+  box-shadow: var(--lib-card-shadow);
+}
+
+.reading-desk-body {
+  padding: 1rem 1.1rem 1.15rem;
+}
+
+@media (min-width: 992px) {
+  body.shelf-view-mode .reading-desk {
+    position: sticky;
+    top: 84px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+  }
+
+  .reading-desk .desk-close {
+    display: none;
+  }
+}
+
+/* 窄螢幕：閱覽檯變成底部抽屜，點書才滑上來 */
+@media (max-width: 991.98px) {
+  body.shelf-view-mode .reading-desk {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1046;
+    max-height: min(80vh, 680px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 0;
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.3);
+    transform: translateY(calc(100% + 24px));
+    visibility: hidden;
+    transition: transform 0.28s ease, visibility 0s linear 0.28s;
+  }
+
+  body.shelf-view-mode .reading-desk.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.28s ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.shelf-view-mode .reading-desk,
+  body.shelf-view-mode .reading-desk.is-open {
+    transition: none;
+  }
+}
+
+.desk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.desk-kicker {
+  font-family: var(--font-catalog);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.desk-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg-subtle);
+  cursor: zoom-in;
+}
+
+.desk-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.desk-cover:focus-visible,
+.desk-title:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.desk-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.desk-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.8rem 0 0.45rem;
+}
+
+.desk-cat,
+.desk-pin {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 2px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.desk-pin {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  gap: 0.25rem;
+}
+
+.desk-title {
+  margin: 0.15rem 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.desk-site {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-family: var(--font-catalog);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.desk-site span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-site img {
+  width: 14px;
+  height: 14px;
+}
+
+.desk-desc {
+  margin: 0.7rem 0 0.8rem;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.desk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px dashed var(--border-strong);
+  border-bottom: 1px dashed var(--border-strong);
+  text-align: center;
+}
+
+.desk-stats dt {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.desk-stats dd {
+  margin: 0.1rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  color: var(--text-primary);
+}
+
+.desk-tags {
+  margin-bottom: 0.75rem;
+}
+
+.reading-desk .desk-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.desk-empty {
+  padding: 1.6rem 0.5rem 1.2rem;
+  text-align: center;
+}
+
+.desk-empty-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 1.8rem;
+}
+
+.desk-empty-title {
+  margin-bottom: 0.3rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.desk-empty-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+/* 窄螢幕的閱覽檯平常是收起的，沒有書時不必佔位 */
+@media (max-width: 991.98px) {
+  body.shelf-view-mode .reading-desk:not(.has-book) {
+    display: none;
+  }
+}
+
+/* ---------- 統計：黃銅館藏標牌（oak / walnut / birch，所有檢視都套用） ---------- */
+html[data-palette]:not([data-palette="classic"]) .stat-card {
+  position: relative;
+  border: 0 !important;
+  border-left: 0 !important;
+  border-radius: 4px !important;
+  background: linear-gradient(160deg, var(--brass-hi), var(--brass) 48%, var(--brass-lo)) !important;
+  color: var(--brass-ink) !important;
+  box-shadow:
+    inset 0 1px 0 var(--brass-shine),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 8px 16px -10px rgba(40, 25, 10, 0.65) !important;
+}
+
+/* 四角的鉚釘＋內圈刻線 */
+html[data-palette]:not([data-palette="classic"]) .stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 2px;
+  box-shadow: 0 1px 0 var(--brass-shine);
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, 0.45) 0 1px, var(--brass-lo) 1.5px 2.5px, transparent 3px) 2px 2px / 8px 8px no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.45) 0 1px, var(--brass-lo) 1.5px 2.5px, transparent 3px) calc(100% - 2px) 2px / 8px 8px no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.45) 0 1px, var(--brass-lo) 1.5px 2.5px, transparent 3px) 2px calc(100% - 2px) / 8px 8px no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.45) 0 1px, var(--brass-lo) 1.5px 2.5px, transparent 3px) calc(100% - 2px) calc(100% - 2px) / 8px 8px no-repeat;
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-card .card-body {
+  position: relative;
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-card span.fw-semibold,
+html[data-palette]:not([data-palette="classic"]) .stat-card h3 {
+  color: var(--brass-ink) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-card h3 {
+  text-shadow: 0 1px 0 var(--brass-shine);
+}
+
+html[data-palette]:not([data-palette="classic"]) .stat-card .stat-icon {
+  color: var(--brass-ink) !important;
+  border-color: var(--brass-ink) !important;
+}
+
+/* ---------- ACG 入口：特藏室拱門（深色石室＋黃銅拱框，深淺色都一樣） ---------- */
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card {
+  position: relative;
+  overflow: hidden;
+  border: 0 !important;
+  border-left: 0 !important;
+  background:
+    radial-gradient(ellipse 340px 180px at 3.2rem 100%, color-mix(in srgb, var(--accent-bright) 26%, transparent), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 26px),
+    linear-gradient(135deg, #2A201A, #15110E) !important;
+  color: #F3E7CF;
+  box-shadow: inset 0 0 0 1px rgba(227, 201, 138, 0.25), var(--lib-card-shadow) !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .card-body {
+  display: flex;
+  align-items: center;
+  min-height: 112px;
+  padding: 1rem 1.25rem 1rem 6.4rem !important;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .card-body > div {
+  flex: 1;
+}
+
+/* 拱門：黃銅外框、門內透出檯燈光 */
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card::before {
+  content: "";
+  position: absolute;
+  left: 1.5rem;
+  bottom: 0;
+  width: 3.7rem;
+  height: 88px;
+  border: 2px solid #C9A75C;
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(201, 167, 92, 0.55) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent-bright) 45%, #2B1D12), #120D09 85%);
+  box-shadow:
+    inset 0 0 0 4px #1A1410,
+    inset 0 0 0 5px rgba(201, 167, 92, 0.55),
+    0 0 26px color-mix(in srgb, var(--accent-bright) 35%, transparent);
+}
+
+/* 拱心石 */
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card::after {
+  content: "";
+  position: absolute;
+  left: calc(1.5rem + 1.85rem - 6px);
+  bottom: 80px;
+  width: 12px;
+  height: 14px;
+  background: linear-gradient(160deg, #E3C98A, #B08D45);
+  clip-path: polygon(0 0, 100% 0, 80% 100%, 20% 100%);
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .card-body > div > div:first-child {
+  flex-wrap: wrap;
+  row-gap: 0.3rem;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .badge.bg-dark {
+  background: linear-gradient(160deg, #E3C98A, #C9A75C 50%, #B08D45) !important;
+  color: #2E2110 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .fw-semibold.text-secondary {
+  font-family: var(--font-display);
+  font-size: 1.05rem !important;
+  color: #F3E7CF !important;
+  letter-spacing: 0.04em;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .acg-arch-sub {
+  display: block !important;
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  color: #C7B697;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .btn-dark {
+  --bs-btn-color: #2E2110;
+  --bs-btn-bg: #D4B36A;
+  --bs-btn-border-color: #B08D45;
+  --bs-btn-hover-color: #2E2110;
+  --bs-btn-hover-bg: #E3C98A;
+  --bs-btn-hover-border-color: #C9A75C;
+  --bs-btn-active-color: #2E2110;
+  --bs-btn-active-bg: #C9A75C;
+  --bs-btn-active-border-color: #B08D45;
+  font-weight: 600;
+}
+
+html[data-palette]:not([data-palette="classic"]) .acg-entry-card .btn-dark .text-danger {
+  color: #8C2A2A !important;
+}
+
+@media (max-width: 575.98px) {
+  html[data-palette]:not([data-palette="classic"]) .acg-entry-card .card-body {
+    padding-left: 5.6rem !important;
+  }
+
+  html[data-palette]:not([data-palette="classic"]) .acg-entry-card::before {
+    left: 1.1rem;
+    width: 3.3rem;
+    height: 80px;
+  }
+
+  html[data-palette]:not([data-palette="classic"]) .acg-entry-card::after {
+    left: calc(1.1rem + 1.65rem - 6px);
+    bottom: 72px;
+  }
+}

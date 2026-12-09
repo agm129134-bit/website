@@ -159,7 +159,7 @@
 - 分類 Pill：全部 / 一般網頁 / 影片 / 動畫 / 漫畫 / 小說 / 資源 / 筆記，附計數徽章；分類要明確（漫畫不能跑進動畫類）。動畫類卡片多一顆紅色「Kazumi 播放」按鈕。
 - 搜尋（標題、網址、描述、標籤），按 `/` 聚焦；搜尋框放在直覺的位置。標籤晶片篩選（去掉前後空白）。
 - 排序：最新、最多點擊、標題 A–Z、置頂優先；**任何排序都先排置頂**。預設排序與預設分類存在伺服器，重整後保留。
-- 網格 ⟷ 列表切換（GSAP 平順動畫，不能卡、不能跑版）。
+- 網格 ⟷ 列表切換（GSAP 平順動畫，不能卡、不能跑版）。oak／walnut／birch 色系多一個「書架」檢視（預設），見 6.12。
 - **收藏列表雙向捲動進場**（共用 `js/scroll-reveal.js`，見 6.4）：動畫套在外層 `.bookmark-col`，不碰卡片本身的 hover / 3D 傾斜 / 勾選樣式，結束 `clearProps`。`renderBookmarks()` 每次都重建全部卡片，所以每次重繪呼叫 `ScrollReveal.group("bookmarks", cols)`：先 kill 上一次的全部觸發器，再替新卡片建立；畫面內的卡片直接顯示、不重播，畫面外的才藏起來等捲到。分類、搜尋、排序、批次模式、新增刪除編輯、格狀/列表切換都走同一條路。列表模式封面高度不固定，整個容器只掛一個 capture 的圖片 `load` 監聽，呼叫 `ScrollReveal.refreshSoon()`（不要每張卡片各掛觀察器，也不要直接 `ScrollTrigger.refresh()`，見 6.4 的「捲動中 refresh 會閃」）。
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
@@ -232,6 +232,18 @@
 - 防呆：書籤清單與搜尋列不能同時隱藏；不能把最後一個可見區塊藏掉；擋下時開關彈回並用動態島提示。`cleanLayout()` 只留 `^[a-z0-9-]{1,32}$`、去重、各 ≤30，order 補齊所有可排序區塊。
 - 儲存：登入者（currentUser 有 token）立即更新 sessionStorage 的 currentUser，再防抖 600ms `POST /api/user/profile { palette, layoutPref }`（連點多次只送一次；關頁前有待送的變更用 `keepalive` 立刻送）。每個分頁第一次載入 GET 一次 profile 補正（「記住我」還原的是舊資料、或在別台裝置改過；旗標 sessionStorage `web_library_appearance_synced`）。訪客只存 sessionStorage（`web_library_palette`、`web_library_layout`），不寫伺服器、不用 localStorage。
 - 對外介面：`window.AppearanceSettings = { open, applyLayout, getLayout, cleanLayout, SECTIONS, PALETTE_IDS }`、`window.openAppearanceDrawer()`。
+
+### 6.12 書架檢視（設計方向 A「書架型」）
+- 範圍：只在 oak／walnut／birch 色系（深淺色都有）。`classic` 維持原本的簡約卡片版面，與改版前逐像素相同（主頁 1440／768／375、ACG、登入頁，淺深色都比對過）。
+- 檢視：`state.viewMode` 為 `shelf`｜`grid`｜`list`，存 sessionStorage `web_library_view_mode`，沒存過預設 `shelf`。實際檢視由 `getEffectiveViewMode()` 決定：classic 下的 `shelf` 一律當成 `grid`。工具列的檢視按鈕組在非 classic 時由 `syncViewToggleButtons()` 在最前面插入「書架」按鈕（`#viewShelfBtn`），classic 時移除，所以 classic 的按鈕組 DOM 不變。`<html data-palette>` 改變（抽屜、profile 同步、任何地方）由一個 MutationObserver 偵測，必要時以 `renderBookmarks(true)` 換版面。body 加 `shelf-view-mode`／`list-view-mode`。
+- 畫法：`renderBookmarks()` 篩選排序後，書架檢視交給 `renderShelf()`：依分類分組（順序：動畫、一般網頁、影片、漫畫/小說、資源/其他、筆記），組內保留原排序（置頂在前）。每組前面一塊黃銅「分類隔板」（索書號＋分類名＋冊數），隔板和該組第一本書包在 `.shelf-lead` 裡一起換行。
+- 書脊：`<button class="shelf-book">`，直排書名（`writing-mode: vertical-rl`，單行、超出省略），高度／寬度／深淺依書籤 id 雜湊固定；書皮顏色依分類（奶油色字在每種色調上都 ≥4.5:1）；底部索書標籤放分類圖示；置頂是從書頂垂出的緞帶。完整書名靠滑鼠停留或鍵盤聚焦時浮出的提示，以及閱覽檯。
+- 層板與空位：書本用 flex-wrap 由左往右排滿換層；每本書的上外距補到同一「層高」，層板是容器背景（每 `--shelf-row` 重複一次），所以只會有實際用到的層數，不會留下空層板。最後一層剩下的空位放 `.shelf-filler`（flex-basis 0，永遠在最後一行吃掉剩餘寬度），用容器查詢：≥110px 放平躺的書堆、≥300px 再加一盆小植物；最後一本書右邊掛書擋。
+- 閱覽檯（`#readingDesk`）：點書（或 Enter／空白鍵）顯示封面（點了開大圖）、分類、置頂、完整標題、網域、備註、點擊次數／入館日期／上次閱覽、標籤，以及與卡片相同的所有操作（`buildBookmarkActionsHtml()`，卡片與閱覽檯共用：前往、Kazumi 播放、播放、漫畫、小說、Bangumi 狀態、置頂、編輯、刪除）。≥992px 是書架右側的 sticky 欄（300px，≥1400px 340px）；<992px 改成底部抽屜，點書才滑上來，焦點移到標題，Esc 或 × 收起、焦點回到書。重畫後若那本書還在就保留在閱覽檯，閱覽檯裡按過的按鈕焦點也會放回去。抽出／收起用一個 `visually-hidden` 的 `aria-live` 唸短句。
+- 鍵盤：整個書架只佔一個 Tab 停駐點（roving tabindex），←→↑↓ 移動、Home／End 到頭尾。
+- 批量管理：書頂出現圓形勾選記號，點書＝勾選（`aria-pressed`），不開閱覽檯；`syncCardSelection()` 會就地更新書本外觀。
+- 動畫：新上架的書用本地 GSAP 從層板下方滑上來；書架元素也交給 `ScrollReveal.group("bookmarks", …)` 做雙向捲動進場。hover／抽出的傾斜與上移只在 `prefers-reduced-motion: no-preference` 時做；減少動態時改用外框標示。
+- 統計卡（所有檢視）改成黃銅館藏標牌（四角鉚釘、刻線），淺色亮黃銅＋深字、深色暗古銅＋淺字；ACG 入口改成「特藏室」：深色石室底、黃銅拱門與拱心石、門內透出強調色燈光，多一行副標（`.acg-arch-sub`，classic 下 `d-none`）。這兩項都只作用在非 classic。
 
 ---
 

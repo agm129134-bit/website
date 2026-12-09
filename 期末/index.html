@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261209_p0b4" />
+    <link rel="stylesheet" href="css/style.css?v=20261209_p0shelf" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -822,6 +822,8 @@
               <span class="fw-semibold small text-secondary"
                 >獨立影音漫讀中心：</span
               >
+
+              <span class="acg-arch-sub d-none">每日新番 · 劇院 · 漫畫 · 小說書房</span>
             </div>
 
             <div>
@@ -1081,8 +1083,19 @@
       <!-- 收藏卡片展示區 (Cards Grid) -->
 
       <section aria-label="收藏列表" data-section-id="bookmarks">
-        <div class="row g-4" id="bookmarkContainer">
-          <!-- JS 動態渲染卡片放置於此 -->
+        <!-- 【書架版面】shelfLayout 只在書架檢視(oak / walnut / birch)時變成「書架＋右側閱覽檯」兩欄；
+             卡片 / 清單檢視與 classic 色系下它只是普通的外層，閱覽檯 readingDesk 隱藏。 -->
+        <div class="shelf-layout" id="shelfLayout">
+          <div class="row g-4" id="bookmarkContainer">
+            <!-- JS 動態渲染卡片放置於此 -->
+          </div>
+
+          <!-- 【閱覽檯】點書架上的書，這裡顯示完整標題、封面、索書號與所有操作；窄螢幕時是底部抽屜 -->
+          <aside class="reading-desk" id="readingDesk" aria-label="閱覽檯">
+            <div class="reading-desk-body" id="readingDeskBody"></div>
+          </aside>
+          <!-- 報讀用：抽出／收起書本時唸一句短提示 -->
+          <p class="visually-hidden" id="readingDeskStatus" aria-live="polite"></p>
         </div>
 
         <!-- 無資料時的空狀態展示 -->
@@ -5302,7 +5315,7 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261209_p0b4"></script>
+    <script src="js/app.js?v=20261209_p0shelf"></script>
     <script src="js/appearance.js?v=20261209_p0b4"></script>
     <script src="js/acg.js"></script>
     <script src="js/custom-rules.js"></script>
