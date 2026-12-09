@@ -52,10 +52,42 @@ const MIME_TYPES = {
     '.mp4': 'video/mp4'
 };
 
+// handleHealthRoute(req, res)：健康檢查端點（給 UptimeRobot 等外部監控用）。
+// 只接受 GET 與 HEAD，不需登入、不碰資料庫、不寫任何檔案，固定回傳 200 與 {"ok":true}。
+function handleHealthRoute(req, res) {
+    const pathname = req.url.split('?')[0];
+    if (pathname !== '/api/health') {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ ok: false, error: '找不到該 API 端點' }));
+    }
+    const payload = '{"ok":true}';
+    if (req.method === 'HEAD') {
+        res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Length': Buffer.byteLength(payload),
+            'Cache-Control': 'no-store'
+        });
+        return res.end();
+    }
+    if (req.method === 'GET') {
+        res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store'
+        });
+        return res.end(payload);
+    }
+    res.writeHead(405, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Allow': 'GET, HEAD'
+    });
+    return res.end(JSON.stringify({ ok: false, error: '僅支援 GET 與 HEAD 方法' }));
+}
+
 // 路由表格式：[ [網址前綴們], 處理函式 ]。
 // 請求網址用 startsWith 比對前綴，第一個命中的就把 (req, res) 整個交給該模組處理。
 // API 路由前綴對照表 (依序比對，命中即交由對應模組處理)
 const API_ROUTES = [
+    [['/api/health'], handleHealthRoute], // 健康檢查（給 UptimeRobot 監控用）
     [['/api/kazumi'], handleKazumiRoute], // 動漫後端模組
     [['/api/manga'], handleMangaRoute],   // Tachimanga 條漫
     [['/api/novel'], handleNovelRoute],   // Legado 沉浸小說

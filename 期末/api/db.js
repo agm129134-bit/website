@@ -24,7 +24,7 @@ if (!fs.existsSync(DATA_DIR)) {
 
 // Datastore.create 建立一個集合，對應一個檔案；autoload:true 代表建立時就把檔案讀進記憶體。
 // Schema（每筆文件的欄位）：
-//  - accounts : username(唯一)、password(雜湊後)、name、role、avatar、bio、sortPref、themePref、createdAt、updatedAt
+//  - accounts : username(唯一)、password(雜湊後)、name、role、avatar、bio、sortPref、themePref、palette、layoutPref、createdAt、updatedAt
 //  - bookmarks: user(唯一)、count、bookmarks[]（每位使用者一份文件，書籤陣列放在裡面）、updatedAt
 //  - bookshelf: user(唯一)、manga[]、novel[]、updatedAt
 //  - music    : user(唯一)、（音樂庫內容，由 sync.js 決定欄位）
@@ -112,6 +112,13 @@ async function autoMigrate() {
                     const u = acc.username.toLowerCase().trim();
                     const rawPwd = acc.password || crypto.randomBytes(12).toString('hex');
                     const securedPwd = rawPwd.startsWith('scrypt:') ? rawPwd : hashPassword(rawPwd);
+                    const validPalettes = ['oak', 'walnut', 'birch', 'classic'];
+                    const cleanLayoutList = (arr) => Array.isArray(arr)
+                        ? arr.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,32}$/.test(id)).slice(0, 30)
+                        : [];
+                    const migratedLayout = (acc.layoutPref && typeof acc.layoutPref === 'object' && !Array.isArray(acc.layoutPref))
+                        ? { order: cleanLayoutList(acc.layoutPref.order), hidden: cleanLayoutList(acc.layoutPref.hidden) }
+                        : { order: [], hidden: [] };
                     await accountsDb.insert({
                         username: u,
                         password: securedPwd,
@@ -121,6 +128,8 @@ async function autoMigrate() {
                         bio: acc.bio || '',
                         sortPref: acc.sortPref || 'clicks',
                         themePref: acc.themePref || 'dark',
+                        palette: validPalettes.includes(acc.palette) ? acc.palette : 'classic',
+                        layoutPref: migratedLayout,
                         createdAt: acc.createdAt || new Date().toISOString(),
                         updatedAt: acc.updatedAt || new Date().toISOString()
                     });
@@ -134,7 +143,20 @@ async function autoMigrate() {
             const initPwd = process.env.DEFAULT_ADMIN_PASSWORD || crypto.randomBytes(6).toString('hex');
             const now = new Date().toISOString();
             await accountsDb.insert([
-                { username: 'demo', password: hashPassword(initPwd), name: '訪客示範', role: '示範帳號', avatar: 'default', bio: '系統自動建立的示範帳號', createdAt: now, updatedAt: now }
+                {
+                    username: 'demo',
+                    password: hashPassword(initPwd),
+                    name: '訪客示範',
+                    role: '示範帳號',
+                    avatar: 'default',
+                    bio: '系統自動建立的示範帳號',
+                    sortPref: 'clicks',
+                    themePref: 'dark',
+                    palette: 'classic',
+                    layoutPref: { order: [], hidden: [] },
+                    createdAt: now,
+                    updatedAt: now
+                }
             ]);
             if (!process.env.DEFAULT_ADMIN_PASSWORD) console.log(`[NeDB] 已建立預設示範帳號 demo，初始密碼: ${initPwd}`);
         }

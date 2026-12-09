@@ -34,11 +34,11 @@
  * 採用 nedb-promises 嵌入式 NoSQL 資料庫 + Node.js 原生 Crypto 加鹽安全雜湊
  * 支援多帳號伺服器端資料庫持久化、無明文密碼儲存與即時雙向狀態同步
  */
-// https：用來呼叫外部的 HTTPS API（Bangumi、網易雲、iTunes）。
-const https = require('https');
+// safeFetchText：所有對外 HTTP/HTTPS 請求統一走 safe-fetch.js（含 SSRF 防護、轉址檢查、逾時與大小上限）。
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { safeFetchText } = require('./safe-fetch');
 // 從 db.js 取得五個資料表（accountsDb 等）與密碼雜湊 / 驗證工具。
 const {
     accountsDb,
@@ -213,6 +213,75 @@ async function requireUser(req, res) {
     return null;
 }
 
+// 外觀與版面偏好常數與驗證工具：
+//  - palette：色系 id，只接受四組白名單值，預設 classic（目前極簡風）
+//  - layoutPref：{ order: string[], hidden: string[] }，區塊 id 限小寫英數與連字號（1~32 字元），各最多 30 項，序列化上限 4KB
+const VALID_PALETTES = new Set(['oak', 'walnut', 'birch', 'classic']);
+const DEFAULT_PALETTE = 'classic';
+const LAYOUT_SECTION_ID_RE = /^[a-z0-9-]{1,32}$/;
+const LAYOUT_MAX_ITEMS = 30;
+const LAYOUT_MAX_BYTES = 4 * 1024;
+
+// normalizePalette：讀取帳號時補預設值，確保舊帳號沒有欄位時仍回傳 classic
+function normalizePalette(val) {
+    return (typeof val === 'string' && VALID_PALETTES.has(val)) ? val : DEFAULT_PALETTE;
+}
+
+// normalizeLayoutPref：讀取帳號時補預設值，確保舊帳號沒有欄位時仍回傳乾淨的 { order: [], hidden: [] }
+function normalizeLayoutPref(val) {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) {
+        return { order: [], hidden: [] };
+    }
+    const cleanList = (arr) => Array.isArray(arr)
+        ? arr.filter(id => typeof id === 'string' && LAYOUT_SECTION_ID_RE.test(id)).slice(0, LAYOUT_MAX_ITEMS)
+        : [];
+    return {
+        order: cleanList(val.order),
+        hidden: cleanList(val.hidden)
+    };
+}
+
+// validatePalette：驗證 POST /api/user/profile 傳入的 palette（不合法回 { ok: false, error }）
+function validatePalette(raw) {
+    if (typeof raw !== 'string' || !VALID_PALETTES.has(raw)) {
+        return { ok: false, error: '色系設定無效，僅接受 oak、walnut、birch、classic' };
+    }
+    return { ok: true, value: raw };
+}
+
+// validateLayoutPref：驗證 POST /api/user/profile 傳入的 layoutPref
+function validateLayoutPref(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return { ok: false, error: '版面設定格式無效，必須是包含 order 與 hidden 陣列的物件' };
+    }
+    let serialized;
+    try {
+        serialized = JSON.stringify(raw);
+    } catch (e) {
+        return { ok: false, error: '版面設定無法序列化' };
+    }
+    if (Buffer.byteLength(serialized, 'utf8') > LAYOUT_MAX_BYTES) {
+        return { ok: false, error: '版面設定超過 4KB 上限' };
+    }
+    if (!Array.isArray(raw.order) || !Array.isArray(raw.hidden)) {
+        return { ok: false, error: '版面設定的 order 與 hidden 皆必須為陣列' };
+    }
+    if (raw.order.length > LAYOUT_MAX_ITEMS || raw.hidden.length > LAYOUT_MAX_ITEMS) {
+        return { ok: false, error: `版面設定的 order 與 hidden 各自最多 ${LAYOUT_MAX_ITEMS} 項` };
+    }
+    const checkIds = (arr) => arr.every(id => typeof id === 'string' && LAYOUT_SECTION_ID_RE.test(id));
+    if (!checkIds(raw.order) || !checkIds(raw.hidden)) {
+        return { ok: false, error: '版面區塊 id 格式無效，僅允許小寫英數字與連字號（1～32 字元）' };
+    }
+    return {
+        ok: true,
+        value: {
+            order: [...raw.order],
+            hidden: [...raw.hidden]
+        }
+    };
+}
+
 // publicUser：登入 / 註冊回應給前端的帳號資料（不含密碼雜湊）
 function publicUser(acc) {
     return {
@@ -222,7 +291,9 @@ function publicUser(acc) {
         avatar: acc.avatar || 'default',
         bio: acc.bio || '',
         sortPref: acc.sortPref || 'clicks',
-        themePref: acc.themePref || 'dark'
+        themePref: acc.themePref || 'dark',
+        palette: normalizePalette(acc.palette),
+        layoutPref: normalizeLayoutPref(acc.layoutPref)
     };
 }
 
@@ -239,56 +310,44 @@ async function saveMusicTracks(user, tracks) {
     return updatedAt;
 }
 
-// forwardToBangumi：用 Node 內建 https 模組呼叫 Bangumi 官方 API（伺服器對伺服器，不受瀏覽器 CORS 限制）。
-// 參數：apiPath 路徑、method HTTP 方法、token 使用者的 Access Token（放進 Authorization: Bearer 標頭）、bodyData 要送的 JSON。
-// 回傳 Promise：{ statusCode, data }；若回應不是 JSON 則回 { statusCode, raw }；網路錯誤 reject，10 秒逾時也 reject。
+// forwardToBangumi：透過 safeFetchText 呼叫 Bangumi 官方 API（伺服器對伺服器，不受瀏覽器 CORS 限制，同時具備 SSRF 防護）。
+// 參數：apiPath 路徑（必以單一 / 開頭）、method HTTP 方法、token 使用者的 Access Token（放進 Authorization: Bearer 標頭）、bodyData 要送的 JSON。
+// 回傳 Promise：{ statusCode, data }；若回應不是 JSON 則回 { statusCode, raw }；網路錯誤或 10 秒逾時會丟錯。
 // 對方回的狀態碼原樣交給呼叫者判斷，所以這個函式本身不會因為 404 而丟錯。
 // 轉發請求至 Bangumi 官方 API (避開瀏覽器 CORS 限制)
-function forwardToBangumi(apiPath, method, token, bodyData = null) {
-    return new Promise((resolve, reject) => {
-        const payloadStr = bodyData ? JSON.stringify(bodyData) : null;
-        const headers = {
-            'User-Agent': 'WebLibrary-ACG-Client/2.0 (https://github.com/web-library)',
-            'Accept': 'application/json',
-            'Content-Type': 'application/json'
-        };
-        if (token && typeof token === 'string' && token.trim()) {
-            headers['Authorization'] = `Bearer ${token.trim()}`;
-        }
-        const options = {
-            hostname: 'api.bgm.tv',
-            path: apiPath,
-            method: method,
-            headers: headers,
-            timeout: 10000
-        };
+async function forwardToBangumi(apiPath, method, token, bodyData = null) {
+    if (typeof apiPath !== 'string' || !apiPath.startsWith('/') || apiPath.startsWith('//')) {
+        throw new Error('無效的 Bangumi API 路徑');
+    }
+    const payloadStr = bodyData ? JSON.stringify(bodyData) : null;
+    const headers = {
+        'User-Agent': 'WebLibrary-ACG-Client/2.0 (https://github.com/web-library)',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+    };
+    if (token && typeof token === 'string' && token.trim()) {
+        headers['Authorization'] = `Bearer ${token.trim()}`;
+    }
 
-        if (payloadStr) {
-            options.headers['Content-Length'] = Buffer.byteLength(payloadStr);
-        }
-
-        const req = https.request(options, (res) => {
-            let data = '';
-            res.on('data', chunk => data += chunk);
-            res.on('end', () => {
-                try {
-                    const json = data ? JSON.parse(data) : {};
-                    resolve({ statusCode: res.statusCode, data: json });
-                } catch (e) {
-                    resolve({ statusCode: res.statusCode, raw: data });
-                }
-            });
+    try {
+        const res = await safeFetchText(`https://api.bgm.tv${apiPath}`, {
+            method,
+            headers,
+            body: payloadStr,
+            timeoutMs: 10000
         });
-
-        req.on('error', reject);
-        req.on('timeout', () => {
-            req.destroy();
-            reject(new Error('連線至 Bangumi 官方 API 超時'));
-        });
-
-        if (payloadStr) req.write(payloadStr);
-        req.end();
-    });
+        try {
+            const json = res.text ? JSON.parse(res.text) : {};
+            return { statusCode: res.status, data: json };
+        } catch (e) {
+            return { statusCode: res.status, raw: res.text };
+        }
+    } catch (err) {
+        if (/逾時/.test(err.message || '')) {
+            throw new Error('連線至 Bangumi 官方 API 逾時');
+        }
+        throw err;
+    }
 }
 
 // tokenToUsernameMap：用 Map 當記憶體快取，記住「某個 token 對應哪個 Bangumi 使用者名稱」。
@@ -431,6 +490,8 @@ async function handleSyncRoute(req, res) {
                 bio: '探索個人化網頁圖書館',
                 sortPref: 'newest',
                 themePref: 'dark',
+                palette: DEFAULT_PALETTE,
+                layoutPref: { order: [], hidden: [] },
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString()
             };
@@ -443,12 +504,7 @@ async function handleSyncRoute(req, res) {
                 success: true,
                 message: '註冊成功！密碼已安全加密儲存於 NeDB 資料庫。',
                 token,
-                user: {
-                    username: newUser.username,
-                    name: newUser.name,
-                    role: newUser.role,
-                    avatar: newUser.avatar
-                }
+                user: publicUser(newUser)
             });
         }
 
@@ -590,6 +646,8 @@ async function handleSyncRoute(req, res) {
                         bio: acc.bio || '',
                         sortPref: acc.sortPref || 'clicks',
                         themePref: acc.themePref || 'dark',
+                        palette: normalizePalette(acc.palette),
+                        layoutPref: normalizeLayoutPref(acc.layoutPref),
                         defaultSort: acc.defaultSort || null,
                         defaultCategory: acc.defaultCategory || null,
                         spotlightPref: typeof acc.spotlightPref === 'boolean' ? acc.spotlightPref : null
@@ -649,6 +707,17 @@ async function handleSyncRoute(req, res) {
                 }
                 if (body.sortPref !== undefined) updates.sortPref = String(body.sortPref).trim();
                 if (body.themePref !== undefined) updates.themePref = String(body.themePref).trim();
+                // 外觀色系與版面區塊設定：只有有帶進來時才驗證並更新，沒帶則維持原值（相容舊備份還原）
+                if (body.palette !== undefined) {
+                    const checkedPalette = validatePalette(body.palette);
+                    if (!checkedPalette.ok) return sendJson(res, 400, { success: false, error: checkedPalette.error });
+                    updates.palette = checkedPalette.value;
+                }
+                if (body.layoutPref !== undefined) {
+                    const checkedLayout = validateLayoutPref(body.layoutPref);
+                    if (!checkedLayout.ok) return sendJson(res, 400, { success: false, error: checkedLayout.error });
+                    updates.layoutPref = checkedLayout.value;
+                }
                 // 首頁偏好 (預設排序 / 預設分類 / Spotlight 特效)，跨分頁與重新登入都要保留
                 if (body.defaultSort !== undefined) updates.defaultSort = String(body.defaultSort).trim();
                 if (body.defaultCategory !== undefined) updates.defaultCategory = String(body.defaultCategory).trim();
@@ -666,8 +735,10 @@ async function handleSyncRoute(req, res) {
                         role: updatedAcc.role,
                         avatar: updatedAcc.avatar,
                         bio: updatedAcc.bio,
-                        sortPref: updatedAcc.sortPref,
-                        themePref: updatedAcc.themePref,
+                        sortPref: updatedAcc.sortPref || 'clicks',
+                        themePref: updatedAcc.themePref || 'dark',
+                        palette: normalizePalette(updatedAcc.palette),
+                        layoutPref: normalizeLayoutPref(updatedAcc.layoutPref),
                         defaultSort: updatedAcc.defaultSort || null,
                         defaultCategory: updatedAcc.defaultCategory || null,
                         spotlightPref: typeof updatedAcc.spotlightPref === 'boolean' ? updatedAcc.spotlightPref : null
@@ -1011,96 +1082,80 @@ async function handleSyncRoute(req, res) {
 
             try {
                 // 優先使用網易雲/Meting 開源音訊引擎取得 3~5 分鐘完整歌曲 MP3 原曲
-                // 用 Promise 包住 https.get 的 callback 風格 API，所有失敗情況都 resolve([]) 而不是 reject，讓外層能乾淨地走備援流程。
+                // 所有對外請求統一走 safeFetchText（含 SSRF 防護、轉址檢查、回應大小上限與逾時控管）
                 const neteaseUrl = `https://music.163.com/api/search/get/web?csrf_token=&hlpretag=&hlposttag=&s=${encodeURIComponent(keyword)}&type=1&offset=0&total=true&limit=15`;
 
                 let tracks = [];
                 try {
-                    const fetchRes = await new Promise((resolve, reject) => {
-                        const netReq = https.get(neteaseUrl, {
-                            headers: {
-                                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                                'Referer': 'https://music.163.com'
-                            },
-                            timeout: 7000
-                        }, (nRes) => {
-                            let rawData = '';
-                            nRes.on('data', chunk => rawData += chunk);
-                            nRes.on('end', async () => {
-                                try {
-                                    const json = JSON.parse(rawData);
-                                    const rawSongs = (json.result && Array.isArray(json.result.songs)) ? json.result.songs : [];
-                                    if (rawSongs.length === 0) return resolve([]);
-
-                                    // 排序：fee 為 0 或 8 的歌可以免費播完整首，優先排前面；fee=1 是 VIP 限定，只能試聽 30 秒，排後面。
-                                    // 智能排序：優先將開放完整串流音軌 (fee === 0 或 fee === 8) 排在前面，避免 VIP 限制導致被截斷為 30 秒試聽
-                                    const songs = [...rawSongs].sort((a, b) => {
-                                        const aFree = (a.fee === 0 || a.fee === 8) ? 0 : 1;
-                                        const bFree = (b.fee === 0 || b.fee === 8) ? 0 : 1;
-                                        return aFree - bFree;
-                                    });
-
-                                    // 搜尋結果沒有好的封面，所以再用一次批次查詢，把多首歌的 id 一次送出(省請求)，建立 id -> 封面網址 的對照表 coverMap。
-                                    // 批次取得真實專輯高清封面 (透過 /api/song/detail 批次端點)
-                                    const songIds = songs.map(s => s.id);
-                                    let coverMap = {};
-                                    try {
-                                        const detailUrl = `https://music.163.com/api/song/detail/?ids=%5B${songIds.join(',')}%5D`;
-                                        const detailJson = await new Promise(resD => {
-                                            https.get(detailUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 4000 }, rD => {
-                                                let dData = '';
-                                                rD.on('data', c => dData += c);
-                                                rD.on('end', () => {
-                                                    try { resD(JSON.parse(dData)); } catch(e) { resD(null); }
-                                                });
-                                            }).on('error', () => resD(null));
-                                        });
-
-                                        if (detailJson && Array.isArray(detailJson.songs)) {
-                                            detailJson.songs.forEach(item => {
-                                                if (item.album && item.album.picUrl) {
-                                                    coverMap[item.id] = item.album.picUrl.replace(/^http:/, 'https:');
-                                                }
-                                            });
-                                        }
-                                    } catch(e) {}
-
-                                    // 整理成前端統一格式。封面 http 轉 https（避免混合內容被瀏覽器擋）；src 用 meting 代理服務取得真實音檔網址。
-                                    const formatted = songs.map(s => {
-                                        const songId = s.id;
-                                        // 優先使用真實專輯封面，次之歌手圖，最後兜底高品質音樂封面
-                                        const rawCover = coverMap[songId] ||
-                                            (s.album && s.album.picUrl ? s.album.picUrl.replace(/^http:/, 'https:') : '') ||
-                                            (s.artists && s.artists[0] && s.artists[0].img1v1Url ? s.artists[0].img1v1Url.replace(/^http:/, 'https:') : '');
-
-                                        const finalCover = (rawCover && !rawCover.includes('5639395138885805')) ? rawCover : 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80';
-                                        const artistName = s.artists && s.artists.length > 0 ? s.artists.map(a => a.name).join(' / ') : '未知歌手';
-                                        const isVipRestricted = (s.fee === 1);
-                                        const actualDuration = isVipRestricted ? 30 : (s.duration ? Math.round(s.duration / 1000) : 0);
-
-                                        return {
-                                            id: 'net_' + songId,
-                                            title: s.name,
-                                            artist: artistName,
-                                            album: s.album ? s.album.name : '',
-                                            cover: finalCover,
-                                            src: `https://api.injahow.cn/meting/?server=netease&type=url&id=${songId}`,
-                                            duration: actualDuration,
-                                            isFull: !isVipRestricted
-                                        };
-                                    });
-                                    resolve(formatted);
-                                } catch (e) {
-                                    resolve([]);
-                                }
-                            });
-                        });
-                        netReq.on('error', () => resolve([]));
-                        netReq.on('timeout', () => { netReq.destroy(); resolve([]); });
+                    const netRes = await safeFetchText(neteaseUrl, {
+                        headers: {
+                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                            'Referer': 'https://music.163.com',
+                            'Accept': 'application/json, */*;q=0.5'
+                        },
+                        timeoutMs: 7000
                     });
+                    const json = JSON.parse(netRes.text);
+                    const rawSongs = (json.result && Array.isArray(json.result.songs)) ? json.result.songs : [];
 
-                    if (fetchRes && fetchRes.length > 0) {
-                        tracks = fetchRes;
+                    if (rawSongs.length > 0) {
+                        // 排序：fee 為 0 或 8 的歌可以免費播完整首，優先排前面；fee=1 是 VIP 限定，只能試聽 30 秒，排後面。
+                        // 智能排序：優先將開放完整串流音軌 (fee === 0 或 fee === 8) 排在前面，避免 VIP 限制導致被截斷為 30 秒試聽
+                        const songs = [...rawSongs].sort((a, b) => {
+                            const aFree = (a.fee === 0 || a.fee === 8) ? 0 : 1;
+                            const bFree = (b.fee === 0 || b.fee === 8) ? 0 : 1;
+                            return aFree - bFree;
+                        });
+
+                        // 搜尋結果沒有好的封面，所以再用一次批次查詢，把多首歌的 id 一次送出(省請求)，建立 id -> 封面網址 的對照表 coverMap。
+                        // 批次取得真實專輯高清封面 (透過 /api/song/detail 批次端點)
+                        const songIds = songs.map(s => Number(s.id)).filter(Number.isFinite);
+                        let coverMap = {};
+                        if (songIds.length > 0) {
+                            try {
+                                const detailUrl = `https://music.163.com/api/song/detail/?ids=%5B${songIds.join(',')}%5D`;
+                                const detailRes = await safeFetchText(detailUrl, {
+                                    headers: {
+                                        'User-Agent': 'Mozilla/5.0',
+                                        'Accept': 'application/json, */*;q=0.5'
+                                    },
+                                    timeoutMs: 4000
+                                });
+                                const detailJson = JSON.parse(detailRes.text);
+                                if (detailJson && Array.isArray(detailJson.songs)) {
+                                    detailJson.songs.forEach(item => {
+                                        if (item.album && item.album.picUrl) {
+                                            coverMap[item.id] = item.album.picUrl.replace(/^http:/, 'https:');
+                                        }
+                                    });
+                                }
+                            } catch (e) {}
+                        }
+
+                        // 整理成前端統一格式。封面 http 轉 https（避免混合內容被瀏覽器擋）；src 用 meting 代理服務取得真實音檔網址。
+                        tracks = songs.map(s => {
+                            const songId = s.id;
+                            // 優先使用真實專輯封面，次之歌手圖，最後兜底高品質音樂封面
+                            const rawCover = coverMap[songId] ||
+                                (s.album && s.album.picUrl ? s.album.picUrl.replace(/^http:/, 'https:') : '') ||
+                                (s.artists && s.artists[0] && s.artists[0].img1v1Url ? s.artists[0].img1v1Url.replace(/^http:/, 'https:') : '');
+
+                            const finalCover = (rawCover && !rawCover.includes('5639395138885805')) ? rawCover : 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80';
+                            const artistName = s.artists && s.artists.length > 0 ? s.artists.map(a => a.name).join(' / ') : '未知歌手';
+                            const isVipRestricted = (s.fee === 1);
+                            const actualDuration = isVipRestricted ? 30 : (s.duration ? Math.round(s.duration / 1000) : 0);
+
+                            return {
+                                id: 'net_' + songId,
+                                title: s.name,
+                                artist: artistName,
+                                album: s.album ? s.album.name : '',
+                                cover: finalCover,
+                                src: `https://api.injahow.cn/meting/?server=netease&type=url&id=${songId}`,
+                                duration: actualDuration,
+                                isFull: !isVipRestricted
+                            };
+                        });
                     }
                 } catch (netErr) {
                     console.warn('[Netease Search Fallback to iTunes]:', netErr.message);
@@ -1108,36 +1163,30 @@ async function handleSyncRoute(req, res) {
 
                 // 若網易雲無結果，則使用 iTunes API 作為容錯備援
                 if (tracks.length === 0) {
-                    const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(keyword)}&media=music&entity=song&limit=15`;
-                    const itunesRes = await new Promise((resolve) => {
-                        const iReq = https.get(itunesUrl, {
-                            headers: { 'User-Agent': 'Mozilla/5.0' },
-                            timeout: 6000
-                        }, (resI) => {
-                            let data = '';
-                            resI.on('data', c => data += c);
-                            resI.on('end', () => {
-                                try {
-                                    const json = JSON.parse(data);
-                                    const results = json.results || [];
-                                    const formatted = results.map(item => ({
-                                        id: 'itunes_' + item.trackId,
-                                        title: item.trackName,
-                                        artist: item.artistName,
-                                        album: item.collectionName || '',
-                                        cover: (item.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
-                                        src: item.previewUrl,
-                                        duration: 30,
-                                        isFull: false
-                                    }));
-                                    resolve(formatted);
-                                } catch(e) { resolve([]); }
-                            });
+                    try {
+                        const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(keyword)}&media=music&entity=song&limit=15`;
+                        const iRes = await safeFetchText(itunesUrl, {
+                            headers: {
+                                'User-Agent': 'Mozilla/5.0',
+                                'Accept': 'application/json, */*;q=0.5'
+                            },
+                            timeoutMs: 6000
                         });
-                        iReq.on('error', () => resolve([]));
-                        iReq.on('timeout', () => { iReq.destroy(); resolve([]); });
-                    });
-                    tracks = itunesRes;
+                        const json = JSON.parse(iRes.text);
+                        const results = json.results || [];
+                        tracks = results.map(item => ({
+                            id: 'itunes_' + item.trackId,
+                            title: item.trackName,
+                            artist: item.artistName,
+                            album: item.collectionName || '',
+                            cover: (item.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+                            src: item.previewUrl,
+                            duration: 30,
+                            isFull: false
+                        }));
+                    } catch (e) {
+                        tracks = [];
+                    }
                 }
 
                 return sendJson(res, 200, {
@@ -1294,13 +1343,13 @@ async function handleSyncRoute(req, res) {
         else if (pathname === '/api/bangumi/collection' && req.method === 'POST') {
             const body = await parseRequestBody(req);
             const token = (body.token || '').trim();
-            const subjectId = body.subjectId;
+            const subjectId = String(body.subjectId ?? '').trim();
             const statusType = parseInt(body.type || '3', 10);
             const rating = body.rating ? parseInt(body.rating, 10) : undefined;
             const comment = body.comment || undefined;
 
             if (!token) return sendJson(res, 400, { success: false, error: '缺少 Bangumi Access Token' });
-            if (!subjectId) return sendJson(res, 400, { success: false, error: '缺少 subjectId' });
+            if (!/^\d+$/.test(subjectId)) return sendJson(res, 400, { success: false, error: '缺少或無效的 subjectId' });
 
             const payload = { type: statusType };
             if (rating) payload.rate = rating;
@@ -1322,11 +1371,11 @@ async function handleSyncRoute(req, res) {
         // B-2. 查詢指定作品的收藏狀態 /api/bangumi/collection?subjectId=... (GET)
         else if (pathname === '/api/bangumi/collection' && req.method === 'GET') {
             const token = (query.token || (req.headers['authorization'] || '').replace('Bearer ', '')).trim();
-            const subjectId = query.subjectId;
+            const subjectId = String(query.subjectId || '').trim();
             let username = (query.username || '').trim();
 
             if (!token && !username) return sendJson(res, 400, { success: false, error: '缺少 Bangumi Access Token 或 username' });
-            if (!subjectId) return sendJson(res, 400, { success: false, error: '缺少 subjectId' });
+            if (!/^\d+$/.test(subjectId)) return sendJson(res, 400, { success: false, error: '缺少或無效的 subjectId' });
 
             if (!username && token) {
                 username = await resolveUsernameFromToken(token);
@@ -1379,12 +1428,15 @@ async function handleSyncRoute(req, res) {
         else if (pathname === '/api/bangumi/episodes' && req.method === 'POST') {
             const body = await parseRequestBody(req);
             const token = (body.token || '').trim();
-            const subjectId = body.subjectId;
-            const episodeId = body.episodeId;
+            const subjectId = String(body.subjectId ?? '').trim();
+            const episodeId = body.episodeId !== undefined && body.episodeId !== null && String(body.episodeId).trim() !== ''
+                ? String(body.episodeId).trim()
+                : '';
             const epType = parseInt(body.type || '2', 10);
 
             if (!token) return sendJson(res, 400, { success: false, error: '缺少 Bangumi Access Token' });
-            if (!subjectId) return sendJson(res, 400, { success: false, error: '缺少 subjectId' });
+            if (!/^\d+$/.test(subjectId)) return sendJson(res, 400, { success: false, error: '缺少或無效的 subjectId' });
+            if (episodeId && !/^\d+$/.test(episodeId)) return sendJson(res, 400, { success: false, error: '無效的 episodeId' });
 
             let result;
             if (episodeId) {

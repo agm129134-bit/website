@@ -22,7 +22,7 @@
 
 // 偽裝成一般瀏覽器的 User-Agent；TIMEOUT_MS 為單次請求逾時 10 秒；DEFAULT_SOURCE 是沒指定書源時的預設。
 const customRules = require('./custom-rules');
-const { readJsonBody, UnsafeUrlError } = require('./safe-fetch');
+const { readJsonBody, safeFetchText, UnsafeUrlError } = require('./safe-fetch');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const TIMEOUT_MS = 10000;
 const DEFAULT_SOURCE = 'syosetu';
@@ -46,28 +46,29 @@ function sendJson(res, statusCode, payload) {
 // 和程式本身的 bug (500) 區分開。
 class SourceError extends Error {}
 
-// fetchRemote(url, 選項)：抓遠端網頁文字。
-//  選項：method、body、encoding(解碼用，預設 utf-8)、headers。回傳 { url: 最終網址, text }。
-//  用內建 fetch，AbortSignal.timeout 設逾時；逾時 / 連不上 / 非 2xx 都丟 SourceError。
-//  先拿 arrayBuffer 再自己用 TextDecoder 解碼，才能指定編碼。
-// 抓取遠端頁面，逾時或非 2xx 一律丟 SourceError
-async function fetchRemote(url, { method = 'GET', body, encoding = 'utf-8', headers = {} } = {}) {
+// fetchRemote(url, 選項)：透過 safeFetchText 安全抓遠端網頁文字（含 SSRF 檢查、逐跳轉址驗證、逾時與大小上限）。
+//  選項：method、body、encoding(指定解碼編碼；省略時由 safeFetchText 依 HTTP/meta charset 自動偵測並預設 utf-8)、headers。
+//  回傳 { url: 最終網址, text }。被 SSRF 擋下會原樣丟出 UnsafeUrlError；逾時 / 連不上 / 非 2xx 丟 SourceError。
+async function fetchRemote(url, { method = 'GET', body, encoding, headers = {} } = {}) {
     let resp;
     try {
-        resp = await fetch(url, {
+        resp = await safeFetchText(url, {
             method,
-            body,
+            body: body !== undefined ? body : null,
+            encoding: encoding || null,
             headers: { 'User-Agent': UA, 'Accept-Language': 'zh-CN,zh;q=0.9,zh-TW;q=0.8', ...headers },
-            redirect: 'follow',
-            signal: AbortSignal.timeout(TIMEOUT_MS)
+            timeoutMs: TIMEOUT_MS
         });
     } catch (err) {
-        const reason = err.name === 'TimeoutError' ? '連線逾時' : '無法連線';
-        throw new SourceError(`${reason} (${new URL(url).host})`);
+        if (err instanceof UnsafeUrlError) throw err;
+        const isTimeout = err.name === 'TimeoutError' || /逾時/.test(err.message || '');
+        const reason = isTimeout ? '連線逾時' : '無法連線';
+        let host = '';
+        try { host = new URL(url).host; } catch { host = String(url); }
+        throw new SourceError(`${reason} (${host})`);
     }
-    if (!resp.ok) throw new SourceError(`書源回應 HTTP ${resp.status}`);
-    const buf = Buffer.from(await resp.arrayBuffer());
-    return { url: resp.url, text: new TextDecoder(encoding).decode(buf) };
+    if (resp.status < 200 || resp.status >= 300) throw new SourceError(`書源回應 HTTP ${resp.status}`);
+    return { url: resp.url, text: resp.text };
 }
 
 // decodeEntities(s)：把 HTML 實體碼（&lt; &amp; &#39; 等）還原成真正字元。
@@ -372,8 +373,11 @@ async function handleNovelRoute(req, res) {
         }
 
         return sendJson(res, 404, { success: false, error: '找不到該 API 端點' });
-    // 錯誤處理：SourceError 是書源端的問題 -> 502 並顯示「暫時無法連線」；其他未預期錯誤 -> 記 log 並回 500。
+    // 錯誤處理：UnsafeUrlError（SSRF 阻擋）-> 403；SourceError 是書源端的問題 -> 502 並顯示「暫時無法連線」；其他未預期錯誤 -> 記 log 並回 500。
     } catch (err) {
+        if (err instanceof UnsafeUrlError) {
+            return sendJson(res, 403, { success: false, source: sourceKey, error: err.message });
+        }
         if (err instanceof SourceError) {
             console.warn(`[Novel API] ${src.name}: ${err.message}`);
             return sendJson(res, 502, { success: false, unavailable: true, source: sourceKey, error: `${src.name}暫時無法連線：${err.message}` });

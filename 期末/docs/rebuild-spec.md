@@ -13,7 +13,7 @@
 所有回覆、程式註解、介面文字一律使用「繁體中文（台灣用語）」，不要出現簡體字或中國用語（例如「視頻」要寫「影片」）。
 
 【硬性限制】
-1. 後端：Node.js（20 以上）原生 http 模組寫 server.js，不用 Express；唯一的 npm 依賴是 nedb-promises。
+1. 後端：Node.js（20 以上）原生 http 模組寫 server.js，不用 Express；核心套件為 nedb-promises，可視需要新增依賴。
 2. 資料庫：NeDB（data/*.db），密碼用 crypto.scrypt 加鹽雜湊，不准存明文。
 3. 前端：原生 HTML + Bootstrap 5.3.3 + Bootstrap Icons + GSAP 3.12.5（主頁與 ACG 頁用本地 js/vendor/gsap.min.js + ScrollTrigger.min.js，登入頁仍用 CDN），遊戲專區用 Vue 3（js/vendor/vue.global.prod.js）。
 4. 不使用 localStorage 存使用者資料；登入者資料一律存伺服器（NeDB），訪客只存 sessionStorage。
@@ -52,7 +52,8 @@
 | 層級 | 技術 | 備註 |
 |---|---|---|
 | 後端 | Node.js 原生 `http` + 模組化路由 `api/*.js` | 一開始用 Express，後來為了 Render/老師範例改來改去，**最終定案：原生 http**，入口 `server.js` |
-| 資料庫 | `nedb-promises`（NeDB） | 老師上課教的；取代早期的 `data/*.json` |
+| 資料庫 | `nedb-promises`（NeDB） | 老師上課教的；取代早期的 `data/*.json`（資料庫維持 NeDB，不遷移） |
+| 套件依賴 | `nedb-promises`（可視需要新增依賴） | 不再限制「唯一依賴 nedb-promises」，有需要時可新增 npm 套件 |
 | 密碼 | `crypto.scrypt` 加鹽雜湊 | |
 | 前端框架 | 原生 JS（非模組化，全域 `window.xxx` 函式）+ Bootstrap 5.3.3 | 若重建可拆模組，但功能與 DOM id 要對得上 |
 | 動畫 | GSAP 3.12.5 | 主頁、ACG、登入頁、書架、關於頁、輪播圖 |
@@ -70,7 +71,7 @@
 ```text
 期末/
 ├── server.js              # 原生 http：靜態檔白名單、API 派發、安全標頭、速率限制、例外防線
-├── package.json           # 依賴只有 nedb-promises；scripts.start = node server.js
+├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js
 ├── Dockerfile / docker-compose.yml / .dockerignore / .env.example
 ├── index.html  acg.html  login.html  favicon.svg  favicon.ico
 ├── css/style.css
@@ -104,7 +105,7 @@
 
 | 檔案 | 集合 | 主要欄位 |
 |---|---|---|
-| `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`createdAt` |
+| `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`createdAt` |
 | `sessions.db` | 登入憑證 | `tokenHash`（只存雜湊）、`user`、`expiresAt`（30 天） |
 | `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（webpage / video / anime / manga / novel / resource / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`updatedAt` |
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |
@@ -123,9 +124,10 @@
 
 | 路由 | 用途 |
 |---|---|
-| `POST /api/user/register`、`/login`、`/logout` | 註冊、登入（發 token）、登出（撤銷 token） |
+| `GET/HEAD /api/health` | 健康檢查（給 UptimeRobot 監控用）；不需登入、不碰資料庫、不寫檔，固定回 200 與 `{"ok":true}` |
+| `POST /api/user/register`、`/login`、`/logout` | 註冊、登入（發 token，回傳使用者資料含 `palette`、`layoutPref`）、登出（撤銷 token） |
 | `POST /api/user/reset-password` | 忘記密碼；只有 `ALLOW_PASSWORD_RESET=true` 才開放，否則一律回同一個 403 |
-| `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式） |
+| `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式、色系 `palette`［`oak`／`walnut`／`birch`／`classic`，預設 `classic`］、版面設定 `layoutPref`［`{ order, hidden }`，區塊 id 限 `^[a-z0-9-]{1,32}$`，各最多 30 項、序列化上限 4KB，預設皆空陣列］） |
 | `POST /api/user/delete`、`/api/user/clear` | 刪除帳號、清空資料 |
 | `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步；篡改猴寫入 |
 | `POST /api/bookmarks/screenshot`、`GET /api/bookmarks/screenshot/:id` | 篡改猴截圖 |
@@ -228,7 +230,7 @@
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
 2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次。
 3. XSS：所有 `innerHTML` 插入的變數用 `escapeHtml()`；`onclick` 字串參數用 `jsArg()`（`JSON.stringify` + escapeHtml）；頭像只收預設 id 或 `data:image`；匯入資料前後端都做型別轉換、只收 http(s) 網址。
-4. SSRF：所有伺服器對外抓取經 `safe-fetch.js`，擋私有 IP、localhost、IPv4 相容 IPv6、6to4、Teredo。
+4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js` 與 `kazumi.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo。
 5. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
 6. 標頭：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`。
 7. 404 頁面跳脫網址（防反射型 XSS）。

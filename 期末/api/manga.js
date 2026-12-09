@@ -12,13 +12,10 @@
 // 對外抓取的部分都經過 safe-fetch.js 的檢查，避免被拿去打內網（SSRF）。
 /**
  * Tachimanga 條漫閱讀器後端模組 (BaoziManga / CopyManga 全網漫畫聚合引擎)
- * 採用 Node.js 原生 fetch / http 模組，零相依、高效率
+ * 所有對外 HTTP 請求皆經 safe-fetch.js 執行 SSRF 防護、轉址檢查與逾時控管
  */
-const https = require('https');
-const http = require('http');
-const url = require('url');
 const customRules = require('./custom-rules');
-const { readJsonBody, assertUrlShape, safeLookup, safeFetchText, UnsafeUrlError } = require('./safe-fetch');
+const { readJsonBody, safeFetchText, safeRequestStream, UnsafeUrlError } = require('./safe-fetch');
 
 // 拷貝漫畫 API 的多個鏡像網域。網站常被封鎖或換網址，所以準備多個，一個失敗就換下一個。
 const COPYMANGA_HOSTS = [
@@ -74,50 +71,26 @@ function generateTitleVariants(title = '', alias = '') {
     return Array.from(set);
 }
 
-// httpGetJson(targetUrl, headers)：發 GET 請求並把回應解析成 JSON，回傳 Promise。
-//  預設標頭模仿拷貝漫畫的 App（Dart/3.0），不然 API 會拒絕。遇到 3xx 轉址就用新網址再來一次；
-//  逾時 10 秒、JSON 解析失敗都會 reject（丟錯）。
-function httpGetJson(targetUrl, headers = {}) {
-    return new Promise((resolve, reject) => {
-        const parsed = new URL(targetUrl);
-        const options = {
-            hostname: parsed.hostname,
-            path: parsed.pathname + parsed.search,
-            method: 'GET',
-            headers: {
-                'User-Agent': 'Dart/3.0 (dart:io)',
-                'version': '3.0.0',
-                'platform': '3',
-                'source': 'copyApp',
-                ...headers
-            },
-            timeout: 10000
-        };
-
-        const client = parsed.protocol === 'https:' ? https : http;
-        const req = client.request(options, (res) => {
-            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                return resolve(httpGetJson(res.headers.location, headers));
-            }
-            let data = '';
-            res.on('data', chunk => data += chunk);
-            res.on('end', () => {
-                try {
-                    const json = JSON.parse(data);
-                    resolve(json);
-                } catch (e) {
-                    reject(new Error(`JSON 解析失敗: ${e.message} (Status: ${res.statusCode})`));
-                }
-            });
-        });
-
-        req.on('error', reject);
-        req.on('timeout', () => {
-            req.destroy();
-            reject(new Error('請求超時 (10s)'));
-        });
-        req.end();
+// httpGetJson(targetUrl, headers)：經由 safeFetchText 發 GET 請求並把回應解析成 JSON。
+//  預設標頭模仿拷貝漫畫的 App（Dart/3.0），不然 API 會拒絕。
+//  透過 safeFetchText 自動進行 SSRF 防護、逐跳轉址檢查（最多 5 次）、回應大小上限與 10 秒逾時控管。
+async function httpGetJson(targetUrl, headers = {}) {
+    const res = await safeFetchText(targetUrl, {
+        headers: {
+            'User-Agent': 'Dart/3.0 (dart:io)',
+            'Accept': 'application/json, */*;q=0.5',
+            'version': '3.0.0',
+            'platform': '3',
+            'source': 'copyApp',
+            ...headers
+        },
+        timeoutMs: 10000
     });
+    try {
+        return JSON.parse(res.text);
+    } catch (e) {
+        throw new Error(`JSON 解析失敗: ${e.message} (Status: ${res.status})`);
+    }
 }
 
 // sendJson(res, statusCode, data)：統一回傳 JSON 的小工具（含 CORS 標頭）。
@@ -134,62 +107,56 @@ function sendJson(res, statusCode, data) {
 // proxyImage(imgUrl, res, customReferer)：圖片反向代理。
 //  為什麼要代理：漫畫網站會檢查 Referer（請求從哪個網頁來），直接在本站網頁載入它的圖片會被擋（防盜連），
 //  所以改成由本站伺服器去抓、帶上正確的 Referer，再把圖片轉給瀏覽器。
+//  透過 safeRequestStream 逐跳檢查轉址並於連線當下檢查 DNS（防 SSRF 與 DNS rebinding）。
 //  參數：imgUrl 原圖網址；res 回應；customReferer 自訂規則指定的來源網頁。
-//  錯誤：沒給網址 400；網址不安全 400；目標不是圖片 415；連線失敗 502。
+//  錯誤：沒給網址 400；網址被 SSRF 擋下 403；目標不是圖片 415；連線失敗 502。
 // 代理圖片傳輸 (繞過防盜鏈或證書問題)
-function proxyImage(imgUrl, res, customReferer = '') {
+async function proxyImage(imgUrl, res, customReferer = '') {
     if (!imgUrl) {
-        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('請提供 imgUrl');
     }
 
-    try {
-        // assertUrlShape 先擋 localhost / 內網網址；真正連線時 lookup: safeLookup 再檢查 DNS 結果（雙重防 SSRF）。
-        const parsed = assertUrlShape(imgUrl); // 擋掉 localhost / 內網 (DNS 結果由 safeLookup 在連線時檢查)
-        const client = parsed.protocol === 'https:' ? https : http;
-        // 依圖片網址的網域決定 Referer：包子漫畫、拷貝漫畫用固定的；自訂規則用前端帶來的來源站（需是 http/https 網址）。
+    // 依每一跳的網域決定 Referer：包子漫畫、拷貝漫畫用固定的；自訂規則用前端帶來的來源站（需是 http/https 網址）。
+    const headersFor = (u) => {
         let referer = '';
-        if (parsed.hostname.includes('bzcdn.net') || parsed.hostname.includes('baozimh')) {
+        if (u.hostname.includes('bzcdn.net') || u.hostname.includes('baozimh')) {
             referer = 'https://www.webmota.com/';
-        } else if (parsed.hostname.includes('mangafunb') || parsed.hostname.includes('copymanga')) {
+        } else if (u.hostname.includes('mangafunb') || u.hostname.includes('copymanga')) {
             referer = 'https://www.mangacopy.com/';
         } else if (/^https?:\/\//i.test(customReferer)) {
             referer = customReferer; // 自訂規則的圖片：用來源站當 Referer 繞過防盜鏈
         }
+        return {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+            'Referer': referer
+        };
+    };
 
-        const req = client.request(parsed, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-                'Referer': referer
-            },
-            lookup: safeLookup,
-            timeout: 15000
-        }, (imgRes) => {
-            // 安全：只轉送 Content-Type 是 image/ 的內容；否則有人可以讓代理回傳 HTML，在本站網域下執行惡意腳本（XSS）。
-            //  Cache-Control 讓瀏覽器快取一天，翻頁更快。imgRes.pipe(res) 用串流轉送，不佔記憶體。
-            // 只轉送圖片，避免代理被拿來在本站網域下輸出任意 HTML
-            const type = String(imgRes.headers['content-type'] || '');
-            if (type && !/^(image\/|application\/octet-stream|binary\/octet-stream)/i.test(type)) {
-                imgRes.resume();
-                res.writeHead(415, { 'Content-Type': 'text/plain; charset=utf-8' });
-                return res.end('目標不是圖片');
-            }
-            res.writeHead(imgRes.statusCode, {
-                'Content-Type': imgRes.headers['content-type'] || 'image/jpeg',
-                'Cache-Control': 'public, max-age=86400',
-                'Access-Control-Allow-Origin': '*'
-            });
-            imgRes.pipe(res);
-        });
+    try {
+        const { upstream: imgRes, request } = await safeRequestStream(imgUrl, { headersFor, timeoutMs: 15000 });
+        res.on('close', () => { try { request.destroy(); } catch (_) {} });
 
-        req.on('error', (err) => {
-            res.writeHead(502, { 'Content-Type': 'text/plain' });
-            res.end('代理圖片失敗: ' + err.message);
+        // 安全：只轉送 Content-Type 是 image/ 的內容；否則有人可以讓代理回傳 HTML，在本站網域下執行惡意腳本（XSS）。
+        //  Cache-Control 讓瀏覽器快取一天，翻頁更快。imgRes.pipe(res) 用串流轉送，不佔記憶體。
+        const type = String(imgRes.headers['content-type'] || '');
+        if (type && !/^(image\/|application\/octet-stream|binary\/octet-stream)/i.test(type)) {
+            imgRes.resume();
+            res.writeHead(415, { 'Content-Type': 'text/plain; charset=utf-8' });
+            return res.end('目標不是圖片');
+        }
+        res.writeHead(imgRes.statusCode || 200, {
+            'Content-Type': imgRes.headers['content-type'] || 'image/jpeg',
+            'Cache-Control': 'public, max-age=86400',
+            'Access-Control-Allow-Origin': '*'
         });
-        req.end();
+        imgRes.on('error', () => { if (!res.writableEnded) res.end(); });
+        imgRes.pipe(res);
     } catch (e) {
-        res.writeHead(400, { 'Content-Type': 'text/plain' });
-        res.end('無效的圖片網址: ' + e.message);
+        if (res.headersSent) return;
+        const status = e instanceof UnsafeUrlError ? 403 : 502;
+        res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end((status === 403 ? '拒絕不安全的圖片網址: ' : '代理圖片失敗: ') + e.message);
     }
 }
 
@@ -219,15 +186,15 @@ async function searchBaoziManga(keyword) {
     for (const host of BAOZI_SEARCH_HOSTS) {
         try {
             const searchUrl = `${host}/search?q=${encodeURIComponent(keyword)}`;
-            const res = await fetch(searchUrl, {
-                headers: { 
+            const res = await safeFetchText(searchUrl, {
+                headers: {
                     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
                     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
                 },
-                signal: AbortSignal.timeout(5000)
+                timeoutMs: 5000
             });
-            if (!res.ok) continue;
-            const html = await res.text();
+            if (res.status < 200 || res.status >= 300) continue;
+            const html = res.text;
             // 正規表示式（用 /g 搭配 exec 迴圈逐筆取出）：找 <a href="/comic/xxx" ... title="作品名"> 後面最近的 <amp-img src="封面">。
             //  三個括號依序是：[1] 作品路徑、[2] 標題、[3] 封面圖網址。[\s\S]*? 代表「跨行的最短匹配」。
             //  id 加上 baozi_ 前綴，之後才分得出是哪個來源。以 id 去重。
@@ -267,13 +234,13 @@ async function searchBaoziManga(keyword) {
 // 2. 包子漫畫話數章節解析
 async function getBaoziChapters(rawId) {
     const comicId = rawId.replace(/^baozi_/, '');
-    const url = `https://www.webmota.com/comic/${encodeURIComponent(comicId)}`;
-    const res = await fetch(url, {
+    const targetUrl = `https://www.webmota.com/comic/${encodeURIComponent(comicId)}`;
+    const res = await safeFetchText(targetUrl, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-        signal: AbortSignal.timeout(10000)
+        timeoutMs: 10000
     });
-    if (!res.ok) throw new Error('讀取包子漫畫詳情失敗 (HTTP ' + res.status + ')');
-    const html = await res.text();
+    if (res.status < 200 || res.status >= 300) throw new Error('讀取包子漫畫詳情失敗 (HTTP ' + res.status + ')');
+    const html = res.text;
     const regex = /<a[^>]+href="(\/user\/page_direct\?[^"]+)"[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/gi;
     let m;
     const chapters = [];
@@ -553,7 +520,7 @@ async function handleMangaRoute(req, res) {
         // 4. 圖片反向代理: /api/manga/proxy?url=xxx
         else if (pathname === '/api/manga/proxy') {
             const imgUrl = query.url;
-            return proxyImage(imgUrl, res, query.ref || '');
+            return await proxyImage(imgUrl, res, query.ref || '');
         }
 
         // 自訂規則路由（只接受 POST）：網址最後一段是動作 search / chapters / pages，
