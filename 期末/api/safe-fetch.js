@@ -125,11 +125,14 @@ async function assertPublicUrl(urlStr) {
     return u;
 }
 
-// decodeBody(buf, contentType)：把抓回來的二進位轉成字串，要猜對編碼，否則中文會變亂碼。
-// 順序：HTTP 標頭的 charset -> 網頁前 2KB 的 <meta charset> -> 預設 utf-8。
+// decodeBody(buf, contentType, forcedEncoding)：把抓回來的二進位轉成字串，要猜對編碼，否則中文會變亂碼。
+// 順序：呼叫端指定的 forcedEncoding -> HTTP 標頭的 charset -> 網頁前 2KB 的 <meta charset> -> 預設 utf-8。
 // gb2312 實際用更完整的 gbk 解碼（簡體舊網站常見）。不認得的編碼就退回 utf8。
-function decodeBody(buf, contentType) {
-    let charset = (/charset=([\w-]+)/i.exec(contentType || '') || [])[1];
+function decodeBody(buf, contentType, forcedEncoding) {
+    let charset = forcedEncoding ? String(forcedEncoding).trim() : '';
+    if (!charset) {
+        charset = (/charset=([\w-]+)/i.exec(contentType || '') || [])[1];
+    }
     if (!charset) {
         const head = buf.subarray(0, 2048).toString('latin1');
         charset = (/<meta[^>]+charset=["']?([\w-]+)/i.exec(head) || [])[1];
@@ -144,9 +147,9 @@ function decodeBody(buf, contentType) {
  * @returns {Promise<{status:number, url:string, text:string, headers:object}>}
  */
 function safeFetchText(urlStr, opts = {}) {
-    // 選項預設值：GET、逾時 10 秒、回應上限 3MB、最多轉址 5 次。
+    // 選項預設值：GET、逾時 10 秒、回應上限 3MB、最多轉址 5 次；encoding 有傳入時覆蓋自動編碼偵測。
     const {
-        method = 'GET', headers = {}, body = null,
+        method = 'GET', headers = {}, body = null, encoding = null,
         timeoutMs = 10000, maxBytes = 3 * 1024 * 1024, maxRedirects = 5
     } = opts;
 
@@ -174,7 +177,8 @@ function safeFetchText(urlStr, opts = {}) {
             if (status >= 300 && status < 400 && res.headers.location) {
                 res.resume();
                 if (maxRedirects <= 0) return reject(new Error('轉址次數過多'));
-                const next = new URL(res.headers.location, u).toString();
+                let next;
+                try { next = new URL(res.headers.location, u).toString(); } catch (e) { return reject(new UnsafeUrlError('轉址網址格式無效')); }
                 const keepPost = status === 307 || status === 308;
                 return resolve(safeFetchText(next, { ...opts, method: keepPost ? method : 'GET', body: keepPost ? body : null, maxRedirects: maxRedirects - 1 }));
             }
@@ -186,12 +190,14 @@ function safeFetchText(urlStr, opts = {}) {
                 return reject(new Error(`回應過大 (${Math.round(declared / 1024)} KB)`));
             }
 
-            // 依 Content-Encoding 用 zlib 解壓縮（gzip / deflate / brotli）。
+            // 依 Content-Encoding 用 zlib 解壓縮（gzip / deflate / brotli）；204/304 無回應主體不需解壓。
             const enc = String(res.headers['content-encoding'] || '').toLowerCase();
             let stream = res;
-            if (enc === 'gzip' || enc === 'x-gzip') stream = res.pipe(zlib.createGunzip());
-            else if (enc === 'deflate') stream = res.pipe(zlib.createInflate());
-            else if (enc === 'br') stream = res.pipe(zlib.createBrotliDecompress());
+            if (status !== 204 && status !== 304) {
+                if (enc === 'gzip' || enc === 'x-gzip') stream = res.pipe(zlib.createGunzip());
+                else if (enc === 'deflate') stream = res.pipe(zlib.createInflate());
+                else if (enc === 'br') stream = res.pipe(zlib.createBrotliDecompress());
+            }
 
             // 邊收邊累加大小：Content-Length 可能不存在或說謊，所以收資料時也要檢查上限，超過就中斷。
             const chunks = [];
@@ -208,7 +214,7 @@ function safeFetchText(urlStr, opts = {}) {
             });
             stream.on('end', () => {
                 const buf = Buffer.concat(chunks);
-                resolve({ status, url: u.toString(), headers: res.headers, text: decodeBody(buf, res.headers['content-type']) });
+                resolve({ status, url: u.toString(), headers: res.headers, text: decodeBody(buf, res.headers['content-type'], encoding) });
             });
             stream.on('error', reject);
         });
