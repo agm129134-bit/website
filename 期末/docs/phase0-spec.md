@@ -198,7 +198,7 @@
 
 ### 已決議（第二輪，2026-12-09）
 - **階段順序**：照 0～5 做。
-- **AI 摘要供應商**：用環境變數 `AI_PROVIDERS` 控制可選供應商。Render 只開 `gemini`；Docker 開多種（`gemini,openai,claude,opencode-go,ollama`，Ollama 僅限 `OWNER_USER`）。供應商介面分兩類：OpenAI 相容（OpenAI、OpenCode Go、Ollama、OpenRouter 等，只需 baseURL＋key＋model）與各家原生（Claude Messages API、Gemini）。OpenCode Go 的 baseURL 為 `https://opencode.ai/zen/go/v1`（部分模型走 `/v1/responses` 或 `/v1/messages`，實作前先查官方文件）。使用者自帶 key，加密存放（AES-GCM，主金鑰來自環境變數），備份匯出與 `publicUser()` 一律不得含 key。
+- **AI 摘要供應商**：用環境變數 `AI_PROVIDERS` 控制可選供應商。~~Render 只開 `gemini`~~（第五輪改為與 Docker 相同）；Docker 開多種（`gemini,openai,claude,opencode-go,ollama`，Ollama 僅限 `OWNER_USER`）。供應商介面分兩類：OpenAI 相容（OpenAI、OpenCode Go、Ollama、OpenRouter 等，只需 baseURL＋key＋model）與各家原生（Claude Messages API、Gemini）。OpenCode Go 的 baseURL 為 `https://opencode.ai/zen/go/v1`（部分模型走 `/v1/responses` 或 `/v1/messages`，實作前先查官方文件）。使用者自帶 key，加密存放（AES-GCM，主金鑰來自環境變數），備份匯出與 `publicUser()` 一律不得含 key。
 - **學習站**：預設先放 W3Schools（只放連結，不複製內容）。學習站改為「內容包」瀏覽器：預設包（擁有者提供、預設關閉）＋使用者自己的包＋匯入公開包。內容包與「主題書架」、「公開書架」共用同一份資料結構（細節待下一輪討論）。
 - **公開書架**：使用者可逐項勾選要公開的項目（類別總開關＋單項覆寫），預設全不公開；連結用不可猜的隨機代碼，可隨時撤銷。
 - **Render 資料**：階段 5 先採手動還原（使用者用既有的完整帳號備份還原）；自動備份列為之後可加的選項。
@@ -220,6 +220,6 @@
 
 ### 已決議（第五輪，2026-12-09）
 - **階段 0 已完成**：A 線＋B 線（色系、外觀與版面抽屜、書架型主頁與上半部改版）已合併 main（`09c2ebe`）並推送、Docker 已重建。
-- **AI 摘要（階段 3）**：閱覽檯按「AI 摘要」**手動**產生，結果存在書籤上（含模型、產生時間），可重新產生，不自動觸發；**只限登入帳號**（key 以 AES-GCM 加密存伺服器，主金鑰來自環境變數；訪客看到「登入後可設定自己的 key」）。備份匯出與 `publicUser()` 一律不含 key。Ollama 的 baseURL 只能由環境變數設定（使用者不能填內網網址，避免 SSRF）。
+- **AI 摘要（階段 3）**：閱覽檯按「AI 摘要」**手動**產生，結果存在書籤上（含模型、產生時間），可重新產生，不自動觸發；**只限登入帳號**（key 以 AES-GCM 加密存伺服器，主金鑰來自環境變數；訪客看到「登入後可設定自己的 key」）。備份匯出與 `publicUser()` 一律不含 key。Ollama 的 baseURL 只能由環境變數設定（使用者不能填內網網址，避免 SSRF）。**Render 開放與 Docker 相同的雲端供應商**（`AI_PROVIDERS=gemini,openai,claude,opencode-go`，使用者自帶 key，費用由使用者自己的 key 負擔）；唯一例外是 **Ollama**：它跑在使用者自己的電腦上，Render 連不到，所以 Render 不列 Ollama，Docker 照舊開給 `OWNER_USER`。
 - **新任務：站內開啟網頁（階段 1）**：採「內嵌預覽＋閱讀模式備援」。後端用 `safe-fetch.js` 檢查對方的 `X-Frame-Options`／CSP `frame-ancestors`：允許嵌入就在閱覽檯或全螢幕面板用 `sandbox` iframe 開；不允許就顯示伺服器抽出、清理過的純文字「閱讀模式」，並提供「新分頁開啟」。YouTube／Bilibili 自動轉官方嵌入播放器。**不做整頁代理**（對方程式會跑在本站網域，可能偷到登入 token）。閱讀模式的正文抽取與「非 AI 內容摘要」共用。
 - **Render 資料**：維持手動還原。已確認 UptimeRobot 只能防閒置 15 分鐘休眠，Render 每次部署、重啟（官方說免費方案可能隨時重啟）都會清空 `data/*.db`，且 Render 官方不鼓勵用 ping 保持喚醒；通知等即時資料在 Render 上接受會遺失，Render 定位為展示站。
