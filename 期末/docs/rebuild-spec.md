@@ -164,7 +164,7 @@
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
 - 匯出/匯入 JSON（匯入要驗證欄位型別，0 筆不能顯示成功）。這組只處理主頁書籤。
-- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
+- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。profile 內含外觀 `palette`、`layoutPref`（見 6.11）；還原時 palette 不在白名單或舊備份沒有這兩欄就不送（維持目前設定），layoutPref 先用 `AppearanceSettings.cleanLayout` 清理，並同步寫回 sessionStorage 的 currentUser 再重新載入。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
 - Bangumi 雙向同步：Access Token 驗證、類別（動畫/書籍/全部）、狀態（在看/想看/看過）、僅匯入 vs 雙向、衝突優先權；在看/看過標示要正確。
 - 篡改猴導引彈窗（不需要 API Token 那一步）＋「模擬採集」（不可重複新增）。
 - 導覽列：漢堡選單（Docker 選單、篡改猴、關於、深色模式等），縮窗時按鍵不能重疊；「關於」和「深色模式」按鈕放最右邊、名字旁。名字後面不要加「專案開發者」。
@@ -222,6 +222,16 @@
 - `Alt+N` 快捷記事本：打字後存進圖書館（筆記類），可選擇附上當前畫面截圖；記事本也放畫面中間。
 - 不需要 API Token：收藏存到「在該網站登入過的帳號」的 token；訪客收藏改複製到剪貼簿。
 - 伺服器選擇：8090 和 8095 都開 → 送 8090；只開 8095 → 送 8095；設定面板可填自訂伺服器（優先）。
+
+### 6.11 外觀與版面設定（階段 0 B4）
+- 入口：帳號選單「外觀與版面」（只在主頁；ACG 頁沒有個人選單，但色系與深淺色兩頁共用）。開啟 Bootstrap offcanvas 右側抽屜，寬 `min(380px, 100vw)`；抽屜由 `js/appearance.js` 動態建立，SPA 換頁後再開會自動重建。開著時動態島退到遮罩後面（同對話框做法，通知除外）。
+- 色系：四張色卡 oak／walnut／birch／classic（`role="radiogroup"`，方向鍵可切換），點了立即呼叫 `applyPalette()` 換 `<html data-palette>`，不重新整理、不重跑 GSAP。深淺色開關沿用 `applyThemeMode()`，記在 sessionStorage `web_library_theme`（不存伺服器，與原本一致）。強調色微調沒做（後端沒有欄位可存）。
+- 版面區塊：主頁 `<main data-layout-root>` 改成直向 flex（`row-gap: 1.5rem` 取代各區塊的 `mb-4`），區塊 id：`stats`（統計卡）、`acg-entry`（ACG 入口）、`toolbar`（分類與工具列）、`bookmarks`（書籤清單）可排序；`search`（導覽列搜尋框，不在 main 裡）只能顯示／隱藏。
+- 套用方式：`<head>` 一個 `<style id="wlLayoutStyle">`，寫 `[data-section-id="x"]{order:n}` 與 `{display:none!important}`，不重建 DOM；元素同步加 `hidden` 屬性。這個 style 在 head，SPA 換頁不會被換掉，回主頁時 `seamlessNavigateTo` 再呼叫 `AppearanceSettings.applyLayout()` 同步 hidden 屬性。防閃爍：index.html `<head>` 的「版面初始化」內嵌腳本在渲染前先依 currentUser.layoutPref（登入者）或 sessionStorage `web_library_layout`（訪客）放 `#wlLayoutBoot`，appearance.js 載入後改由 `#wlLayoutStyle` 接手。每次套用後呼叫 `ScrollReveal.refreshSoon()`。
+- 重排：每列最左邊拖曳把手 ⋮⋮（只有把手，不做上下按鈕）。Pointer Events + `setPointerCapture`，把手 `touch-action: none`，清單其他地方照常捲動（手機不衝突）；拖曳中被拖的列變虛線半透明，插入位置顯示 4px 強調色橫線，**放開才寫入**。鍵盤：把手聚焦後 ↑↓ 移一格、Home/End 移到頭尾，焦點留在原把手，`aria-live` 唸出新位置。「還原預設」恢復預設順序並全部顯示。
+- 防呆：書籤清單與搜尋列不能同時隱藏；不能把最後一個可見區塊藏掉；擋下時開關彈回並用動態島提示。`cleanLayout()` 只留 `^[a-z0-9-]{1,32}$`、去重、各 ≤30，order 補齊所有可排序區塊。
+- 儲存：登入者（currentUser 有 token）立即更新 sessionStorage 的 currentUser，再防抖 600ms `POST /api/user/profile { palette, layoutPref }`（連點多次只送一次；關頁前有待送的變更用 `keepalive` 立刻送）。每個分頁第一次載入 GET 一次 profile 補正（「記住我」還原的是舊資料、或在別台裝置改過；旗標 sessionStorage `web_library_appearance_synced`）。訪客只存 sessionStorage（`web_library_palette`、`web_library_layout`），不寫伺服器、不用 localStorage。
+- 對外介面：`window.AppearanceSettings = { open, applyLayout, getLayout, cleanLayout, SECTIONS, PALETTE_IDS }`、`window.openAppearanceDrawer()`。
 
 ---
 

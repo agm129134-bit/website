@@ -316,6 +316,8 @@ async function seamlessNavigateTo(url, isPopState = false) {
       if (typeof window.syncBookshelfFromServer === "function") window.syncBookshelfFromServer();
       if (typeof window.initTheaterControls === "function") window.initTheaterControls();
     } else {
+      // 首頁區塊的順序與隱藏靠 <head> 的 #wlLayoutStyle（換頁不會被換掉）；這裡再同步新 DOM 的 hidden 屬性
+      if (window.AppearanceSettings) window.AppearanceSettings.applyLayout();
       // 首頁的 DOM 是新換上的，原本綁在舊元素上的事件 (分類、搜尋、排序、視圖切換…) 都已失效，必須重綁
       if (document.getElementById("categoryNav") && typeof setupEventListeners === "function") setupEventListeners();
       // 切回首頁時完整更新 UI (包含統計計數 updateStats、標籤 renderTagChips、卡片 renderBookmarks、右上角使用者名稱與自訂頭像)
@@ -2566,6 +2568,8 @@ async function exportFullBackup() {
         sortPref: p.sortPref, themePref: p.themePref,
         defaultSort: p.defaultSort, defaultCategory: p.defaultCategory,
         spotlightPref: p.spotlightPref,
+        // 外觀與版面設定（階段 0 B4 新增；舊備份沒有這兩欄，還原時會略過）
+        palette: p.palette, layoutPref: p.layoutPref,
       },
       bookmarks: bookmarks.bookmarks || [],
       bookshelf: {
@@ -2649,6 +2653,11 @@ window.handleImportFullBackup = function (event) {
         if (typeof prof[k] === "string" && prof[k]) profileBody[k] = prof[k];
       });
       if (typeof prof.spotlightPref === "boolean") profileBody.spotlightPref = prof.spotlightPref;
+      // 外觀與版面：舊備份沒有就不送（維持目前設定）；有的話先清理成後端接受的格式
+      if (APPEARANCE_PALETTES.includes(prof.palette)) profileBody.palette = prof.palette;
+      if (prof.layoutPref && typeof prof.layoutPref === "object" && window.AppearanceSettings) {
+        profileBody.layoutPref = window.AppearanceSettings.cleanLayout(prof.layoutPref);
+      }
 
       await Promise.all([
         step(() => postJsonOrThrow("/api/user/profile", profileBody, "個人資料")),
@@ -2670,6 +2679,16 @@ window.handleImportFullBackup = function (event) {
       const u = state.currentUser;
       sessionStorage.removeItem("web_library_default_sort_" + u);
       sessionStorage.removeItem("web_library_default_category_" + u);
+      // 重新載入時 <head> 會先讀 currentUser 的色系與版面，所以把還原的值寫回去；並讓外觀設定重新向伺服器同步一次
+      try {
+        const cu = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+        if (cu && cu.token) {
+          if (profileBody.palette) cu.palette = profileBody.palette;
+          if (profileBody.layoutPref) cu.layoutPref = profileBody.layoutPref;
+          sessionStorage.setItem("currentUser", JSON.stringify(cu));
+        }
+        sessionStorage.removeItem("web_library_appearance_synced");
+      } catch (_) {}
 
       if (failed.length) {
         showToast(`部分資料還原失敗：${failed.join("；")}`, "bi-exclamation-triangle text-warning");

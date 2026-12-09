@@ -62,6 +62,25 @@
         d.setAttribute("data-theme", t);
       })();
     </script>
+    <!-- 【版面初始化】渲染前就依版面設定(登入者 currentUser.layoutPref；訪客 sessionStorage 的 web_library_layout)
+         放一段 order / 隱藏樣式，避免區塊先出現再跳位。之後由 js/appearance.js 接手(改用 #wlLayoutStyle)。 -->
+    <script>
+      (function initLayoutBoot() {
+        try {
+          var u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+          var l = u && u.token ? u.layoutPref : JSON.parse(sessionStorage.getItem("web_library_layout") || "null");
+          if (!l || typeof l !== "object") return;
+          var re = /^[a-z0-9-]{1,32}$/, css = "";
+          (Array.isArray(l.order) ? l.order : []).slice(0, 30).forEach(function (id, i) { if (typeof id === "string" && re.test(id)) css += '[data-section-id="' + id + '"]{order:' + i + "}"; });
+          (Array.isArray(l.hidden) ? l.hidden : []).slice(0, 30).forEach(function (id) { if (typeof id === "string" && re.test(id)) css += '[data-section-id="' + id + '"]{display:none!important}'; });
+          if (!css) return;
+          var st = document.createElement("style");
+          st.id = "wlLayoutBoot";
+          st.textContent = css;
+          document.head.appendChild(st);
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- 【第三方 CSS 1，已放本地 css/vendor/】Bootstrap 5.3：提供格線(row/col)、按鈕、彈窗(modal)等現成樣式，整頁版面幾乎都靠它 -->
     <!-- Bootstrap 5.3 CSS -->
@@ -84,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261209_p0b3" />
+    <link rel="stylesheet" href="css/style.css?v=20261209_p0b4" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -299,7 +318,7 @@
         <div class="collapse navbar-collapse" id="navbarContent">
           <!-- 【導覽列：搜尋框】在 searchInput 打字時，app.js 會即時過濾下方收藏卡片；clearSearchBtn 可一鍵清除 -->
           <!-- 自適應流體置中搜尋框 (桌機版 mx-lg-auto 置中自適應，小螢幕滿版) -->
-          <div class="navbar-search-wrapper my-2 my-lg-0 mx-lg-auto">
+          <div class="navbar-search-wrapper my-2 my-lg-0 mx-lg-auto" data-section-id="search">
             <div class="input-group search-input-group shadow-none">
               <span
                 class="input-group-text bg-transparent border-0 text-muted ps-3"
@@ -589,6 +608,15 @@
                   <a
                     class="dropdown-item d-flex align-items-center gap-2"
                     href="#"
+                    id="appearanceMenuBtn"
+                    onclick="openAppearanceDrawer(); return false;"
+                    ><i class="bi bi-palette2"></i> 外觀與版面</a
+                  >
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
                     data-bs-toggle="modal"
                     data-bs-target="#tampermonkeyModal"
                     ><i class="bi bi-lightning-charge text-warning"></i> 篡改猴一鍵收藏說明</a
@@ -718,11 +746,11 @@
 
     <!-- 【主內容區 main】導覽列以下的主要畫面：統計面板、ACG 專區、分類工具列、收藏卡片清單 -->
     <!-- 主要內容區 -->
-    <main class="container-fluid px-lg-4 py-4">
+    <main class="container-fluid px-lg-4 py-4" data-layout-root>
       <!-- 【統計面板】顯示網站、影片、資源等收藏數量(statWebCount、statVideoCount、statResCount)，數字由 app.js 根據資料計算後填入 -->
       <!-- 頂部資訊與統計面板 (極簡邊框微質感) -->
 
-      <header class="row g-2 g-sm-3 mb-4">
+      <header class="row g-2 g-sm-3 mb-4" data-section-id="stats">
         <div class="col-4">
           <div class="card stat-card bg-gradient-web">
             <div
@@ -781,7 +809,7 @@
       <!-- 【ACG 專區】動漫/漫畫/小說入口按鈕，點下去會開啟對應的播放器或閱讀器 Modal(由 js/acg.js 負責) -->
       <!-- ACG 影音漫讀體驗專區 (原分頁切換，只留單一按鈕) -->
 
-      <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white border acg-entry-card">
+      <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white border acg-entry-card" data-section-id="acg-entry">
         <div class="card-body p-3">
           <div
             class="d-flex flex-wrap align-items-center justify-content-between gap-3"
@@ -820,7 +848,7 @@
            badge 數字是各分類的數量。右側有批量管理(batchModeBtn)、同步 Bangumi、排序(sortSelect)、卡片/清單視圖切換(viewGridBtn/viewListBtn)。 -->
       <!-- 分類切換標籤 & 視圖工具列 -->
 
-      <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card border-0 shadow-sm rounded-4 mb-4" data-section-id="toolbar">
         <div class="card-body p-3">
           <div
             class="d-flex flex-wrap align-items-center justify-content-between gap-3"
@@ -1052,7 +1080,7 @@
            沒有資料時會顯示下面的空狀態(emptyState)，可按 resetFiltersBtn 重設篩選。 -->
       <!-- 收藏卡片展示區 (Cards Grid) -->
 
-      <section aria-label="收藏列表">
+      <section aria-label="收藏列表" data-section-id="bookmarks">
         <div class="row g-4" id="bookmarkContainer">
           <!-- JS 動態渲染卡片放置於此 -->
         </div>
@@ -5274,7 +5302,8 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js"></script>
+    <script src="js/app.js?v=20261209_p0b4"></script>
+    <script src="js/appearance.js?v=20261209_p0b4"></script>
     <script src="js/acg.js"></script>
     <script src="js/custom-rules.js"></script>
     <!-- 【垃圾桶】漫畫/小說 3D 書架拖曳書本到這裡可刪除(平常隱藏，拖曳時由 JS 顯示) -->

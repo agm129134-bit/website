@@ -6435,3 +6435,179 @@ html[data-palette]:not([data-palette="classic"]) main .btn-outline-success {
     transform: none;
   }
 }
+
+/* ==================== 外觀與版面設定抽屜（階段 0 B4） ==================== */
+/* 主頁區塊改成直向 flex，才能用 CSS order 重排；區塊間距改用 row-gap（取代各區塊的 mb-4） */
+main[data-layout-root] {
+  display: flex;
+  flex-direction: column;
+  row-gap: 1.5rem;
+}
+main[data-layout-root] > [data-section-id] {
+  margin-bottom: 0 !important;
+}
+/* header.row 是 flex-wrap 的格線，放進直向 flex 後不能被壓縮或撐寬 */
+main[data-layout-root] > header.row {
+  flex-shrink: 0;
+}
+
+.appearance-drawer {
+  --bs-offcanvas-width: min(380px, 100vw);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.appearance-drawer .offcanvas-header {
+  border-color: var(--border) !important;
+}
+.appearance-heading {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin-bottom: 0.6rem;
+}
+.appearance-hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin: 0.35rem 0 0.6rem;
+}
+
+/* 色卡：2×2 */
+.appearance-palettes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.appearance-palette {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.appearance-palette:hover {
+  border-color: var(--accent);
+}
+.appearance-palette:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.appearance-palette[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.appearance-swatches {
+  display: flex;
+  width: 100%;
+  height: 22px;
+  border-radius: 0.35rem;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  margin-bottom: 0.3rem;
+}
+.appearance-swatches > span {
+  flex: 1;
+}
+.appearance-palette-name {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.appearance-palette-desc {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+/* 區塊清單 */
+.appearance-sections {
+  position: relative;
+}
+.appearance-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.5rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg-surface);
+  transition: opacity 0.15s, box-shadow 0.15s;
+}
+.appearance-row.is-hidden .appearance-row-name,
+.appearance-row.is-hidden .appearance-row-icon {
+  opacity: 0.5;
+}
+.appearance-row.is-dragging {
+  opacity: 0.6;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.appearance-row-icon {
+  color: var(--text-secondary);
+}
+.appearance-row-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.appearance-row-name small {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+/* 拖曳把手：只有這裡吃掉觸控手勢，清單其他地方照常捲動 */
+.appearance-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.15rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.appearance-handle:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.appearance-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.appearance-row.is-dragging .appearance-handle {
+  cursor: grabbing;
+}
+.appearance-handle.is-static {
+  cursor: default;
+  font-size: 0.95rem;
+}
+.appearance-handle.is-static:hover {
+  background: transparent;
+  color: var(--text-secondary);
+}
+/* 插入位置提示線 */
+.appearance-drop-line {
+  height: 4px;
+  margin: -0.2rem 0 0.2rem;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring, transparent);
+  pointer-events: none;
+}
+/* 抽屜開著時，靈動島退到遮罩後面（同對話框的做法），不蓋住抽屜標題；有通知時例外 */
+body:has(.appearance-drawer.show, .appearance-drawer.showing) .dynamic-island-container:not(:has(.notifying)) {
+  z-index: 1039;
+}
