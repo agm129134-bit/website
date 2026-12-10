@@ -31,7 +31,7 @@
   /* 文字階層 */
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-tertiary: #94a3b8;
+  --text-tertiary: #64748b; /* 原 #94a3b8 在白底只有 2.6:1（網域、點擊次數看不清），改成 4.8:1 */
   /* 浮層(彈窗/下拉選單)、輸入框、次面板的底色；深色模式會各自改值 */
   --bg-elevated: #ffffff;
   --bg-input: #ffffff;
@@ -8972,3 +8972,92 @@ html[data-bs-theme="dark"] .ai-provider-state.is-bad { color: #f2a29b; }
 /* 閱覽檯沒選書、但有「最近閱覽」時，收掉空著的操作提示（內容由 js/reading-desk.js 的 renderRecent 畫在 #deskRecent） */
 .reading-desk .desk-empty:has(+ .desk-recent:not(:empty)) .desk-empty-hint { display: none; }
 .reading-desk .desk-empty:has(+ .desk-recent:not(:empty)) { padding-bottom: 0.4rem; }
+
+/* =========================================================
+   對比修正（2026-12-10）：四色系 × 淺深色、一般與滑過狀態都要 ≥ 4.5:1
+   ========================================================= */
+/* 1. 自訂底色的 .btn：Bootstrap 的 .btn:hover／:active（權重較高）會把底色換成 --bs-btn-hover-bg（沒設＝透明），
+      文字卻還是原本配深底或金底的顏色，滑過時就看不見；把 hover／active 變數設成和一般狀態相同的配色 */
+.arrivals-btn {
+  --bs-btn-hover-bg: var(--bg-subtle);
+  --bs-btn-hover-color: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-bg: var(--bg-subtle);
+  --bs-btn-active-color: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+}
+.arrivals-btn-accent {
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-color: var(--accent-contrast, #ffffff);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-color: var(--accent-contrast, #ffffff);
+  --bs-btn-active-border-color: var(--accent);
+}
+/* 2. Bootstrap 淡色徽章（數量、8095 狀態等）：文字改用 Bootstrap 自己的加深色 */
+.badge.bg-primary-subtle.text-primary { color: var(--bs-primary-text-emphasis) !important; }
+.badge.bg-secondary-subtle.text-secondary { color: var(--bs-secondary-text-emphasis) !important; }
+.badge.bg-success-subtle.text-success { color: var(--bs-success-text-emphasis) !important; }
+.badge.bg-danger-subtle.text-danger { color: var(--bs-danger-text-emphasis) !important; }
+.badge.bg-warning-subtle.text-warning { color: var(--bs-warning-text-emphasis) !important; }
+.badge.bg-info-subtle.text-info { color: var(--bs-info-text-emphasis) !important; }
+.badge.bg-light.text-secondary { color: #495057 !important; }
+[data-bs-theme="dark"] .badge.bg-light.text-secondary,
+body.dark-theme .badge.bg-light.text-secondary { color: var(--text-secondary) !important; }
+/* 3. 深色主題：Bootstrap 的 .text-secondary 與灰色外框按鈕固定用 #6c757d，在深底只有約 3:1，改用色系的次要文字色 */
+[data-bs-theme="dark"] .text-secondary:not(.badge),
+body.dark-theme .text-secondary:not(.badge) {
+  color: var(--text-secondary) !important;
+}
+[data-bs-theme="dark"] .btn-outline-secondary,
+body.dark-theme .btn-outline-secondary {
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: var(--border-strong, var(--border));
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-hover);
+  --bs-btn-hover-border-color: var(--border-strong, var(--border));
+}
+/* 4. 書架色系的深色主題：主要按鈕滑過時的深色底（--glow-royal-dk）配深色字只有約 4.2:1，改用較亮的強調色 */
+html[data-palette]:not([data-palette="classic"])[data-bs-theme="dark"] .btn-primary {
+  --bs-btn-hover-bg: var(--accent-bright, var(--accent));
+  --bs-btn-hover-border-color: var(--accent-bright, var(--accent));
+  --bs-btn-active-bg: var(--accent-bright, var(--accent));
+  --bs-btn-active-border-color: var(--accent-bright, var(--accent));
+}
+/* 5. classic 色系的藍色外框按鈕：Bootstrap 預設 #0d6efd 在淺灰底約 4.1:1、深色底約 3.3:1，改用加深／加亮色 */
+html[data-palette="classic"] .btn-outline-primary,
+html:not([data-palette]) .btn-outline-primary {
+  --bs-btn-color: var(--bs-primary-text-emphasis);
+  --bs-btn-border-color: var(--bs-primary-text-emphasis);
+}
+/* 6. 黃底徽章（評分、今日放送）一律深色字：深色主題把 .text-dark 改成淺色後，黃底淺字只有約 1.6:1 */
+.badge.bg-warning.text-dark,
+[data-bs-theme="dark"] .badge.bg-warning.text-dark,
+body.dark-theme .badge.bg-warning.text-dark {
+  color: #212529 !important;
+}
+/* 7. 深色主題的紅／綠外框按鈕：Bootstrap 預設色在深底約 3.2:1，改用加亮色 */
+[data-bs-theme="dark"] .btn-outline-danger,
+body.dark-theme .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: var(--bs-danger-text-emphasis);
+}
+[data-bs-theme="dark"] .btn-outline-success,
+body.dark-theme .btn-outline-success {
+  --bs-btn-color: var(--bs-success-text-emphasis);
+  --bs-btn-border-color: var(--bs-success-text-emphasis);
+}
+/* 8. classic 淺色的灰色外框按鈕：#6c757d 在淺灰底約 4.4:1，改用加深灰 */
+html[data-palette="classic"]:not([data-bs-theme="dark"]) .btn-outline-secondary {
+  --bs-btn-color: #495057;
+  --bs-btn-border-color: #6c757d;
+}
+/* 9. classic 深色：Bootstrap 的 .text-primary（#0d6efd）在深藍底約 3.3:1（登入頁「忘記密碼？」等連結），改用加亮藍 */
+html[data-palette="classic"][data-bs-theme="dark"] .text-primary:not(.badge),
+html:not([data-palette])[data-bs-theme="dark"] .text-primary:not(.badge) {
+  color: var(--bs-primary-text-emphasis) !important;
+}
+/* 10. 紅字（必填星號、錯誤訊息）：#dc3545 在米色紙底約 4.2:1、深色底約 3.5:1；淺色改深紅、深色改淺紅 */
+.text-danger:not(.badge) { color: #b02a37 !important; }
+[data-bs-theme="dark"] .text-danger:not(.badge),
+body.dark-theme .text-danger:not(.badge) { color: var(--bs-danger-text-emphasis) !important; }

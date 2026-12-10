@@ -44,14 +44,14 @@
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
     <script>if (typeof gsap !== "undefined") gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => { gsap.globalTimeline.timeScale(20); return () => gsap.globalTimeline.timeScale(1); });</script>
     <!-- Custom Style Sheet -->
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1j">
+    <link rel="stylesheet" href="css/style.css?v=20261210_contrast">
 
     <style>
         /* 登入頁專用樣式：置中的卡片、品牌圖示、登入／註冊分頁藥丸列、輸入框與按鈕外觀。
            顏色都吃 style.css 的變數，色系與深淺色切換時跟著變(深色下不再是白色方塊)。 */
         :root {
             /* 分頁未選文字、欄位標籤：classic 淺色維持原本的灰藍，深色與其他色系改用次字色 */
-            --login-muted: #64748b;
+            --login-muted: #475569; /* 原 #64748b 在分頁淺灰底約 4.3:1 */
             --login-label: #334155;
         }
 
