@@ -1,0 +1,594 @@
+/* ==========================================================================
+ * css/three-3d.css —— 階段 3C：抽書開書、積讀書塔、動畫 BD／DVD 盒
+ * --------------------------------------------------------------------------
+ * 全部採用既有 CSS 主題變數，支援四色系（oak/walnut/birch/classic）× 淺深色，
+ * 並相容 375 / 768 / 1440 / 1920 寬度與 prefers-reduced-motion。
+ * ========================================================================== */
+
+.wl-three-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+/* ==========================================================================
+ * 1. 抽書開書全螢幕覆蓋層（3D 動畫＋HTML 雙頁疊層／2D 備援）
+ * ========================================================================== */
+.wl-book3d-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(12, 10, 8, 0.58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.wl-book3d-overlay.is-visible {
+  opacity: 1;
+}
+.wl-book3d-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.wl-book3d-dialog {
+  position: relative;
+  z-index: 2;
+  width: min(920px, 100%);
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f2937);
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+.wl-book3d-overlay.is-ready .wl-book3d-dialog {
+  opacity: 1;
+  transform: scale(1);
+}
+.wl-book3d-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border, #d8cfc2);
+  background: var(--bg-surface, #f8f5ef);
+}
+.wl-book3d-kicker {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted, #6b7280);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wl-book3d-mode-badge {
+  font-size: 0.72rem;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  background: var(--accent, #8b5a2b);
+  color: var(--accent-contrast, #ffffff);
+  font-weight: 700;
+}
+.wl-book3d-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  overflow-y: auto;
+  flex: 1;
+}
+.wl-book3d-page {
+  padding: 1.25rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.wl-book3d-page-left {
+  border-right: 1px solid var(--border, #d8cfc2);
+  background: linear-gradient(90deg, transparent 92%, rgba(0, 0, 0, 0.04) 100%);
+}
+.wl-book3d-page-right {
+  background: linear-gradient(270deg, transparent 92%, rgba(0, 0, 0, 0.03) 100%);
+}
+.wl-book3d-cover-btn {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-surface, #f4f1ea);
+  cursor: zoom-in;
+}
+.wl-book3d-cover-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wl-book3d-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.4;
+  word-break: break-word;
+  color: var(--text-primary, #1f2937);
+}
+.wl-book3d-title:focus {
+  outline: 2px solid var(--accent, #8b5a2b);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.wl-book3d-site {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--text-muted, #6b7280);
+  word-break: break-all;
+}
+.wl-book3d-site img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+.wl-book3d-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.65rem;
+  border-radius: 10px;
+  background: var(--bg-surface, #f8f5ef);
+  border: 1px solid var(--border, #d8cfc2);
+}
+.wl-book3d-stats dt {
+  font-size: 0.72rem;
+  color: var(--text-muted, #6b7280);
+  font-weight: 600;
+}
+.wl-book3d-stats dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary, #1f2937);
+}
+.wl-book3d-desc {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: var(--text-primary, #1f2937);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.wl-book3d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border, #d8cfc2);
+}
+
+@media (max-width: 767.98px) {
+  .wl-book3d-overlay {
+    padding: 0.5rem;
+  }
+  .wl-book3d-dialog {
+    max-height: calc(100vh - 1rem);
+  }
+  .wl-book3d-spread {
+    grid-template-columns: 1fr;
+  }
+  .wl-book3d-page-left {
+    border-right: none;
+    border-bottom: 1px solid var(--border, #d8cfc2);
+  }
+  .wl-book3d-page {
+    padding: 0.95rem 1rem;
+  }
+}
+
+/* ==========================================================================
+ * 2. 積讀書塔：主頁入口區塊＋全螢幕 3D／2D 面板
+ * ========================================================================== */
+.read-later-tower-section {
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f2937);
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 14px;
+  padding: 0.95rem 1.15rem;
+  margin-bottom: 1.25rem;
+}
+.read-later-tower-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.read-later-tower-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.read-later-tower-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface, #f8f5ef);
+  color: var(--accent, #8b5a2b);
+  border: 1px solid var(--border, #d8cfc2);
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+.read-later-tower-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary, #1f2937);
+}
+.read-later-tower-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.83rem;
+  color: var(--text-muted, #6b7280);
+}
+.read-later-tower-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.read-later-tower-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+.read-later-tower-chip {
+  font-size: 0.78rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d8cfc2);
+  background: var(--bg-surface, #f8f5ef);
+  color: var(--text-primary, #1f2937);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.read-later-tower-chip:hover {
+  border-color: var(--accent, #8b5a2b);
+}
+
+/* 全螢幕積讀書塔面板 */
+.wl-tower-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1065;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface, #f5f0e6);
+  color: var(--text-primary, #1f2937);
+}
+.wl-tower-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 1.15rem;
+  background: var(--bg-card, #ffffff);
+  border-bottom: 1px solid var(--border, #d8cfc2);
+}
+.wl-tower-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.wl-tower-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.wl-tower-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.wl-tower-stage {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  cursor: grab;
+}
+.wl-tower-stage:active {
+  cursor: grabbing;
+}
+.wl-tower-hud {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  max-width: min(420px, calc(100% - 2rem));
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f2937);
+  border: 1px solid var(--border, #d8cfc2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  font-size: 0.82rem;
+}
+.wl-tower-detail {
+  width: 340px;
+  max-width: 100%;
+  background: var(--bg-card, #ffffff);
+  border-left: 1px solid var(--border, #d8cfc2);
+  padding: 1.1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.wl-tower-detail[hidden] {
+  display: none;
+}
+.wl-tower-list2d {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.15rem;
+}
+.wl-tower-list2d-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.85rem;
+}
+.wl-tower-card2d {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.wl-tower-card2d-title {
+  font-weight: 700;
+  font-size: 0.94rem;
+  margin: 0;
+  color: var(--text-primary, #1f2937);
+  word-break: break-word;
+}
+.wl-tower-card2d-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted, #6b7280);
+}
+
+@media (max-width: 767.98px) {
+  .wl-tower-body {
+    flex-direction: column;
+  }
+  .wl-tower-detail {
+    width: 100%;
+    max-height: 45vh;
+    border-left: none;
+    border-top: 1px solid var(--border, #d8cfc2);
+  }
+}
+
+/* ==========================================================================
+ * 3. ACG 頁「動畫盒（BD／DVD）」分頁與 3D／2D 視圖
+ * ========================================================================== */
+.wl-acg-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
+}
+.wl-acg-view-tab {
+  border: 1px solid var(--border, #d8cfc2);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f2937);
+  border-radius: 999px;
+  padding: 0.45rem 1.05rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+.wl-acg-view-tab.is-active {
+  background: var(--accent, #8b5a2b);
+  color: var(--accent-contrast, #ffffff);
+  border-color: var(--accent, #8b5a2b);
+}
+
+.wl-animebox-panel {
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f2937);
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+.wl-animebox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.85rem 1.1rem;
+  background: var(--bg-surface, #f8f5ef);
+  border-bottom: 1px solid var(--border, #d8cfc2);
+}
+.wl-animebox-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 440px;
+}
+.wl-animebox-workspace.no-drawer {
+  grid-template-columns: 1fr;
+}
+.wl-animebox-stage-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: radial-gradient(circle at 50% 35%, rgba(128, 128, 128, 0.12), transparent 72%);
+}
+.wl-animebox-stage {
+  height: 380px;
+  width: 100%;
+  cursor: grab;
+}
+.wl-animebox-stage:active {
+  cursor: grabbing;
+}
+.wl-animebox-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--border, #d8cfc2);
+  background: var(--bg-surface, #f8f5ef);
+  font-size: 0.82rem;
+}
+.wl-animebox-scrubber input[type="range"] {
+  flex: 1;
+}
+.wl-animebox-drawer {
+  border-left: 1px solid var(--border, #d8cfc2);
+  padding: 1rem;
+  max-height: 460px;
+  overflow-y: auto;
+  background: var(--bg-card, #ffffff);
+}
+.wl-animebox-drawer[hidden] {
+  display: none;
+}
+.wl-animebox-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 10px;
+  background: var(--bg-surface, #f8f5ef);
+  color: var(--text-primary, #1f2937);
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+}
+.wl-animebox-item:hover {
+  border-color: var(--accent, #8b5a2b);
+}
+.wl-animebox-item img {
+  width: 44px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+  background: var(--bg-card, #ffffff);
+}
+.wl-animebox-item-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.wl-animebox-item-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted, #6b7280);
+  margin-top: 0.15rem;
+}
+.wl-animebox-grid2d {
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+.wl-animebox-yearcard {
+  border: 1px solid var(--border, #d8cfc2);
+  border-radius: 12px;
+  padding: 0.85rem;
+  background: var(--bg-surface, #f8f5ef);
+  color: var(--text-primary, #1f2937);
+  text-align: left;
+  cursor: pointer;
+}
+.wl-animebox-yearcard:hover,
+.wl-animebox-yearcard.is-selected {
+  border-color: var(--accent, #8b5a2b);
+}
+.wl-animebox-badge-bd {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  background: #0f6cbd;
+  color: #ffffff;
+}
+.wl-animebox-badge-dvd {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  background: #374151;
+  color: #ffffff;
+}
+.wl-animebox-empty {
+  padding: 2.2rem 1.25rem;
+  text-align: center;
+  color: var(--text-muted, #6b7280);
+}
+
+@media (max-width: 991.98px) {
+  .wl-animebox-workspace {
+    grid-template-columns: 1fr;
+  }
+  .wl-animebox-drawer {
+    border-left: none;
+    border-top: 1px solid var(--border, #d8cfc2);
+    max-height: 360px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-book3d-overlay,
+  .wl-book3d-dialog {
+    transition: none !important;
+  }
+}

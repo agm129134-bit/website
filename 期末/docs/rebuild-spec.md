@@ -74,13 +74,17 @@
 ├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js
 ├── Dockerfile / docker-compose.yml / .dockerignore / .env.example
 ├── index.html  acg.html  login.html  favicon.svg  favicon.ico
-├── css/style.css  css/reading-desk.css   # reading-desk.css：階段 3B 閱覽檯摘要區塊與最近閱覽樣式
+├── css/style.css  css/reading-desk.css  css/three-3d.css   # reading-desk.css：3B 閱覽檯；three-3d.css：3C 抽書開書／積讀書塔／動畫盒樣式
 ├── js/
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
 │   ├── notifications.js   # 階段 2：導覽列通知鈴鐺、首頁「新書到館」時間軸與訂閱資料夾管理視窗
 │   ├── reading-desk.js    # 階段 3B：閱覽檯的「內容摘要」（非 AI）與「最近閱覽」（window.ReadingDesk）
 │   ├── ai-summary.js      # 階段 3B：閱覽檯 AI 摘要按鈕與「AI 摘要設定」視窗（window.AiSummary、openAiSettings）
+│   ├── three-stage.js     # 階段 3C：three.js 共用核心（懶載入 js/vendor/three.module.min.js、WebGL／減少動態偵測、分頁隱藏暫停、Canvas 中日文貼圖、dispose）
+│   ├── three-book.js      # 階段 3C：書架抽書開書（3D 900ms 抽出轉正翻開＋HTML 雙頁疊層與 2D 備援）
+│   ├── three-tower.js     # 階段 3C：積讀書塔（readLater 書籤 3D 書塔最多 30 本＋2D 完整清單）
+│   ├── three-anime-box.js # 階段 3C：ACG 動畫盒（Bangumi 想看收藏，≥2010 BD 盒／<2010 DVD 盒＋2D 清單）
 │   ├── custom-rules.js    # 自訂來源規則 UI（含「給 AI 的規則生成指令」）
 │   └── vendor/vue.global.prod.js
 ├── api/
@@ -162,6 +166,7 @@
 | `GET/POST /api/user/custom-rules` | 自訂來源規則 |
 | `GET /api/bangumi/status`、`/calendar` | Bangumi 連線狀態探測（免登入，5 秒逾時，記憶體快取 60 秒）與每週放送時間表伺服器快取（6 小時新鮮；Bangumi 失效時回最後一份快取並標 `stale:true`，從未成功過回 503） |
 | `GET /api/bangumi/search`、`/me`、`/collection`、`/episodes` | Bangumi 代理與雙向同步 |
+| `GET /api/bangumi/wish` | 階段 3C（登入限定，已加入 `AUTH_PREFIXES`）：用請求標頭 `Authorization: Bearer <Bangumi Token>` 讀取 Bangumi「想看」動畫（上限 200 筆），依播出年份分組（≥2010 `bd`、<2010 或無年份 `dvd`），依帳號記憶體快取 1 小時（`?refresh=1` 重抓）；斷線有快取回 `stale:true`，無快取回 503 |
 | `GET /api/kazumi/search`、`/resolve`、`/rules`、`/rule-search`、`/rule-episodes`、`/rule-play`、`/stream-proxy`、`/danmaku`、`/bilibili-playurl`、`/api/kazumi/custom-*` | 動畫 |
 | `GET /api/manga/search`、`/chapters`、`/pages`、`/proxy`、`/api/manga/custom-*` | 漫畫 |
 | `GET /api/novel/search`、`/chapters`、`/content`、`/api/novel/custom-*` | 小說 |
@@ -311,6 +316,10 @@
 - 沒選書時閱覽檯顯示「最近閱覽」（`ReadingDesk.renderRecent`，共用 `window.getRecentReading(8)`，含書籤、漫畫、小說、動畫、影片）：點書籤項目＝`openShelfBook(id)` 放上閱覽檯，其他類直接續看；沒有紀錄時維持「閱覽檯空著」提示（`js/app.js` 的 `renderReadingDesk(null)` 一律建立 `#deskRecent`，`renderRecent` 回傳 false 就不顯示）；`js/continue-reading.js` 在閱覽檯空著時同步重畫。
 - AI 摘要（`js/ai-summary.js`，Claude 寫）：閱覽檯摘要區塊底部的 AI 插槽，依狀態顯示——訪客「登入後可設定自己的 key」、站台停用「站長尚未開啟 AI 摘要」、沒有可用金鑰「設定 AI 金鑰」按鈕、有金鑰「AI 摘要」按鈕（旁邊小字顯示供應商／模型與設定齒輪）、已有摘要時顯示摘要卡（摘要、重點、「由 供應商／模型 於 時間 產生・AI 產生的內容可能有誤」）與「重新產生」（先 confirm）。產生中按鈕停用並顯示轉圈（`aria-live`），結束後焦點放回新按鈕；伺服器回 404（書籤尚未同步）時先 `syncToServer(true)` 再重試一次；成功後更新 `state.bookmarks` 並 `saveToStorage()`。按鈕固定 id：`deskAiBtn`／`deskAiRegen`／`deskAiSetup`。
 - 「AI 摘要設定」視窗（個人選單與閱覽檯的「設定 AI 金鑰」共用，`window.openAiSettings()`，JS 動態建立 Bootstrap modal，SPA 換頁後自動重建）：最上面選預設供應商；每個開放的供應商一張卡——金鑰輸入（`type=password`、存後清空，只顯示「已設定（…末四碼）」或「金鑰已失效，請重新輸入」）、模型下拉＋自訂名稱（OpenCode Go 的 `kimi-k3`、`deepseek-v4-pro` 標「未確認」）、「測試連線」「刪除金鑰」。`index.html` 與 `acg.html` 都要載入 `reading-desk.js`、`ai-summary.js`（SPA 換頁不重跑 script）。
+- **階段 3C three.js 3D 互動**（`js/vendor/three.module.min.js` v0.170.0 本地固定版，首次使用才動態 `import()`；分頁隱藏自動暫停；無 WebGL／減少動態／載入失敗自動降級 2D；關閉面板或 SPA 換頁即時 `dispose()` 釋放顯存）：
+  - **抽書開書（`js/three-book.js`）**：書架檢視點書脊或按 Enter 時，從書脊位置抽出→轉正→翻開（約 900ms），疊上真正的 HTML 雙頁（含封面、書目統計、備註、3B 摘要與 AI 摘要、完整操作按鈕），同步更新桌機右側 `#readingDesk`；Esc／×／點外側闔上並焦點回原書脊。
+  - **積讀書塔（`js/three-tower.js`）**：主頁新版面區塊 `data-section-id="read-later-tower"`（納入 `appearance.js` 可排序／隱藏）；將 `readLater` 書籤由下往上堆疊成 3D 書塔（上限 30 本，超過提示切 2D 清單），支援拖曳旋轉、滾輪縮放、↑↓ 鍵挑書、點書抽出並執行「開啟」「站內開啟」「讀完了」。
+  - **動畫 BD／DVD 盒（`js/three-anime-box.js`）**：ACG 頁頂部新增「每週放送表／動畫盒（想看）」分頁切換；資料來自 `GET /api/bangumi/wish`，≥2010 BD 盒、<2010 或年份未定為 DVD 盒，由新到舊水平排列（拖曳／滑桿／←→ 鍵捲動），點盒子掀蓋 110° 並在側邊列出該年作品，點作品觸發既有 ACG 劇院搜尋。
 - 介面約定：`ReadingDesk.renderSummary(el, item)`／`renderRecent(el)`、`AiSummary.mount(slot, item)`、`openShelfBook(id)`；任何一方沒載入時呼叫端略過不報錯（沒有 `ReadingDesk` 時 `app.js` 自己放 AI 插槽）。注意 `state` 是 `app.js` 的頂層 `const`，**不是** `window.state`，別的檔案要用 `typeof state !== "undefined"` 讀取。
 
 ## 7. 安全規格（開放給別人用前必須具備）

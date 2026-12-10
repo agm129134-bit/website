@@ -629,6 +629,44 @@ async function probeBangumiCalendar() {
 // 為什麼要快取：很多 Bangumi 介面需要使用者名稱，但前端只傳 token，每次都問官方 /v0/me 太慢，也浪費 API 額度。
 // 記憶體快取：Token 對應之 Bangumi 使用者名稱
 const tokenToUsernameMap = new Map();
+// 記憶體快取：Bangumi「想看」動畫清單（階段 3C 動畫盒），以 `${sessionUser}\n${bgmUsername}` 為鍵，TTL 1 小時
+const BGM_WISH_CACHE_TTL_MS = 60 * 60 * 1000;
+const bgmWishCache = new Map();
+
+function groupBangumiWishItems(rawItems) {
+    const byYear = new Map();
+    for (const entry of rawItems) {
+        const subj = (entry && entry.subject) || entry || {};
+        const id = Number(subj.id || entry.subject_id || 0);
+        if (!id) continue;
+        const rawDate = String(subj.date || '').trim();
+        const yearMatch = /^(\d{4})/.exec(rawDate);
+        const yearNum = yearMatch ? parseInt(yearMatch[1], 10) : null;
+        const yearKey = yearNum ? String(yearNum) : '年份未定';
+        const boxType = yearNum && yearNum >= 2010 ? 'bd' : 'dvd';
+        if (!byYear.has(yearKey)) {
+            byYear.set(yearKey, { year: yearKey, yearNum: yearNum || 0, boxType, items: [] });
+        }
+        const images = subj.images || {};
+        const rawImage = String(images.common || images.medium || images.large || images.small || '').trim();
+        const image = /^https?:\/\//i.test(rawImage) ? rawImage : '';
+        byYear.get(yearKey).items.push({
+            id,
+            name: String(subj.name || '').trim().slice(0, 200),
+            nameCn: String(subj.name_cn || '').trim().slice(0, 200),
+            date: rawDate.slice(0, 20),
+            image,
+            score: typeof subj.score === 'number' ? subj.score : null
+        });
+    }
+    const groups = Array.from(byYear.values()).sort((a, b) => {
+        if (a.yearNum === 0 && b.yearNum === 0) return 0;
+        if (a.yearNum === 0) return 1;
+        if (b.yearNum === 0) return -1;
+        return b.yearNum - a.yearNum;
+    });
+    return groups.map(({ year, boxType, items }) => ({ year, boxType, items }));
+}
 // resolveUsernameFromToken：用 token 換使用者名稱（先查快取，沒有才問官方）；查不到回傳 null。失敗時靜默吞掉錯誤。
 async function resolveUsernameFromToken(token) {
     if (!token) return null;
@@ -1880,6 +1918,115 @@ async function handleSyncRoute(req, res) {
                 status: result.statusCode,
                 data: result.data
             });
+        }
+        // GET /api/bangumi/wish（登入限定，階段 3C 動畫盒）—— 讀取已連結 Bangumi 帳號的「想看」動畫（subject_type=2, type=1），
+        // 依播出年份分組（≥2010 BD 盒、<2010 或無年份 DVD 盒），伺服器端快取 1 小時，?refresh=1 強制重抓。
+        else if (pathname === '/api/bangumi/wish' && req.method === 'GET') {
+            const sessionUser = await getSessionUser(req);
+            if (!sessionUser) {
+                return sendJson(res, 401, { ok: false, error: '請先登入帳號後再檢視動畫盒' });
+            }
+            const authHeader = String(req.headers['authorization'] || '').trim();
+            const bgmToken = authHeader.toLowerCase().startsWith('bearer ')
+                ? authHeader.slice(7).trim()
+                : '';
+            if (!bgmToken) {
+                return sendJson(res, 200, {
+                    ok: true,
+                    linked: false,
+                    stale: false,
+                    fetchedAt: null,
+                    groups: []
+                });
+            }
+
+            const forceRefresh = query.refresh === '1' || query.refresh === 'true';
+            const userPrefix = `${sessionUser}\n`;
+            const findAnyUserCache = () => {
+                for (const [k, v] of bgmWishCache.entries()) {
+                    if (k.startsWith(userPrefix)) return v;
+                }
+                return null;
+            };
+
+            let bgmUsername = null;
+            try {
+                bgmUsername = await resolveUsernameFromToken(bgmToken);
+            } catch (e) {}
+
+            if (!bgmUsername) {
+                const staleEntry = findAnyUserCache();
+                if (staleEntry) {
+                    return sendJson(res, 200, {
+                        ok: true,
+                        linked: true,
+                        stale: true,
+                        fetchedAt: staleEntry.fetchedAt,
+                        groups: staleEntry.groups,
+                        error: 'Bangumi 暫時無法連線或 Token 驗證失敗，以下顯示伺服器快取資料'
+                    });
+                }
+                return sendJson(res, 503, {
+                    ok: false,
+                    error: 'Bangumi 目前無法連線，或 Access Token 已失效，請重新驗證 Bangumi 連結'
+                });
+            }
+
+            const cacheKey = `${sessionUser}\n${bgmUsername}`;
+            const cached = bgmWishCache.get(cacheKey);
+            const now = Date.now();
+            if (!forceRefresh && cached && (now - cached.cachedAt) < BGM_WISH_CACHE_TTL_MS) {
+                return sendJson(res, 200, {
+                    ok: true,
+                    linked: true,
+                    stale: false,
+                    fetchedAt: cached.fetchedAt,
+                    groups: cached.groups
+                });
+            }
+
+            try {
+                const rawItems = [];
+                const pageLimit = 50;
+                const maxPages = 4; // 最多撈 200 筆
+                for (let page = 0; page < maxPages; page++) {
+                    const offset = page * pageLimit;
+                    const apiPath = `/v0/users/${encodeURIComponent(bgmUsername)}/collections?subject_type=2&type=1&limit=${pageLimit}&offset=${offset}`;
+                    const result = await forwardToBangumi(apiPath, 'GET', bgmToken);
+                    if (result.statusCode !== 200 || !result.data) {
+                        throw new Error(`Bangumi 回應 ${result.statusCode}`);
+                    }
+                    const list = Array.isArray(result.data.data) ? result.data.data : [];
+                    rawItems.push(...list);
+                    const total = Number(result.data.total || 0);
+                    if (list.length < pageLimit || (total > 0 && rawItems.length >= total)) break;
+                }
+                const groups = groupBangumiWishItems(rawItems);
+                const fetchedAt = new Date().toISOString();
+                bgmWishCache.set(cacheKey, { cachedAt: Date.now(), fetchedAt, groups });
+                return sendJson(res, 200, {
+                    ok: true,
+                    linked: true,
+                    stale: false,
+                    fetchedAt,
+                    groups
+                });
+            } catch (e) {
+                if (cached) {
+                    return sendJson(res, 200, {
+                        ok: true,
+                        linked: true,
+                        stale: true,
+                        fetchedAt: cached.fetchedAt,
+                        groups: cached.groups,
+                        error: 'Bangumi 暫時無法連線，以下顯示伺服器快取資料'
+                    });
+                }
+                return sendJson(res, 503, {
+                    ok: false,
+                    error: 'Bangumi 目前無法連線，所以這裡暫時顯示不了內容'
+                });
+            }
         }
         else {
             return sendJson(res, 404, { success: false, error: '找不到該同步 API 端點' });

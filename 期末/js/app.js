@@ -42,7 +42,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi/wish"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 
@@ -293,6 +293,10 @@ async function seamlessNavigateTo(url, isPopState = false) {
     }
     // 舊頁面的遊戲專區 (Vue) 也已被移除：卸載它的 Vue app；新頁面的會在第一次打開遊戲專區時再掛載
     if (typeof window.cleanupDetachedGameHub === "function") window.cleanupDetachedGameHub();
+    // 階段 3C：SPA 換頁前釋放已開啟的 three.js WebGL context
+    if (window.ThreeBook && window.ThreeBook.isOpen()) window.ThreeBook.close({ skipDeskReset: true });
+    if (window.ThreeTower && typeof window.ThreeTower.close === "function") window.ThreeTower.close();
+    if (window.ThreeAnimeBox && typeof window.ThreeAnimeBox.dispose === "function") window.ThreeAnimeBox.dispose();
 
     // 換頁時若有 Modal 還開著，Bootstrap 加在 body 上的捲動鎖 (modal-open、overflow:hidden、padding-right)
     // 不會跟著舊節點一起消失，新頁面就無法捲動。留下來的常駐視窗都沒開著時才清除。
@@ -320,6 +324,7 @@ async function seamlessNavigateTo(url, isPopState = false) {
       if (typeof window.initAcgGsapAnimations === "function") window.initAcgGsapAnimations();
       if (typeof window.syncBookshelfFromServer === "function") window.syncBookshelfFromServer();
       if (typeof window.initTheaterControls === "function") window.initTheaterControls();
+      if (window.ThreeAnimeBox && typeof window.ThreeAnimeBox.init === "function") window.ThreeAnimeBox.init();
     } else {
       // 首頁區塊的順序與隱藏靠 <head> 的 #wlLayoutStyle（換頁不會被換掉）；這裡再同步新 DOM 的 hidden 屬性
       if (window.AppearanceSettings) window.AppearanceSettings.applyLayout();
@@ -1864,13 +1869,36 @@ function bindShelfEvents(container) {
   container.addEventListener("focusout", hideTip);
 }
 
-// 抽出一本書：書脊標成「已抽出」、閱覽檯換成這本書的內容；手機寬度下閱覽檯是底部抽屜，打開並把焦點移進去
+function buildShelfBookHelpers(item) {
+  const cat = getBookmarkCategory(item);
+  const meta = BOOKMARK_CATEGORY_META[cat];
+  let catLabel = meta.label;
+  if (cat === "anime") {
+    const tags = Array.isArray(item.tags) ? item.tags.join(" ") : item.tags || "";
+    if (/新番/i.test(tags)) catLabel = "動畫新番";
+  }
+  return {
+    catLabel,
+    badgeClass: meta.badge,
+    catIcon: meta.icon,
+    callNumber: shelfCallNumber(item),
+    hostname: shelfHostname(item.url),
+    isNote: cat === "note",
+    createdText: shelfFormatDate(item.createdAt),
+    visitedText: shelfFormatDate(item.lastVisited),
+    actionsHtml: buildBookmarkActionsHtml(item)
+  };
+}
+
+// 抽出一本書：書脊標成「已抽出」、同步右側閱覽檯，並透過 3C ThreeBook 播抽書開書（或 2D 備援）
 function openShelfBook(id) {
   const item = state.bookmarks.find((b) => b.id === id);
   if (!item) return;
   state.shelfOpenId = id;
+  let originEl = null;
   document.querySelectorAll("#bookmarkContainer .shelf-book").forEach((b) => {
     const on = b.dataset.id === id;
+    if (on) originEl = b;
     b.classList.toggle("is-open", on);
     b.setAttribute("aria-expanded", on ? "true" : "false");
     b.tabIndex = on ? 0 : -1;
@@ -1878,22 +1906,34 @@ function openShelfBook(id) {
   renderReadingDesk(item);
   const status = document.getElementById("readingDeskStatus");
   if (status) status.textContent = `閱覽檯：${item.title || "（未命名）"}`;
+
+  const hasThreeBook = !!(window.ThreeBook && typeof window.ThreeBook.open === "function");
+  if (hasThreeBook) {
+    window.ThreeBook.open(item, originEl, buildShelfBookHelpers(item));
+  }
+
   const desk = document.getElementById("readingDesk");
   if (!desk) return;
   const sheet = shelfIsSheet();
-  desk.classList.add("is-open");
-  const body = document.getElementById("readingDeskBody");
-  if (body && typeof gsap !== "undefined" && !shelfReducedMotion()) {
-    gsap.fromTo(body, { opacity: 0, x: sheet ? 0 : 10, y: sheet ? 10 : 0 }, { opacity: 1, x: 0, y: 0, duration: 0.25, ease: "power2.out", clearProps: "transform,opacity" });
-  }
-  // 底部抽屜會蓋住書架，焦點移進去；桌機閱覽檯在旁邊，焦點留在書上方便繼續用方向鍵挑書
-  if (sheet) {
-    const title = document.getElementById("readingDeskTitle");
-    if (title) title.focus({ preventScroll: true });
+  // 手機寬度有 ThreeBook 時改由全螢幕書頁呈現，不重複彈底部抽屜（Q20）
+  if (!sheet || !hasThreeBook) {
+    desk.classList.add("is-open");
+    const body = document.getElementById("readingDeskBody");
+    if (body && typeof gsap !== "undefined" && !shelfReducedMotion()) {
+      gsap.fromTo(body, { opacity: 0, x: sheet ? 0 : 10, y: sheet ? 10 : 0 }, { opacity: 1, x: 0, y: 0, duration: 0.25, ease: "power2.out", clearProps: "transform,opacity" });
+    }
+    if (sheet) {
+      const title = document.getElementById("readingDeskTitle");
+      if (title) title.focus({ preventScroll: true });
+    }
   }
 }
 
-window.closeReadingDesk = function () {
+window.closeReadingDesk = function (opts) {
+  const fromThreeBook = !!(opts && opts.fromThreeBook);
+  if (!fromThreeBook && window.ThreeBook && window.ThreeBook.isOpen()) {
+    window.ThreeBook.close({ skipDeskReset: true });
+  }
   const desk = document.getElementById("readingDesk");
   const openId = state.shelfOpenId;
   state.shelfOpenId = null;
@@ -1905,7 +1945,7 @@ window.closeReadingDesk = function () {
   renderReadingDesk(null);
   const status = document.getElementById("readingDeskStatus");
   if (status) status.textContent = "已收起閱覽檯";
-  if (openId) {
+  if (openId && !fromThreeBook) {
     const book = document.querySelector(`#bookmarkContainer .shelf-book[data-id="${CSS.escape(openId)}"]`);
     if (book) book.focus({ preventScroll: true });
   }
@@ -2009,6 +2049,10 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
       window.AiSummary.mount(slot, item);
     }
   }
+  // 階段 3C：若 3D／2D 開書面板正在開著同一本書，同步更新其操作按鈕與狀態
+  if (window.ThreeBook && window.ThreeBook.isOpen()) {
+    window.ThreeBook.refresh(item, buildShelfBookHelpers(item));
+  }
 
   if (focusKey) {
     const again = body.querySelector(focusKey);
@@ -2085,6 +2129,7 @@ if (!window._mastheadBound) {
 // 重要：所有來自使用者的文字都先用 escapeHtml() 處理再放進 HTML，防止 XSS。
 function renderBookmarks(skipAnimation = false) {
   if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
+  if (window.ThreeTower) window.ThreeTower.refresh(state.bookmarks); // 階段 3C：積讀書塔入口與已開啟面板同步更新
   // 自動連動更新頂部統計計數與分類標籤數字，杜絕統計歸零
   if (typeof updateStats === "function") updateStats();
   applyViewModeClasses();
