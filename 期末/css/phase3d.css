@@ -7,12 +7,12 @@
 
 .wl-p3d-page {
   min-height: 100vh;
-  background: var(--bg-surface, #f7f3eb);
+  background: var(--bg-page, #f7f3eb);
   color: var(--text-primary, #1f2937);
 }
 
 .wl-p3d-nav {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border-bottom: 1px solid var(--border, #d8cfc2);
   padding: 0.65rem 1rem;
   position: sticky;
@@ -47,7 +47,7 @@
 }
 
 .wl-learn-sidebar {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 14px;
   padding: 1rem;
@@ -102,7 +102,7 @@
 }
 
 .wl-learn-main {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 14px;
   padding: 1.25rem;
@@ -177,7 +177,7 @@
 }
 
 .wl-public-shelf-hero {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 16px;
   padding: 1.25rem 1.4rem;
@@ -191,7 +191,7 @@
 }
 
 .wl-public-card {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 12px;
   overflow: hidden;
@@ -281,7 +281,7 @@
 
 .wl-shelf-icon-btn {
   border: 1px solid var(--border, #d8cfc2);
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   color: var(--text-primary, #1f2937);
   border-radius: 8px;
   padding: 0.35rem;
@@ -315,6 +315,30 @@
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--border, #d8cfc2);
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   cursor: pointer;
+}
+
+/* 數量與標籤小徽章：原本用 Bootstrap 的 text-bg-light＋text-dark，深色主題下 text-dark 被改成淺色而看不清，改用色系變數 */
+.wl-p3d-count-badge {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+/* 外框按鈕：Bootstrap 預設的灰／藍在深色主題對比不到 4.5，改用色系的次要文字色與強調色 */
+.wl-p3d-page .btn-outline-secondary {
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: var(--border-strong, var(--border));
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-hover);
+  --bs-btn-hover-border-color: var(--border-strong, var(--border));
+}
+.wl-p3d-page .btn-outline-primary {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--accent-contrast, #fff);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
 }

@@ -593,3 +593,14 @@
     transition: none !important;
   }
 }
+
+/* 書塔入口與 3D 面板的灰色外框按鈕：classic 深色下 Bootstrap 預設灰對比不足，改用色系次要文字色 */
+.read-later-tower-actions .btn-outline-secondary,
+.wl-tower-overlay .btn-outline-secondary,
+.wl-book3d-dialog .btn-outline-secondary {
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: var(--border-strong, var(--border));
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-hover);
+  --bs-btn-hover-border-color: var(--border-strong, var(--border));
+}
