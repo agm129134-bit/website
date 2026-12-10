@@ -1,7 +1,7 @@
 # 階段 5 規格：新 GitHub 倉庫＋Render 免費方案部署＋UptimeRobot
 
 > 日期：2026-12-10｜負責：Claude｜依據：`docs/phase0-spec.md`「後續階段」表第 5 列、第二輪與第五輪決議、`docs/handoff-antigravity.md` 第 6 節。
-> **狀態：草稿，第 2 節問題待使用者決定。**
+> **狀態：Q1～Q8 已決議（2026-12-10）**：Q1、Q2、Q3、Q5、Q7、Q8 採「建議」；**Q4 改為 Node 原生，Build 指令 `npm install`、Start 指令 `node server.js`**；**Q6 改為 `OWNER_USER` 留空**（重新討論時發現：Render 重啟會清空帳號資料，設了站長帳號名稱的話，任何人都能在你重新註冊前搶註同名帳號拿到站長權限）。Q9 待確認。
 
 ## 1. 已決議（不再改）
 
@@ -11,7 +11,7 @@
 - **AI 供應商**：`AI_PROVIDERS=gemini,openai,claude,opencode-go`（Render 不開 Ollama）；Render 另設一把自己的 `AI_KEY_SECRET`（不要用本機那把）。
 - 同一份程式碼，站台差異只靠環境變數（`OWNER_USER`、`AI_PROVIDERS`、`ENABLE_SCHEDULER`…）。
 
-## 2. 待決定的問題
+## 2. 問題與決議
 
 | # | 問題 | 建議 | 另一個選項 |
 |---|---|---|---|
