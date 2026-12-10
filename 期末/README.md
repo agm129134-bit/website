@@ -1,10 +1,59 @@
 # 🌐 個人化網頁收藏圖書館 (Web Library)
 
-網站系統設計期末專題：把書籤收藏、追番、看漫畫、看小說、聽音樂、遊戲攻略集中在同一個網站，登入後跨裝置同步。
+網站系統設計期末專題：把書籤收藏、追番、看漫畫與小說、聽音樂、學習資源與訂閱追更集中在同一個網站，登入後跨裝置同步。外觀是一座「圖書館」：書籤是書架上的書，點書會用 3D 動畫抽出來翻開。
 
-- **後端**：Node.js 原生 `http` 模組（不用 Express）＋ NeDB（`nedb-promises`，唯一的 npm 依賴）
-- **前端**：原生 JavaScript ＋ Bootstrap 5.3.3 ＋ GSAP 3.12.5（含 ScrollTrigger）＋ Vue 3（遊戲專區）
-- **部署**：`node server.js`（8090）或 Docker（8095）
+- **後端**：Node.js 原生 `http` 模組（不用 Express）＋ NeDB（`nedb-promises`）；另用 `@mozilla/readability`＋`linkedom` 抽取網頁正文
+- **前端**：原生 JavaScript ＋ Bootstrap 5.3 ＋ GSAP ＋ three.js（3D 書本、書塔、動畫盒）＋ Vue 3（學習站、遊戲專區）＋ driver.js（新手導覽）；第三方程式固定版本放在 `js/vendor/`，不用 CDN
+- **站台**：本機 `node server.js`（8090，展示）、Docker（8095，私用）、Render 免費方案（HTTPS 展示站，部署倉庫 [web-library](https://github.com/agm129134-bit/web-library)）
+
+---
+
+## ✨ 功能
+
+### 圖書館主頁
+- **四種色系**（oak／walnut／birch 書架型、classic 極簡）× 淺色／深色，在「外觀與版面」設定切換；主頁區塊可拖曳排序或隱藏。
+- **書架檢視**：書籤變成書脊排在層板上，依分類分區、可用鍵盤挑書；點書會以 **3D 動畫抽出並翻開**，書頁上有封面、備註、操作按鈕、內容摘要與 AI 摘要（沒有 WebGL 或設定減少動態時改 2D）。
+- **閱覽檯**：選中書時顯示摘要；沒選書時「隨機推薦一本」，優先挑很久沒開或從沒打開過的書。
+- **繼續閱讀**：最近開過的書籤、漫畫、小說、動畫，點了直接續看。
+- **積讀書塔**：標記「稍後閱讀」的書疊成 3D 塔，依類型顯示成書本、BD／DVD 盒、筆記本或文件夾，點一本抽出、讀完就移出。
+- **新書到館＋訂閱資料夾**：訂閱網站（RSS／Atom 或網頁變動）、動畫、漫畫、小說，背景排程發現更新就進時間軸與通知鈴鐺。
+- **Web Push**：訂閱有新內容時跳出系統通知（電腦、Android 與加到主畫面的 iPhone／iPad，需 HTTPS）。
+- **主題書架**：自己建書架把書籤分組（一本可放多個書架），可匯出成內容包。
+- **公開書架**：選擇要公開的分類或單本，產生不可猜的唯讀連結，可隨時撤銷。
+- **站內開啟**：允許嵌入的網站在頁內開，不允許的改用伺服器抽出的純文字「閱讀模式」。
+- **AI 摘要**：使用者自帶 API key（Gemini、OpenAI、Claude、OpenCode Go；私用 Docker 另可用本機 Ollama），key 加密存在伺服器。
+- 搜尋、標籤篩選、排序、批次管理、`Ctrl+K` 全站搜尋、書籤匯入（瀏覽器書籤 HTML／本站 JSON，先預覽）。
+
+### ACG 專區
+- 本日新番輪播與每週放送表（Bangumi；連不上時清楚標示）。
+- **動畫劇院**：從 KazumiRules 倉庫一鍵匯入來源規則（AGE、Girigirilove、7sefun 等，支援新版 API 模式規則）並可檢查更新；站內直接播放、彈幕（彈彈play、Bilibili）、觀看紀錄。
+- **動畫盒**：Bangumi「想看」的動畫依播出年份收進 3D BD／DVD 盒。
+- **條漫閱覽器**、**小說閱讀器**（日本小說網站、EPUB／TXT）、3D 立體書架、**遊戲專區**。
+- **Bangumi 同步**：匯入或雙向同步追番狀態；個人授權令牌加密存在伺服器。
+- **自訂來源規則**：動畫、漫畫、小說都能加自己的 XPath 規則，也能用 AI 產生。
+
+### 學習站（`learn.html`）
+- 「內容包」瀏覽器：站長提供的預設包（例如 W3Schools）、自己建的包、用分享碼或 JSON 匯入別人的包；站長有預設包管理後台。
+
+### 其他
+- **音樂庫**（頂部動態島）：搜尋歌曲、收藏、循環播放，換頁不中斷；可「停止並關閉」。
+- **自習室**：番茄鐘＋白噪音。
+- **新手導覽**：主頁與 ACG 專區各一套，KazumiRules 那一步會帶你實際動手加來源。
+- **篡改猴腳本**（`tampermonkey/web-library.user.js`）：任何網頁按 <kbd>Alt</kbd>+<kbd>B</kbd> 收藏、<kbd>Alt</kbd>+<kbd>N</kbd> 記事；沿用網站的登入。
+- 手機、平板、桌機都能用（375–1920px），可「加到主畫面」。
+
+### 匯出、備份與還原
+- 匯出／匯入書籤（JSON）；**完整帳號備份**（個人資料與偏好、書籤、書架、紀錄、自訂規則、遊戲卡片、音樂庫、訂閱資料夾）可整份還原。備份不含密碼、登入憑證、AI key、Bangumi 令牌與推播裝置。
+
+---
+
+## 🔒 安全設計
+
+- 密碼以 `scrypt` 加鹽雜湊；登入 token 只存 SHA-512 雜湊、30 天有效，帳號 API 一律依 `X-WL-Token` 判斷身分。
+- 使用者的 AI key 與 Bangumi 令牌以 AES-256-GCM 加密（主金鑰在環境變數 `AI_KEY_SECRET`），API 只回末四碼。
+- 對外請求一律經 `api/safe-fetch.js` 防 SSRF；Web Push 只接受白名單推播服務、內容端對端加密。
+- 登入、註冊、忘記密碼有速率限制；「忘記密碼直接改新密碼」預設關閉。
+- 靜態檔白名單：`data/`、`.env`、`api/`、`server.js` 無法下載。原始碼不含個人資料，站長帳號只從環境變數讀。
 
 ---
 
@@ -12,104 +61,24 @@
 
 ```text
 期末/
-├── server.js               # 伺服器入口：靜態檔白名單、API 派發、安全標頭、速率限制
-├── package.json
-├── Dockerfile / docker-compose.yml / .env.example
-├── login.html              # 登入 / 註冊 / 忘記密碼
-├── index.html              # 圖書館主頁
-├── acg.html                # ACG 專區（新番、動畫劇院、漫畫、小說、遊戲）
-├── css/
-│   ├── style.css           # 全站樣式（含深色模式、RWD）
-│   └── vendor/             # Bootstrap、Bootstrap Icons（固定版本，放本地）
-├── js/
-│   ├── app.js              # 全站主邏輯（書籤、SPA 換頁、劇院、彈幕、漫畫、小說、音樂、通知、設定）
-│   ├── acg.js              # ACG 專區（輪播、每週放送表）
-│   ├── custom-rules.js     # 自訂來源規則介面
-│   ├── scroll-reveal.js    # 捲動進場動畫共用模組
-│   └── vendor/             # GSAP、hls.js、JSZip、Vue 等第三方程式（固定版本，放本地）
-├── api/
-│   ├── db.js               # NeDB 集合、密碼雜湊、舊資料遷移
-│   ├── auth.js             # 登入憑證 (token) 發放、驗證、撤銷
-│   ├── sync.js             # 帳號、書籤、書架、音樂、遊戲、自訂規則、Bangumi 代理
-│   ├── kazumi.js           # 動畫搜尋、選集、播放解析、彈幕
-│   ├── manga.js            # 漫畫搜尋、章節、圖片代理
-│   ├── novel.js            # 日本小說（小説家になろう、カクヨム）
-│   ├── custom-rules.js     # 自訂規則的伺服器端執行器
-│   ├── xpath-lite.js       # 規則用的輕量 XPath
-│   ├── safe-fetch.js       # 對外抓取的 SSRF 防護
-│   ├── docker.js           # Docker 狀態與一鍵操作（只限擁有者帳號）
-│   └── game-defaults.js    # 遊戲專區預設卡片
-├── rules/                  # 內建動畫來源規則（Kazumi 格式）
-├── tampermonkey/
-│   └── web-library.user.js # 篡改猴一鍵收藏腳本
-├── images/
-├── data/                   # NeDB 資料庫檔（不進 git）
-└── docs/
-    └── rebuild-spec.md     # 完整重建規格書（功能、API、資料模型、驗收清單）
+├── server.js                 # 伺服器入口：靜態檔白名單、API 派發、安全標頭、速率限制
+├── index.html / acg.html     # 圖書館主頁、ACG 專區
+├── learn.html / shelf.html   # 學習站（Vue）、公開書架唯讀頁
+├── login.html                # 登入／註冊／忘記密碼
+├── sw.js / manifest.webmanifest  # Service Worker（推播）、加到主畫面
+├── css/                      # style.css（色系與全站）、three-3d.css、phase3d.css、push.css、reading-desk.css
+├── js/                       # app.js（主邏輯）、three-*.js（3D）、learn.js、shelves.js、notifications.js、push.js、tour.js …
+├── api/                      # sync.js（帳號、書籤、Bangumi 代理）、kazumi.js、manga.js、novel.js、custom-rules.js、
+│                             # subscriptions*.js、packs.js、public-shelf.js、ai.js、push.js、reader.js、safe-fetch.js …
+├── scripts/                  # test-*.js（測試）、gen-vapid.js、publish-deploy.js（同步部署倉庫）
+├── tampermonkey/             # 篡改猴收藏腳本
+├── data/                     # NeDB 資料庫檔（不進 git）
+└── docs/                     # rebuild-spec.md（完整重建規格書）、phase0～6-spec.md（各階段規格與決議）
 ```
 
 ---
 
-## ✨ 功能
-
-### 1. 帳號
-- 註冊、登入、登出、訪客模式；可勾選「記住登入狀態 30 天」。
-- 訪客資料只存在目前分頁，不會寫到伺服器。
-- 個人設定：暱稱、密碼、頭像（預設徽章或自行上傳）、預設排序與分類、Spotlight 特效開關、刪除帳號。
-
-### 2. 圖書館主頁
-- 分類：一般網頁、影片、動畫、漫畫、小說、資源、筆記，各分類有數量徽章。
-- 搜尋標題、網址、描述、標籤（按 `/` 直接聚焦搜尋框），也能用標籤篩選。
-- 排序：最新、最多點擊、標題 A–Z、置頂優先（任何排序都先排置頂）。
-- 網格／列表兩種檢視、批次管理、點封面放大、捲動進場動畫。
-- 新增時可用「智慧辨識」依網址自動判斷分類與標籤；點「前往」會累計點擊數。
-- Bangumi 同步：只匯入，或雙向同步追番狀態（在看、想看、看過）。
-
-### 3. 匯出、備份與還原（右上角帳號選單）
-| 選項 | 內容 |
-|---|---|
-| 匯出書籤 (JSON) | 只有主頁書籤，訪客也能用 |
-| 匯入書籤 (JSON) | 匯入書籤檔，網址或 id 相同就更新，否則新增 |
-| 完整帳號備份 (JSON) | 需要登入。內容包括個人資料與偏好、主頁書籤、漫畫和小說書架、觀看與閱讀紀錄、自訂來源規則、遊戲專區自訂卡片、音樂庫；不含密碼與登入憑證 |
-| 還原完整備份 | 需要登入。用備份檔**整份取代**目前帳號的資料，還原前會再確認一次 |
-
-### 4. ACG 專區
-- 本日新番輪播與每週放送表（Bangumi 資料，連不上時有離線備援）。
-- **動畫劇院**：多個來源的搜尋與播放，搭配彈幕（彈彈play、Bilibili），有觀看紀錄。
-- **條漫閱覽器**：多個漫畫來源，閱讀歷史會同步到伺服器。
-- **小說閱讀器**：日本小說網站，也可以上傳 EPUB／TXT；有三種閱讀主題和字級調整。
-- **立體書架**：漫畫和小說的收藏用 3D 書架呈現，把書拖到垃圾桶就能刪除。
-- **遊戲專區**（Vue 3）：預設攻略卡片，也可以新增自己的卡片。
-- **自訂來源規則**：動畫、漫畫、小說都能加自己的來源，另外提供「給 AI 的規則生成指令」。
-
-### 5. 音樂庫（頂部動態島）
-- 線上搜尋歌曲、收藏、循環／隨機／單曲循環。
-- 主頁和 ACG 專區之間換頁，音樂不會中斷；開始播影片時，音樂會自動暫停。
-- 全站通知也從動態島彈出。
-
-### 6. 篡改猴 (Tampermonkey) 收藏腳本
-- 安裝 `tampermonkey/web-library.user.js` 後，在任何網頁按 <kbd>Alt</kbd>+<kbd>B</kbd> 就能收藏，自動抓標題、網址和封面。
-- <kbd>Alt</kbd>+<kbd>N</kbd> 開啟快捷記事本，可以附上目前畫面的截圖。
-- 不用填 API Token：只要先在瀏覽器登入 Web Library 一次，收藏就會存進那個帳號；訪客的收藏改複製到剪貼簿。
-
-### 7. 其他
-- 深色模式全站套用；手機、平板、桌機都能用（375–1920px）。
-- 「關於網頁」用飄浮書頁介紹網站用途、版本演進與使用的技術。
-
----
-
-## 🔒 安全設計
-
-- 密碼以 `scrypt` 加鹽雜湊儲存。
-- 登入後伺服器發一組 token，所有帳號 API 都要在 `X-WL-Token` 標頭帶它。伺服器只依 token 判斷是哪個帳號，沒有有效 token 就回 401，所以無法讀寫別人的資料。token 30 天有效，資料庫只存雜湊；登出、改密碼、刪帳號時會作廢。
-- 登入、註冊、忘記密碼都有速率限制：同一 IP 10 分鐘內最多 30 次。
-- 沒有 Email 驗證，所以「忘記密碼」預設不能改成新密碼，要設定 `ALLOW_PASSWORD_RESET=true` 才會開放。請只在信任的私人環境開啟。
-- 伺服器對外抓取一律經過 SSRF 防護；靜態檔採白名單，`data/`、`.env`、`server.js` 都無法下載。
-- 第三方前端程式固定版本、放在本地，不從 CDN 載入。
-
----
-
-## 🚀 啟動方式
+## 🚀 啟動與部署
 
 需要 Node.js 20 以上。
 
@@ -117,37 +86,49 @@
 
 ```bash
 npm install
-npm start          # 開啟 http://localhost:8090
+npm start          # http://localhost:8090
 ```
-
-資料存在 `./data/`。
 
 ### Docker（8095，私用）
 
 ```bash
-cp .env.example .env   # 依需要填入設定
-docker compose up -d --build   # 開啟 http://localhost:8095
+cp .env.example .env            # 依需要填入設定
+docker compose up -d --build    # http://localhost:8095
 ```
 
-資料存在 Docker 具名 volume `web-library-data`，和 8090 分開。重建容器不會遺失資料，但**不要**執行 `docker compose down -v`，這會把資料一起刪掉。
+資料存在 Docker volume `web-library-data`，和 8090 分開。**不要**執行 `docker compose down -v`（會刪掉資料）。備份：`docker cp web-library:/app/data ./data-backup`。
 
-伺服器資料的備份方式：
+### Render（HTTPS 展示站）
+
+部署用的是另一個只放執行檔案的倉庫 [web-library](https://github.com/agm129134-bit/web-library)（含 `render.yaml`）。主倉庫更新後在 `期末` 執行：
 
 ```bash
-docker cp web-library:/app/data ./data-backup
+node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push
 ```
 
-### 環境變數（`.env`）
+免費方案每次重啟會清空資料，需要用完整帳號備份手動還原。
+
+### 環境變數（`.env`，完整說明見 `.env.example`）
 
 | 變數 | 用途 |
 |---|---|
-| `PORT` | 伺服器埠號，預設 8090 |
-| `DEFAULT_ADMIN_PASSWORD` | 第一次啟動時建立的示範帳號 `demo` 的密碼；沒設定就隨機產生，只印在 log |
-| `DOCKER_OWNER_USER` | 擁有者帳號（只給 Docker 用），可以使用 Docker 管理選單 |
+| `PORT` | 埠號，預設 8090 |
+| `DOCKER_OWNER_USER`（容器內為 `OWNER_USER`） | 站長帳號：Docker 管理、預設包後台、本機 Ollama；展示站請留空 |
+| `AI_KEY_SECRET` | 加密主金鑰（32 bytes base64）；沒設定就停用 AI 摘要，Bangumi 令牌也只能暫存在分頁 |
+| `AI_PROVIDERS` / `DOCKER_OLLAMA_BASE_URL` | 開放的 AI 供應商；Ollama 位址 |
+| `ENABLE_SCHEDULER` | 訂閱背景排程（Web Push 只在排程找到新書時送出） |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push 金鑰；留空自動產生存 `data/vapid.json`（`node scripts/gen-vapid.js` 可產生） |
 | `ALLOW_PASSWORD_RESET` | 設 `true` 才開放忘記密碼直接改新密碼 |
-| `DANDANPLAY_APP_ID` / `DANDANPLAY_APP_SECRET` | 彈彈play 彈幕 API |
-| `COPYMANGA_TOKEN` | 拷貝漫畫登入 token（選填） |
+| `DEFAULT_ADMIN_PASSWORD` | 第一次啟動建立的示範帳號 `demo` 的密碼 |
+| `DANDANPLAY_APP_ID` / `DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN` | 彈幕 API、拷貝漫畫（選填） |
+
+### 測試
+
+```bash
+node scripts/test-push.js   # Web Push 加密與白名單
+node scripts/test-ai.js     # AI 摘要請求與解析（測試替身）
+```
 
 ---
 
-更完整的規格（API 列表、資料模型、驗收清單）請見 [`docs/rebuild-spec.md`](docs/rebuild-spec.md)。
+更完整的規格（API、資料模型、各功能細節、踩過的坑）見 [`docs/rebuild-spec.md`](docs/rebuild-spec.md)。
