@@ -4,7 +4,7 @@
 
 // @namespace    http://tampermonkey.net/
 
-// @version      1.9.0
+// @version      1.10.0
 
 // @description  完美相容 YouTube、Bangumi、動漫劇院全域影片/彈幕雙向秒級同步橋樑 (解決跨域 iframe 暫停/跳轉割裂)、自由拖曳移動位置、開關懸浮球與 Alt + B 快捷鍵收藏！Alt + N 開啟快捷記事本 (可附畫面截圖) 一鍵存進圖書館。
 
@@ -449,6 +449,98 @@
      */
     // 2. 自動提取網頁資訊 (YouTube / B站 / GitHub / 動漫站)
 
+    /**
+     * 收集並排序「可能是封面」的候選圖片，給收藏對話框的 ◀ ▶ 切換用。
+     * 參數 siteCover：網站專屬規則抓到的封面 (YouTube 縮圖、GitHub 預覽圖、漫畫站海報)，有的話一定排第一。
+     * 回傳：去重後依分數由高到低的完整網址陣列 (最多 10 張)。
+     * 評分方式：
+     *   - og:image / twitter:image 等 meta：網站自己指定的分享圖，基本分 60。
+     *   - 頁面 <img> 與 <video poster>：依顯示尺寸給 0～40 分；在 main/article 內、class 像 cover/poster/thumb、
+     *     位於頁面上方各有加分；在 header/nav/footer/aside 內扣分。
+     *   - 檔名／class／alt 看起來像 logo、icon、頭像、廣告、表情、QR code 的大幅扣分；
+     *     太小 (寬 < 120 或高 < 100) 或太細長 (橫幅、分隔線) 的圖直接略過。
+     */
+    function collectCoverCandidates(siteCover) {
+        const JUNK = /(logo|icon|favicon|avatar|sprite|emoji|emoticon|badge|qrcode|qr-code|placeholder|spacer|blank|loading|default[-_]?(img|image|cover)|\bads?\b|advert|banner)/i;
+        const scored = new Map(); // 網址 -> 最高分
+
+        const add = (raw, score) => {
+            if (!raw) return;
+            raw = String(raw).trim();
+            if (!raw || /^(data|blob|javascript):/i.test(raw)) return;
+            let abs;
+            try { abs = new URL(raw, window.location.href).href; } catch (e) { return; }
+            if (!/^https?:/i.test(abs)) return;
+            if (!scored.has(abs) || scored.get(abs) < score) scored.set(abs, score);
+        };
+
+        // srcset 取寬度最大的那張 (例如 "a.jpg 320w, b.jpg 1280w" 取 b.jpg)
+        const largestFromSrcset = (srcset) => {
+            if (!srcset) return "";
+            let best = "", bestW = -1;
+            srcset.split(",").forEach(part => {
+                const [u, d] = part.trim().split(/\s+/);
+                const w = parseFloat(d) || 1;
+                if (u && w > bestW) { best = u; bestW = w; }
+            });
+            return best;
+        };
+
+        if (siteCover) add(siteCover, 1000);
+
+        [
+            'meta[property="og:image"]', 'meta[property="og:image:url"]', 'meta[property="og:image:secure_url"]',
+            'meta[name="twitter:image"]', 'meta[name="twitter:image:src"]', 'meta[itemprop="image"]'
+        ].forEach(sel => {
+            const u = document.querySelector(sel)?.content;
+            if (u) add(u, JUNK.test(u) ? 5 : 60);
+        });
+        const imageSrcLink = document.querySelector('link[rel="image_src"]')?.href;
+        if (imageSrcLink) add(imageSrcLink, JUNK.test(imageSrcLink) ? 5 : 55);
+
+        const pageTopLimit = Math.max(window.innerHeight * 2, 1400);
+
+        const scoreElement = (el, url, w, h) => {
+            if (w < 120 || h < 100) return;
+            const ratio = w / h;
+            if (ratio > 3.5 || ratio < 0.25) return;
+            let score = Math.min((w * h) / (400 * 300), 1) * 40;
+            const hint = `${el.className || ""} ${el.id || ""} ${el.getAttribute("alt") || ""} ${url}`;
+            if (JUNK.test(hint)) score -= 50;
+            if (/(cover|poster|thumb|book|comic|manga|anime|hero|featured|main[-_]?img)/i.test(hint) ||
+                el.closest('[class*="cover"],[class*="poster"],[id*="cover"],[id*="poster"]')) score += 15;
+            if (el.closest("main, article, [role='main']")) score += 10;
+            if (el.closest("header, nav, footer, aside, [role='banner'], [role='navigation']")) score -= 20;
+            const rect = el.getBoundingClientRect();
+            if (rect.top + window.scrollY < pageTopLimit) score += 5;
+            if (rect.width === 0 && rect.height === 0) score -= 15; // 被隱藏的圖
+            add(url, score);
+        };
+
+        document.querySelectorAll("img").forEach(img => {
+            const url = img.currentSrc || img.src ||
+                        img.getAttribute("data-src") || img.getAttribute("data-original") ||
+                        img.getAttribute("data-lazy-src") ||
+                        largestFromSrcset(img.getAttribute("srcset") || img.getAttribute("data-srcset"));
+            // 懶載入還沒載完的圖 naturalWidth 是 0，改用畫面尺寸或 width/height 屬性估計
+            const rect = img.getBoundingClientRect();
+            const w = Math.max(img.naturalWidth || 0, rect.width, parseInt(img.getAttribute("width")) || 0);
+            const h = Math.max(img.naturalHeight || 0, rect.height, parseInt(img.getAttribute("height")) || 0);
+            scoreElement(img, url, w, h);
+        });
+
+        document.querySelectorAll("video[poster]").forEach(v => {
+            const rect = v.getBoundingClientRect();
+            scoreElement(v, v.poster, Math.max(rect.width, 320), Math.max(rect.height, 180));
+        });
+
+        return [...scored.entries()]
+            .filter(([, s]) => s > 0)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 10)
+            .map(([u]) => u);
+    }
+
     function detectPageMetadata() {
 
         const url = window.location.href;
@@ -471,7 +563,8 @@
 
                         document.querySelector('meta[itemprop="image"]')?.content;
 
-        if (ogImage) coverUrl = ogImage;
+        // og:image 不直接當封面，交給 collectCoverCandidates 和頁面其他圖片一起評分；
+        // coverUrl 這裡只放「網站專屬規則」抓到的封面 (會排在候選第一)。
 
 
 
@@ -505,7 +598,7 @@
 
             title = title.replace(/_哔哩哔哩_bilibili$/i, "").trim();
 
-            if (!coverUrl) {
+            if (!ogImage) {
 
                 const videoEl = document.querySelector("video");
 
@@ -523,7 +616,7 @@
 
             const parts = window.location.pathname.split("/").filter(Boolean);
 
-            if (parts.length >= 2 && !coverUrl) {
+            if (parts.length >= 2 && !ogImage) {
 
                 coverUrl = `https://opengraph.githubassets.com/1/${parts[0]}/${parts[1]}`;
 
@@ -571,16 +664,15 @@
 
 
 
-        // 封面若是相對路徑 (例如 /img/a.jpg)，補成完整網址，否則圖書館那邊會讀不到圖
-        if (coverUrl && !coverUrl.startsWith("http")) {
+        // 候選封面：網站專屬封面排第一，其餘依分數排序；相對路徑在裡面會補成完整網址，
+        // 否則圖書館那邊會讀不到圖。預設選第一張，對話框可用 ◀ ▶ 換。
+        const coverCandidates = collectCoverCandidates(coverUrl);
 
-            try { coverUrl = new URL(coverUrl, window.location.origin).href; } catch(e){}
-
-        }
-
+        coverUrl = coverCandidates[0] || "";
 
 
-        return { url, title, category, defaultTags, coverUrl, desc: ogDesc };
+
+        return { url, title, category, defaultTags, coverUrl, coverCandidates, desc: ogDesc };
 
     }
 
@@ -1326,6 +1418,8 @@
 
         const cLabel = document.createElement("label");
 
+        cLabel.id = "wl-cover-label";
+
         cLabel.textContent = "已自動偵測封面圖：";
 
         cLabel.style.cssText = "display: block; font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 4px;";
@@ -1334,7 +1428,19 @@
 
         const imgWrap = document.createElement("div");
 
-        imgWrap.style.cssText = "width: 100%; height: 120px; background: #f1f5f9; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;";
+        imgWrap.style.cssText = "position: relative; width: 100%; height: 120px; background: #f1f5f9; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;";
+
+        // ◀ ▶ 切換候選封面 (只有一張以上候選時才顯示)
+        ["prev", "next"].forEach(dir => {
+            const b = document.createElement("button");
+            b.id = `wl-cover-${dir}`;
+            b.type = "button";
+            b.textContent = dir === "prev" ? "◀" : "▶";
+            b.title = dir === "prev" ? "上一張候選封面" : "下一張候選封面";
+            b.style.cssText = `position: absolute; top: 50%; ${dir === "prev" ? "left" : "right"}: 6px; transform: translateY(-50%); z-index: 1; width: 28px; height: 28px; border: none; border-radius: 50%; background: rgba(15,23,42,0.6); color: #fff; font-size: 12px; cursor: pointer; display: none; padding: 0; line-height: 28px;`;
+            b.addEventListener("click", () => stepCoverCandidate(dir === "prev" ? -1 : 1));
+            imgWrap.appendChild(b);
+        });
 
         const previewImg = document.createElement("img");
 
@@ -1586,6 +1692,8 @@
 
             const val = e.target.value.trim();
 
+            coverPicker.manual = true; // 手動輸入後，圖載入失敗就只隱藏預覽，不再自動跳下一張
+
             if (val) {
 
                 previewImg.src = val;
@@ -1646,6 +1754,57 @@
      */
     // 5. 開啟 / 關閉對話框
 
+    /**
+     * 候選封面切換狀態。list：候選網址 (collectCoverCandidates 排好的順序)；idx：目前顯示第幾張；
+     * manual：使用者自己在網址欄打字後設為 true，此時圖片載入失敗只隱藏預覽，不自動換下一張。
+     */
+    const coverPicker = { list: [], idx: 0, manual: false };
+
+    /**
+     * 顯示第 i 張候選封面：填進「封面圖網址」欄、更新預覽圖、標籤顯示「第幾張 / 共幾張」。
+     * 自動選圖時若圖片載入失敗 (失效、防盜連)，就把那張從候選移除並顯示下一張；全部失敗才清空。
+     */
+    function showCoverCandidate(i) {
+        const pbox = document.getElementById("wl-cover-preview-box");
+        const pimg = document.getElementById("wl-img-preview");
+        const input = document.getElementById("wl-input-cover");
+        const label = document.getElementById("wl-cover-label");
+        const list = coverPicker.list;
+
+        if (!list.length) {
+            input.value = "";
+            pimg.removeAttribute("src");
+            pbox.style.display = "none";
+            return;
+        }
+
+        coverPicker.idx = (i + list.length) % list.length;
+        const url = list[coverPicker.idx];
+        input.value = url;
+        label.textContent = list.length > 1
+            ? `已自動偵測封面圖（${coverPicker.idx + 1} / ${list.length}，可按 ◀ ▶ 換一張）：`
+            : "已自動偵測封面圖：";
+        ["prev", "next"].forEach(dir => {
+            document.getElementById(`wl-cover-${dir}`).style.display = list.length > 1 ? "block" : "none";
+        });
+
+        pimg.onload = function () { pbox.style.display = "block"; };
+        pimg.onerror = function () {
+            if (coverPicker.manual) { pbox.style.display = "none"; return; }
+            if (pimg.src !== url) return; // 已經換成別張了，這是舊圖的失敗通知
+            list.splice(coverPicker.idx, 1);
+            showCoverCandidate(coverPicker.idx);
+        };
+        pimg.src = url;
+        pbox.style.display = "block";
+    }
+
+    /** ◀ ▶ 按鈕：往前 (-1) 或往後 (+1) 換一張候選封面。 */
+    function stepCoverCandidate(delta) {
+        coverPicker.manual = false;
+        showCoverCandidate(coverPicker.idx + delta);
+    }
+
     function toggleCollectorModal() {
 
         createSafeModal();
@@ -1666,31 +1825,15 @@
 
             document.getElementById("wl-input-tags").value = meta.defaultTags.join(", ");
 
-            document.getElementById("wl-input-cover").value = meta.coverUrl;
-
             document.getElementById("wl-input-desc").value = meta.desc;
 
 
 
-            const pbox = document.getElementById("wl-cover-preview-box");
+            coverPicker.list = meta.coverCandidates.slice();
 
-            const pimg = document.getElementById("wl-img-preview");
+            coverPicker.manual = false;
 
-            if (meta.coverUrl) {
-
-                pimg.onerror = function() { pbox.style.display = "none"; };
-
-                pimg.onload = function() { pbox.style.display = "block"; };
-
-                pimg.src = meta.coverUrl;
-
-                pbox.style.display = "block";
-
-            } else {
-
-                pbox.style.display = "none";
-
-            }
+            showCoverCandidate(0);
 
 
 
