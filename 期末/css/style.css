@@ -9023,7 +9023,8 @@ html[data-bs-theme="dark"] .ai-provider-state.is-bad { color: #f2a29b; }
 }
 /* 2. Bootstrap 淡色徽章（數量、8095 狀態等）：文字改用 Bootstrap 自己的加深色 */
 .badge.bg-primary-subtle.text-primary { color: var(--bs-primary-text-emphasis) !important; }
-.badge.bg-secondary-subtle.text-secondary { color: var(--bs-secondary-text-emphasis) !important; }
+.badge.bg-secondary-subtle.text-secondary,
+html[data-palette] .badge.bg-secondary-subtle.text-secondary { color: var(--text-primary) !important; } /* 書架色系會改淡灰底的顏色，用主要文字色才夠深 */
 .badge.bg-success-subtle.text-success { color: var(--bs-success-text-emphasis) !important; }
 .badge.bg-danger-subtle.text-danger { color: var(--bs-danger-text-emphasis) !important; }
 .badge.bg-warning-subtle.text-warning { color: var(--bs-warning-text-emphasis) !important; }
@@ -9088,3 +9089,13 @@ html:not([data-palette])[data-bs-theme="dark"] .text-primary:not(.badge) {
 .text-danger:not(.badge) { color: #b02a37 !important; }
 [data-bs-theme="dark"] .text-danger:not(.badge),
 body.dark-theme .text-danger:not(.badge) { color: var(--bs-danger-text-emphasis) !important; }
+/* 11. 淺色主題的紅色外框按鈕（積讀書塔「關閉」等）：#dc3545 在米色紙底約 4.2:1，改深紅（深色主題見第 7 條） */
+html:not([data-bs-theme="dark"]) .btn-outline-danger {
+  --bs-btn-color: #b02a37;
+  --bs-btn-border-color: #b02a37;
+}
+/* 12. 淺色主題的綠色外框按鈕（Bangumi「僅從 Bangumi 匯入」等）：約 4.2:1，改深綠 */
+html:not([data-bs-theme="dark"]) .btn-outline-success {
+  --bs-btn-color: #146c43;
+  --bs-btn-border-color: #146c43;
+}

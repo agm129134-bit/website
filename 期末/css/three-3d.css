@@ -405,6 +405,15 @@
     border-left: none;
     border-top: 1px solid var(--border, #d8cfc2);
   }
+  /* 窄螢幕是「上 3D、下詳情」：提示框原本貼在最下面會蓋住「開啟連結」等按鈕，改放到 3D 畫面頂端 */
+  .wl-tower-hud {
+    top: 0.6rem;
+    bottom: auto;
+    left: 0.6rem;
+    max-width: calc(100% - 1.2rem);
+    font-size: 0.76rem;
+    padding: 0.4rem 0.65rem;
+  }
 }
 
 /* ==========================================================================

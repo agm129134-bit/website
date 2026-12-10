@@ -344,6 +344,15 @@
 - 前端登入 token：`js/app.js` 的 `AUTH_PREFIXES` 含 `/api/push`。樣式在 `css/push.css`（只用色系變數）。
 - 測試：`node scripts/test-push.js`（RFC 8291 測試向量逐位元組比對、瀏覽器端解密回原文、VAPID JWT 驗簽、endpoint 白名單）；`node scripts/gen-vapid.js` 產生一組金鑰給 `.env`。
 
+
+### 6.19 階段 6 第 18～23 項（2026-12-11）
+- **積讀書塔依類型換外觀**（`js/three-tower.js` 的 `buildTowerItem`）：動畫＝藍色 BD 盒、影片＝黑色 DVD 盒、漫畫小說＝書本、網頁與筆記＝線圈筆記本、其他＝文件夾（含索引標籤）；側欄徽章顯示外觀類型；點選用遞迴射線找 Group 的 `bookmarkId`。窄螢幕提示框移到 3D 畫面頂端。
+- **閱覽檯空著＝隨機推薦一本**（`js/reading-desk.js` 的 `renderPick`）：權重＝1＋距上次閱覽（或入館）天數（上限 365），從沒點過加倍；抽中的 id 存 sessionStorage `web_library_desk_pick`，書架重畫不換，按「換一本」才重抽；`continue-reading.js` 不再覆寫閱覽檯。
+- **3D 面板與動態島**：3D 書頁／書塔 z-index 1045（低於 Bootstrap modal、高於導覽列），開著時動態島降到 1040。
+- **Bangumi Token 存伺服器**（`api/bangumi-token.js`）：AES-256-GCM（主金鑰 `AI_KEY_SECRET`，AAD＝帳號＋bangumi），存在 `ai.db` 該帳號的 `bangumi` 欄位（不進備份、刪帳號一併刪）；`/api/bangumi/token` GET／PUT（先向 Bangumi `/v0/me` 驗證）／DELETE，只回末四碼；前端送代號 `__server__`，所有 Bangumi 代理路由用 `resolveBgmToken` 換成真正的 Token；`/api/bangumi` 在 `AUTH_PREFIXES`，但 Bangumi 回 401 不當成本站登入失效。訪客或沒設主金鑰時只存 sessionStorage。
+- **KazumiRules API 模式規則**（`api/custom-rules.js`）：`searchMode: "api"` 用 `searchApiConfig`／`chapterApiConfig`（JSONPath 子集 `$`、`.key`、`[*]`、`[n]`；`delimited` 線路格式；`episodePage`），不需要 `searchURL`；正規化後的欄位叫 `searchApi`／`chapterApi`，前後端兩種名稱都收；前端匯入保留設定物件（≤8KB）。
+- **新手導覽動手加規則**（`js/tour.js`）：ACG 導覽的 KazumiRules 那步改為「動手加規則」＋「跳過這段」，自動打開自訂來源規則視窗與倉庫清單，三步小導覽（勾選 → 匯入，偵測到「完成：新增」自動下一步 → 完成）後接回主導覽。
+
 ## 7. 安全規格（開放給別人用前必須具備）
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。

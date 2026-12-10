@@ -8,6 +8,8 @@
 
 main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建（之後一律從主資料夾 `期末` 執行 `docker compose up -d --build`；Claude 的 worktree 已移除）。
 
+**2026-12-11 更新**：階段 6 第 18～23 項已由 Claude 完成並合併 main（見 `docs/rebuild-spec.md` 6.19）。新增第 24 項（AGE／7sefun 只能另開分頁播放）。下面清單的第 1 點已完成，剩第 2、3 點（階段 5 Render／UptimeRobot、自架 Docker 版說明）與第 24 項。
+
 **接下來要做（依序）**
 1. **階段 6 待修清單第 18～20 項**（`docs/phase0-spec.md` 第七輪清單；使用者已決定，開工前不用再問大方向，細節照清單）：
    - 18 閱覽檯空著改「隨機推薦一本」＋「換一本」（`js/reading-desk.js`、`js/app.js` 的 `renderReadingDesk(null)`）。
