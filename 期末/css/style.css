@@ -8385,3 +8385,39 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
 .tour-ask-actions { display: flex; gap: 0.5rem; }
 .tour-ask-yes { background: var(--accent); color: var(--accent-contrast, #fff); border: 0; border-radius: 999px; padding: 0.25rem 0.9rem; }
 .tour-ask-no { border: 1px solid var(--border); color: var(--text-primary); background: transparent; border-radius: 999px; padding: 0.25rem 0.9rem; }
+
+/* =========================================================
+   階段 1 B7：匯入書籤預覽、KazumiRules 規則匯入
+   ========================================================= */
+.bookmark-import-modal .modal-content { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border); }
+.bmi-stats { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.bmi-stat {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.bmi-stat strong { font-size: 1.4rem; line-height: 1.2; }
+.bmi-stat span { font-size: 0.8rem; color: var(--text-secondary); }
+.bmi-stat.is-add strong { color: var(--accent); }
+.bmi-skipped summary { cursor: pointer; color: var(--text-secondary); }
+.bmi-skipped li { word-break: break-all; }
+.bmi-confirm { background: var(--accent); color: var(--accent-contrast, #fff); border: 0; }
+.bmi-confirm:hover:not(:disabled) { color: var(--accent-contrast, #fff); filter: brightness(1.08); }
+.custom-catalog-list { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; }
+.custom-catalog-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.custom-catalog-row:hover { border-color: rgba(255, 255, 255, 0.3); }
+.custom-catalog-row.is-unsupported { opacity: 0.45; cursor: not-allowed; }
+.custom-catalog-credit a { color: inherit; text-decoration: underline; }

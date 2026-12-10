@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1f" />
+    <link rel="stylesheet" href="css/style.css?v=20261210_p1h" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -661,7 +661,7 @@
                       return false;
                     "
                     ><i class="bi bi-file-earmark-arrow-up text-muted"></i>
-                    匯入書籤 (JSON)</a
+                    匯入書籤（JSON／瀏覽器 HTML）</a
                   >
                 </li>
                 <li>
@@ -724,7 +724,7 @@
               <input
                 type="file"
                 id="importBookmarksInput"
-                accept=".json,application/json"
+                accept=".json,application/json,.html,.htm,text/html"
                 style="display: none"
                 onchange="handleImportBookmarks(event)"
               />
@@ -5353,7 +5353,7 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261210_p1e"></script>
+    <script src="js/app.js?v=20261210_p1g"></script>
     <script src="js/appearance.js?v=20261210_p1"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261210_p1"></script>
@@ -5363,10 +5363,12 @@
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
     <script src="js/tour.js?v=20261210_p1"></script>
+    <!-- 階段 1：匯入書籤（瀏覽器書籤 HTML／本站 JSON，先預覽再匯入；取代 app.js 舊的 JSON 匯入） -->
+    <script src="js/bookmark-import.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
     <script src="js/site-viewer.js?v=20261210_p1b"></script>
     <script src="js/acg.js?v=20261210_p1"></script>
-    <script src="js/custom-rules.js"></script>
+    <script src="js/custom-rules.js?v=20261210_p1"></script>
     <!-- 【垃圾桶】漫畫/小說 3D 書架拖曳書本到這裡可刪除(平常隱藏，拖曳時由 JS 顯示) -->
     <!-- 全螢幕固定懸浮垃圾桶 (條漫與沉浸小說立體書房 拖曳刪除) -->
     <div class="global-bookshelf-trash" id="globalBookshelfTrashBin" title="拖曳書本至此丟入垃圾桶刪除" style="display: none;">

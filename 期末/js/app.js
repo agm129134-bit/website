@@ -3064,6 +3064,8 @@ async function exportFullBackup() {
         spotlightPref: p.spotlightPref,
         // 外觀與版面設定（階段 0 B4 新增；舊備份沒有這兩欄，還原時會略過）
         palette: p.palette, layoutPref: p.layoutPref,
+        // 新手導覽看過的版本、自習室設定（階段 1 新增；舊備份沒有也不影響還原）
+        tourSeen: p.tourSeen, studyPref: p.studyPref,
       },
       bookmarks: bookmarks.bookmarks || [],
       bookshelf: {
@@ -3152,6 +3154,18 @@ window.handleImportFullBackup = function (event) {
       if (prof.layoutPref && typeof prof.layoutPref === "object" && window.AppearanceSettings) {
         profileBody.layoutPref = window.AppearanceSettings.cleanLayout(prof.layoutPref);
       }
+      // 階段 1：導覽版本與自習室設定（格式不對就不送，由後端維持目前值）
+      if (Number.isInteger(prof.tourSeen) && prof.tourSeen >= 0 && prof.tourSeen <= 1000) profileBody.tourSeen = prof.tourSeen;
+      if (prof.studyPref && typeof prof.studyPref === "object" && !Array.isArray(prof.studyPref)) {
+        const sp = {};
+        const lim = { focusMin: [5, 90], shortMin: [1, 30], longMin: [5, 60], longEvery: [2, 8], volume: [0, 100] };
+        Object.keys(lim).forEach((k) => {
+          const n = Number(prof.studyPref[k]);
+          if (Number.isInteger(n) && n >= lim[k][0] && n <= lim[k][1]) sp[k] = n;
+        });
+        if (["off", "white", "pink", "brown"].includes(prof.studyPref.noise)) sp.noise = prof.studyPref.noise;
+        if (Object.keys(sp).length) profileBody.studyPref = sp;
+      }
 
       await Promise.all([
         step(() => postJsonOrThrow("/api/user/profile", profileBody, "個人資料")),
@@ -3179,6 +3193,8 @@ window.handleImportFullBackup = function (event) {
         if (cu && cu.token) {
           if (profileBody.palette) cu.palette = profileBody.palette;
           if (profileBody.layoutPref) cu.layoutPref = profileBody.layoutPref;
+          if (profileBody.tourSeen !== undefined) cu.tourSeen = profileBody.tourSeen;
+          if (profileBody.studyPref) cu.studyPref = { ...(cu.studyPref || {}), ...profileBody.studyPref };
           sessionStorage.setItem("currentUser", JSON.stringify(cu));
         }
         sessionStorage.removeItem("web_library_appearance_synced");
@@ -14230,128 +14246,7 @@ window.renderCategoryTabs = function () {
   updateUI();
 };
 
-// 匯入書籤 JSON 支援。event 是 <input type="file"> 的 change 事件。
-// 用 FileReader 讀檔案文字，再 JSON.parse；相容三種格式：純陣列、{bookmarks:[...]}、以 id 為 key 的物件。
-// 比對規則：id 相同或 url 相同就「更新」，否則「新增」。finally 清空 input，讓同一檔案可再次選取。
-window.handleImportBookmarks = function (event) {
-  const file = event.target.files && event.target.files[0];
-
-  if (!file) return;
-  const reader = new FileReader();
-
-  reader.onload = async function (e) {
-    try {
-      const rawData = JSON.parse(e.target.result);
-      let importedList = [];
-
-      if (Array.isArray(rawData)) {
-        importedList = rawData;
-      } else if (rawData && Array.isArray(rawData.bookmarks)) {
-        importedList = rawData.bookmarks;
-      } else if (rawData && typeof rawData === "object") {
-        importedList = Object.values(rawData).filter(
-          (v) => v && typeof v === "object" && (v.title || v.url),
-        );
-      }
-
-      if (!importedList || importedList.length === 0) {
-        showToast(
-          "匯入的 JSON 檔案中未發現有效書籤資料！",
-          "bi-exclamation-triangle text-warning",
-        );
-
-        return;
-      }
-
-      let addedCount = 0;
-      let updatedCount = 0;
-
-      importedList.forEach((item) => {
-        if (!item || typeof item !== "object" || !item.url) return;
-        // 匯入檔可能被竄改：每個欄位都強制轉成正確型別，避免數字標題讓頁面壞掉、或字串塞進 HTML/onclick
-        const str = (v) => (v === undefined || v === null ? "" : String(v));
-        item = {
-          ...item,
-          id: str(item.id).replace(/[^\w-]/g, ""),
-          url: str(item.url).trim(),
-          title: str(item.title || item.name).trim(),
-          tags: Array.isArray(item.tags)
-            ? item.tags.map((t) => str(t).trim()).filter(Boolean)
-            : typeof item.tags === "string"
-              ? item.tags.split(/[,，]/).map((t) => t.trim()).filter(Boolean)
-              : [],
-          desc: str(item.desc || item.description),
-          cover: str(item.cover),
-          category: str(item.category),
-          clicks: Math.max(0, parseInt(item.clicks, 10) || 0),
-        };
-        if (!/^https?:\/\//i.test(item.url)) return;
-
-        const existingIdx = state.bookmarks.findIndex(
-          (b) => (item.id && b.id === item.id) || (b.url && b.url === item.url),
-        );
-
-        const normalizedItem = {
-          id: item.id || genId("bm"),
-          title: item.title || item.name || "未命名書籤",
-          url: item.url,
-          cover: item.cover || "",
-          category:
-            item.category ||
-            detectCategoryFromSignals(item.url, item.title, item.tags) ||
-            "other",
-          tags: Array.isArray(item.tags) ? item.tags : [],
-          desc: item.desc || item.description || "",
-          pinned: !!item.pinned,
-          clicks: item.clicks || 0,
-          createdAt: item.createdAt || new Date().toISOString(),
-        };
-
-        if (existingIdx >= 0) {
-          state.bookmarks[existingIdx] = {
-            ...state.bookmarks[existingIdx],
-            ...normalizedItem,
-          };
-
-          updatedCount++;
-        } else {
-          state.bookmarks.unshift(normalizedItem);
-
-          addedCount++;
-        }
-      });
-
-      // 1. 本地儲存與伺服器同步
-      saveToStorage(true);
-
-      // 2. 刷新整體 UI、統計數字與分類籤
-      updateUI();
-
-      if (addedCount === 0 && updatedCount === 0) {
-        showToast(
-          "沒有可匯入的書籤（需要 http/https 網址）",
-          "bi-exclamation-triangle-fill text-warning",
-        );
-      } else {
-        showToast(
-          `🎉 成功匯入書籤！新增 ${addedCount} 筆，更新 ${updatedCount} 筆`,
-          "bi-file-earmark-check-fill text-success",
-        );
-      }
-    } catch (err) {
-      console.error("匯入書籤解析失敗:", err);
-
-      showToast(
-        "匯入失敗：JSON 格式無效或檔案損毀！",
-        "bi-x-circle text-danger",
-      );
-    } finally {
-      event.target.value = "";
-    }
-  };
-
-  reader.readAsText(file, "UTF-8");
-};
+// 匯入書籤：階段 1 起改由 js/bookmark-import.js 的 window.handleImportBookmarks 處理（支援瀏覽器書籤 HTML 與本站 JSON，先預覽再匯入）。
 
 // 頁面初始化自動渲染歷史紀錄（延遲 100ms 等其他模組與 DOM 就緒）
 document.addEventListener("DOMContentLoaded", () => {

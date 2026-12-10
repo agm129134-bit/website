@@ -645,6 +645,7 @@
     if (managerView === "edit") content = editorHtml();
     else if (managerView === "import") content = importHtml();
     else if (managerView === "ai") content = aiHtml();
+    else if (managerView === "catalog") content = catalogHtml();
     else content = listHtml();
     body.innerHTML = `<ul class="nav nav-pills gap-2 mb-3">${tabs}</ul>${content}`;
   }
@@ -686,6 +687,7 @@
     return `
       <p class="small text-white-50 mb-3">${intro}</p>
       <div class="d-flex flex-wrap gap-2 mb-3">
+        ${kind === "anime" ? `<button type="button" class="btn btn-sm btn-success" data-act="catalog-view"><i class="bi bi-cloud-download"></i> 從 KazumiRules 匯入</button>` : ""}
         <button type="button" class="btn btn-sm btn-info text-dark" data-act="import-view"><i class="bi bi-clipboard-plus"></i> 貼上${kind === "anime" ? " Kazumi" : ""} JSON 匯入</button>
         <button type="button" class="btn btn-sm btn-warning text-dark" data-act="ai-view"><i class="bi bi-robot"></i> 用 AI 產生規則</button>
         <button type="button" class="btn btn-sm btn-outline-light" data-act="new" data-mode="xpath"><i class="bi bi-code-slash"></i> 新增 XPath 規則</button>
@@ -695,6 +697,144 @@
         ${rows || `<div class="text-center text-white-50 py-4 border border-secondary border-opacity-50 rounded-3"><i class="bi bi-inbox fs-3 d-block mb-1"></i>還沒有${kindLabel(kind)}自訂規則</div>`}
       </div>
       <p class="small text-white-50 mt-3 mb-0"><i class="bi bi-cloud-check"></i> ${currentUser() ? `規則存在這台瀏覽器，並同步到帳號「${esc(currentUser())}」` : "訪客模式：規則只存在這台瀏覽器 (登入後可跨裝置同步)"}</p>`;
+  }
+
+  // ==================== 階段 1 B7：從 KazumiRules 規則庫一鍵匯入 ====================
+  // 規則庫：https://github.com/Predidit/KazumiRules（MIT License，Copyright (c) 2024 Predidit）。
+  // 清單與單條規則都由後端代抓（GET /api/rules/catalog、/api/rules/catalog/:name），後端會先用 normalizeRule 驗證；
+  // 前端再走一次 fromImported()（與「貼上 JSON 匯入」同一套檢查），成功的才存進自訂規則。
+  // catalogState：null＝還沒載入；{ loading }；{ error }；{ list: [...] }。清單在這個分頁裡只抓一次。
+  let catalogState = null;
+
+  function catalogHtml() {
+    return `
+      <div class="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="fw-semibold"><i class="bi bi-cloud-download"></i> 從 KazumiRules 規則庫匯入動畫來源</div>
+        <input type="search" class="form-control form-control-sm bg-black text-white border-secondary" id="customRulesCatalogFilter" placeholder="搜尋規則名稱…" style="max-width: 220px" aria-label="搜尋規則名稱">
+      </div>
+      <p class="small text-white-50 mb-2">勾選想要的來源後按「匯入勾選的規則」。灰色的規則需要通過反爬蟲驗證，本站無法使用。</p>
+      <div id="customRulesCatalogList" class="custom-catalog-list" aria-live="polite"></div>
+      <div id="customRulesCatalogMsg" class="small mt-2"></div>
+      <div class="d-flex gap-2 mt-3 flex-wrap">
+        <button type="button" class="btn btn-sm btn-success" data-act="catalog-do"><i class="bi bi-download"></i> 匯入勾選的規則</button>
+        <button type="button" class="btn btn-sm btn-outline-light" data-act="back"><i class="bi bi-arrow-left"></i> 返回</button>
+      </div>
+      <p class="small text-white-50 mt-3 mb-0 custom-catalog-credit">
+        規則來源：<a href="https://github.com/Predidit/KazumiRules" target="_blank" rel="noopener noreferrer">Predidit/KazumiRules</a>（MIT License，Copyright (c) 2024 Predidit）
+      </p>`;
+  }
+
+  async function loadCatalog() {
+    if (!catalogState) {
+      catalogState = { loading: true };
+      renderCatalogList();
+      try {
+        const res = await fetch("/api/rules/catalog");
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !Array.isArray(data)) throw new Error((data && data.error) || `HTTP ${res.status}`);
+        catalogState = { list: data };
+      } catch (e) {
+        catalogState = { error: e.message || "讀取失敗" };
+      }
+    }
+    renderCatalogList();
+    const filter = document.getElementById("customRulesCatalogFilter");
+    if (filter && !filter.dataset.bound) {
+      filter.dataset.bound = "1";
+      filter.addEventListener("input", renderCatalogList);
+    }
+  }
+
+  // 畫規則清單（全部用 DOM API，名稱等外部文字只走 textContent）
+  function renderCatalogList() {
+    const box = document.getElementById("customRulesCatalogList");
+    if (!box) return;
+    box.replaceChildren();
+    if (!catalogState || catalogState.loading) {
+      box.innerHTML = '<div class="text-white-50 py-3"><span class="spinner-border spinner-border-sm"></span> 正在讀取規則庫…</div>';
+      return;
+    }
+    if (catalogState.error) {
+      box.innerHTML = '<div class="text-warning py-2"><i class="bi bi-exclamation-triangle"></i> 讀不到規則庫：<span></span> <button type="button" class="btn btn-xs btn-outline-light ms-2" data-act="catalog-retry">重試</button></div>';
+      box.querySelector("span").textContent = catalogState.error;
+      return;
+    }
+    const q = ((document.getElementById("customRulesCatalogFilter") || {}).value || "").trim().toLowerCase();
+    const have = new Set(rulesOf("anime", "xpath").map((r) => String(r.name).toLowerCase()));
+    const list = catalogState.list.filter((r) => !q || String(r.name).toLowerCase().includes(q));
+    if (!list.length) {
+      box.innerHTML = '<div class="text-white-50 py-3">沒有符合的規則</div>';
+      return;
+    }
+    list.forEach((r) => {
+      const row = document.createElement("label");
+      row.className = "custom-catalog-row" + (r.supported ? "" : " is-unsupported");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "form-check-input m-0";
+      cb.value = r.name;
+      cb.disabled = !r.supported;
+      const name = document.createElement("span");
+      name.className = "fw-semibold";
+      name.textContent = r.name;
+      const meta = document.createElement("span");
+      meta.className = "small text-white-50";
+      const date = r.lastUpdate ? new Date(r.lastUpdate) : null;
+      meta.textContent = [r.version ? `v${r.version}` : "", date && !isNaN(date) ? `更新 ${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}` : "", r.supported ? "" : r.note || "本站無法使用"]
+        .filter(Boolean).join(" · ");
+      row.append(cb, name, meta);
+      if (have.has(String(r.name).toLowerCase())) {
+        const tag = document.createElement("span");
+        tag.className = "badge bg-secondary";
+        tag.textContent = "已匯入";
+        row.appendChild(tag);
+      }
+      box.appendChild(row);
+    });
+  }
+
+  async function importFromCatalog() {
+    const msg = document.getElementById("customRulesCatalogMsg");
+    const names = [...document.querySelectorAll("#customRulesCatalogList input:checked")].map((c) => c.value);
+    if (!names.length) {
+      msg.className = "small mt-2 text-warning";
+      msg.textContent = "請先勾選至少一條規則";
+      return;
+    }
+    // 同名規則：先問一次要覆蓋還是略過
+    const have = new Set(rulesOf("anime", "xpath").map((r) => String(r.name).toLowerCase()));
+    const dup = names.filter((n) => have.has(n.toLowerCase()));
+    let overwrite = true;
+    if (dup.length) overwrite = confirm(`這些規則已經存在：${dup.join("、")}\n\n按「確定」用規則庫的新版覆蓋；按「取消」略過它們。`);
+
+    msg.className = "small mt-2 text-white-50";
+    msg.textContent = `匯入中（0 / ${names.length}）…`;
+    const ok = [];
+    const fail = [];
+    for (const n of names) {
+      if (!overwrite && have.has(n.toLowerCase())) continue;
+      try {
+        const res = await fetch(`/api/rules/catalog/${encodeURIComponent(n)}`);
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.rule) throw new Error((data && data.error) || `HTTP ${res.status}`);
+        const rule = fromImported({ ...data.rule, type: "anime", version: data.source && data.source.version ? String(data.source.version) : undefined }, "anime");
+        // 規則名稱用規則庫的檔名，方便之後辨認「已匯入」與更新
+        rule.name = n;
+        ok.push(rule);
+      } catch (e) {
+        fail.push(`${n}：${e.message}`);
+      }
+      msg.textContent = `匯入中（${ok.length + fail.length} / ${names.length}）…`;
+    }
+    const [added, updated] = ok.length ? upsertRules(ok) : [0, 0];
+    // refreshAll() 會重畫整個管理視窗（分頁上的規則數量才會更新），訊息框與搜尋框都會換成新的元素
+    if (ok.length) refreshAll();
+    await loadCatalog(); // 重新畫清單（標上「已匯入」）並重新綁定搜尋框
+    const msgNow = document.getElementById("customRulesCatalogMsg");
+    if (msgNow) {
+      msgNow.className = "small mt-2 " + (fail.length ? "text-warning" : "text-success");
+      msgNow.textContent = `完成：新增 ${added} 條、更新 ${updated} 條${fail.length ? `；失敗 ${fail.length} 條（${fail.join("；")}）` : ""}`;
+    }
   }
 
   // importHtml()：產生「貼上 JSON 匯入」畫面的 HTML。
@@ -1072,6 +1212,19 @@ ${note}
         break;
       case "import-do":
         doImport();
+        break;
+      case "catalog-view":
+        managerKind = "anime";
+        managerView = "catalog";
+        renderManager();
+        loadCatalog();
+        break;
+      case "catalog-retry":
+        catalogState = null;
+        loadCatalog();
+        break;
+      case "catalog-do":
+        importFromCatalog();
         break;
       case "ai-view":
         managerView = "ai";
