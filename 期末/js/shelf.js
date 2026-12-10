@@ -82,7 +82,7 @@
     grid.innerHTML = filtered.map((it) => {
       const host = safeHost(it.url);
       const catLabel = CAT_LABELS[it.category] || "網頁";
-      const tagsHtml = (it.tags || []).slice(0, 6).map((t) => `<span class="badge text-bg-light border text-dark">#${esc(t)}</span>`).join(" ");
+      const tagsHtml = (it.tags || []).slice(0, 6).map((t) => `<span class="badge wl-p3d-count-badge">#${esc(t)}</span>`).join(" ");
       return `
         <a class="wl-public-card" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
           ${it.cover ? `<img class="wl-public-card-cover" src="${esc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ""}
