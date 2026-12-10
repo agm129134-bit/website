@@ -57,6 +57,99 @@
     return SPINE_PALETTE[hashStr(item.id || item.title) % SPINE_PALETTE.length];
   }
 
+  // 階段 6 第 19 項：依書籤分類換 3D 外觀（不再全部畫成一樣的書）
+  //   anime＝藍色 BD 盒、video＝黑色 DVD 盒、manga／novel＝書本、web／note＝線圈筆記本、其他＝文件夾
+  function towerKindFor(item) {
+    const c = String((item && item.category) || "").toLowerCase();
+    if (c === "anime") return "bd";
+    if (c === "video") return "dvd";
+    if (c === "manga" || c === "novel" || c === "book") return "book";
+    if (c === "web" || c === "note") return "notebook";
+    return "folder";
+  }
+
+  const KIND_LABEL = { bd: "BD 盒", dvd: "DVD 盒", book: "書本", notebook: "筆記本", folder: "文件夾" };
+
+  /**
+   * 建立一件疊在書塔上的物件；回傳 { mesh（Group）, h（厚度）}。
+   * BoxGeometry 6 面順序：+x, -x, +y(頂), -y(底), +z(前，抽出方向), -z(後)
+   */
+  function buildTowerItem(THREE, TS, item, hVal, pal) {
+    const kind = towerKindFor(item);
+    const title = item.title || "未命名";
+    const group = new THREE.Group();
+    const add = (geo, mat, x = 0, y = 0, z = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.userData.bookmarkId = item.id;
+      group.add(m);
+      return m;
+    };
+    const tex = (style, w, h, bg, fg = "#f8f3ea") => TS.makeTextTexture(THREE, {
+      style, width: w, height: h, bg, fg, accent: pal.accent || "#d4a359", title
+    });
+
+    if (kind === "bd" || kind === "dvd") {
+      const isBd = kind === "bd";
+      const w = isBd ? 1.75 : 1.9;
+      const d = isBd ? 2.2 : 2.6;
+      const h = isBd ? 0.16 : 0.2;
+      const caseColor = isBd ? "#0f5ea8" : "#23272e";
+      const caseMat = new THREE.MeshStandardMaterial({ color: caseColor, roughness: isBd ? 0.35 : 0.6, metalness: isBd ? 0.12 : 0.05 });
+      const topMat = new THREE.MeshStandardMaterial({ map: tex("cover", 320, 420, isBd ? "#123a66" : "#1f2329"), roughness: 0.4 });
+      const spineMat = new THREE.MeshStandardMaterial({ map: tex("spine", 512, 64, caseColor), roughness: 0.45 });
+      add(new THREE.BoxGeometry(w, h, d), [caseMat, caseMat, topMat, caseMat, spineMat, caseMat]);
+      // 透明外殼的亮邊（BD 盒頂端那條識別色帶）
+      add(new THREE.BoxGeometry(w * 1.002, h * 1.02, 0.12),
+        new THREE.MeshStandardMaterial({ color: isBd ? "#4aa3ff" : "#e5e7eb", roughness: 0.3, metalness: 0.3 }), 0, 0, -d / 2 + 0.06);
+      return { mesh: group, h, kind };
+    }
+
+    if (kind === "notebook") {
+      const w = 2.2, d = 1.6, h = 0.14;
+      const color = bookColorFor(item);
+      const coverMat = new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+      const paperMat = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.95 });
+      const topMat = new THREE.MeshStandardMaterial({ map: tex("cover", 384, 280, color), roughness: 0.75 });
+      add(new THREE.BoxGeometry(w, h, d), [paperMat, coverMat, topMat, coverMat, paperMat, paperMat]);
+      // 左側線圈：一排小圓環穿過紙邊
+      const ringMat = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.25, metalness: 0.85 });
+      const rings = 9;
+      for (let i = 0; i < rings; i++) {
+        const ring = add(new THREE.TorusGeometry(h * 0.75, 0.014, 6, 16), ringMat,
+          -w / 2 + 0.02, 0, -d / 2 + 0.12 + (i * (d - 0.24)) / (rings - 1));
+        ring.rotation.y = Math.PI / 2;
+      }
+      return { mesh: group, h, kind };
+    }
+
+    if (kind === "folder") {
+      const w = 2.3, d = 1.7, h = 0.1;
+      const folderColor = "#d6b37a";
+      const folderMat = new THREE.MeshStandardMaterial({ color: folderColor, roughness: 0.85 });
+      const topMat = new THREE.MeshStandardMaterial({ map: tex("cover", 384, 284, "#c9a265", "#2b2118"), roughness: 0.85 });
+      add(new THREE.BoxGeometry(w, h, d), [folderMat, folderMat, topMat, folderMat, folderMat, folderMat]);
+      // 檔案夾的索引標籤（突出在後緣）
+      add(new THREE.BoxGeometry(0.75, h * 0.6, 0.26), folderMat, -w / 2 + 0.55, 0, -d / 2 - 0.12);
+      // 夾在裡面的紙露出一點
+      add(new THREE.BoxGeometry(w * 0.94, h * 0.5, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 0.95 }), 0.04, 0, d / 2 + 0.02);
+      return { mesh: group, h, kind };
+    }
+
+    // 書本（漫畫、小說）：維持原本的外觀
+    const bw = 2.35 + ((hVal % 7) * 0.08);
+    const bd = 1.65 + (((hVal >> 4) % 5) * 0.07);
+    const bh = 0.26 + (((hVal >> 8) % 4) * 0.045);
+    const color = bookColorFor(item);
+    const matBoard = new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
+    const matPaper = new THREE.MeshStandardMaterial({ color: 0xf4ede0, roughness: 0.92 });
+    const matSpine = new THREE.MeshStandardMaterial({ map: tex("spine", 512, 96, color), roughness: 0.65 });
+    const matTop = new THREE.MeshStandardMaterial({ map: tex("cover", 384, 256, color), roughness: 0.65 });
+    add(new THREE.BoxGeometry(bw, bh, bd), [matPaper, matPaper, matTop, matBoard, matSpine, matPaper]);
+    return { mesh: group, h: bh, kind };
+  }
+
   function safeHost(url) {
     try {
       return new URL(url).hostname.replace(/^www\./, "");
@@ -162,6 +255,7 @@
     panel.innerHTML = `
       <div class="d-flex justify-content-between align-items-start gap-2">
         <span class="badge text-bg-info"><i class="bi bi-clock-fill me-1" aria-hidden="true"></i>稍後閱讀</span>
+        <span class="badge text-bg-secondary ms-1">${esc(KIND_LABEL[towerKindFor(item)] || "書本")}</span>
         <button type="button" class="btn-close btn-sm" id="wlTowerDetailClose" aria-label="取消選取"></button>
       </div>
       <h3 class="h6 fw-bold mb-0">${esc(item.title || "（未命名）")}</h3>
@@ -317,42 +411,11 @@
     towerBooks = [];
     stacked.forEach((item, idx) => {
       const hVal = hashStr(item.id || String(idx));
-      const bw = 2.35 + ((hVal % 7) * 0.08);
-      const bd = 1.65 + (((hVal >> 4) % 5) * 0.07);
-      const bh = 0.26 + (((hVal >> 8) % 4) * 0.045);
       const jitterDeg = (((hVal >> 12) % 25) - 12); // -12° ~ +12°
       const rotY = (jitterDeg * Math.PI) / 180;
-      const color = bookColorFor(item);
-
-      const spineTex = TS.makeTextTexture(THREE, {
-        style: "spine",
-        width: 512,
-        height: 96,
-        bg: color,
-        fg: "#f8f3ea",
-        accent: pal.accent || "#d4a359",
-        title: item.title || "未命名"
-      });
-      const coverTex = TS.makeTextTexture(THREE, {
-        style: "cover",
-        width: 384,
-        height: 256,
-        bg: color,
-        fg: "#f8f3ea",
-        accent: pal.accent || "#d4a359",
-        title: item.title || "未命名"
-      });
-
-      const matBoard = new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
-      const matPaper = new THREE.MeshStandardMaterial({ color: 0xf4ede0, roughness: 0.92 });
-      const matSpine = new THREE.MeshStandardMaterial({ map: spineTex, roughness: 0.65 });
-      const matTop = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.65 });
-
-      // BoxGeometry 6 面順序：+x, -x, +y(頂), -y(底), +z(前書脊), -z(後書頁)
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(bw, bh, bd),
-        [matPaper, matPaper, matTop, matBoard, matSpine, matPaper]
-      );
+      const built = buildTowerItem(THREE, TS, item, hVal, pal);
+      const mesh = built.mesh;
+      const bh = built.h;
       const yCenter = yCursor + bh / 2;
       yCursor += bh + 0.015;
       const ox = ((((hVal >> 16) % 11) - 5) * 0.02);
@@ -407,10 +470,10 @@
         pointer.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
         raycaster.setFromCamera(pointer, stage.camera);
-        const hits = raycaster.intersectObjects(towerBooks.map((b) => b.mesh), false);
-        if (hits.length > 0 && hits[0].object.userData.bookmarkId) {
-          selectBook(hits[0].object.userData.bookmarkId);
-        }
+        const hits = raycaster.intersectObjects(towerBooks.map((b) => b.mesh), true);
+        let obj = hits.length > 0 ? hits[0].object : null;
+        while (obj && !obj.userData.bookmarkId) obj = obj.parent;
+        if (obj && obj.userData.bookmarkId) selectBook(obj.userData.bookmarkId);
       }
     });
     canvas.addEventListener("wheel", (e) => {

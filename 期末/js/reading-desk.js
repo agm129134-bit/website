@@ -646,8 +646,171 @@
     return true;
   }
 
+  // ==================== 階段 6 第 18 項：閱覽檯空著時「隨機推薦一本」 ====================
+  // 原本空著時顯示「最近閱覽」，和主頁「繼續閱讀」重複；改成從館藏抽一本，優先挑很久沒開、從沒點過的書。
+  // 抽中的書記在 sessionStorage，書架重畫時不會一直換；按「換一本」或那本書被刪掉才重抽。
+  const PICK_KEY = "web_library_desk_pick";
+  const PICK_KIND = {
+    web: { label: "網頁", icon: "bi-globe2" },
+    video: { label: "影片", icon: "bi-camera-video" },
+    anime: { label: "動畫", icon: "bi-play-btn" },
+    manga: { label: "漫畫／小說", icon: "bi-journal-richtext" },
+    novel: { label: "小說", icon: "bi-book-half" },
+    resource: { label: "資源", icon: "bi-gem" },
+    note: { label: "筆記", icon: "bi-journal-text" },
+    other: { label: "其他", icon: "bi-bookmark" },
+  };
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function getAllBookmarks() {
+    try {
+      const st = typeof state !== "undefined" ? state : window.state;
+      return st && Array.isArray(st.bookmarks) ? st.bookmarks.filter((b) => b && b.id) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function lastTouchMs(b) {
+    const t = Date.parse(b.lastVisited || "") || Date.parse(b.createdAt || "") || 0;
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  // 權重：距離上次閱覽（沒有就用入館日）越久越重，從沒點過再加倍
+  function weightOf(b, now) {
+    const days = Math.max(0, (now - lastTouchMs(b)) / DAY_MS);
+    let w = 1 + Math.min(days, 365);
+    if (!b.clicks) w *= 2;
+    return w;
+  }
+
+  function drawPick(list, excludeId) {
+    const pool = list.filter((b) => b.id !== excludeId);
+    const src = pool.length ? pool : list;
+    if (!src.length) return null;
+    const now = Date.now();
+    const weights = src.map((b) => weightOf(b, now));
+    let r = Math.random() * weights.reduce((a, x) => a + x, 0);
+    for (let i = 0; i < src.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return src[i];
+    }
+    return src[src.length - 1];
+  }
+
+  function formatDate(ms) {
+    if (!ms) return "";
+    const d = new Date(ms);
+    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  /**
+   * 沒選書時在閱覽檯畫出「隨機推薦一本」。館藏是空的回傳 false（app.js 維持「閱覽檯空著」提示）。
+   * @param {HTMLElement} el #deskRecent 容器
+   * @param {{ reroll?: boolean }} [opts]
+   */
+  function renderPick(el, opts = {}) {
+    clearPendingJob();
+    activeErrorState = null;
+    if (!el) return false;
+    const list = getAllBookmarks();
+    const deskEl = el.closest ? el.closest(".reading-desk") : document.getElementById("readingDesk");
+    if (!list.length) {
+      el.replaceChildren();
+      if (deskEl) deskEl.classList.remove("has-recent");
+      return false;
+    }
+
+    let savedId = "";
+    try { savedId = sessionStorage.getItem(PICK_KEY) || ""; } catch (_) {}
+    let pick = !opts.reroll && savedId ? list.find((b) => b.id === savedId) : null;
+    if (!pick) {
+      pick = drawPick(list, savedId);
+      try { sessionStorage.setItem(PICK_KEY, pick.id); } catch (_) {}
+    }
+
+    if (deskEl && !deskEl.classList.contains("has-book")) deskEl.classList.add("has-recent");
+    el.classList.add("desk-recent", "desk-pick");
+
+    const cat = getCategory(pick);
+    const kind = PICK_KIND[cat] || PICK_KIND.other;
+    const frag = document.createDocumentFragment();
+
+    const head = createEl("div", "desk-recent-head");
+    const heading = createEl("h3", "desk-recent-title");
+    const headingIcon = createEl("i", "bi bi-shuffle");
+    headingIcon.setAttribute("aria-hidden", "true");
+    heading.append(headingIcon, document.createTextNode(" 隨機推薦一本"));
+    head.append(heading, createEl("span", "desk-recent-count", `館藏 ${list.length} 本`));
+    frag.appendChild(head);
+
+    const titleText = String(pick.title || "（未命名）");
+    const card = createEl("button", "desk-pick-card");
+    card.type = "button";
+    card.setAttribute("aria-label", `抽出這本：${titleText}`);
+
+    const cover = createEl("span", "desk-pick-cover");
+    cover.setAttribute("aria-hidden", "true");
+    cover.appendChild(createEl("i", `bi ${kind.icon}`));
+    const coverUrl = safeCoverSrc(pick.cover);
+    if (coverUrl) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => img.remove());
+      img.src = coverUrl;
+      cover.appendChild(img);
+    }
+
+    const body = createEl("span", "desk-pick-body");
+    body.appendChild(createEl("span", "desk-pick-name", titleText));
+    const meta = createEl("span", "desk-pick-meta");
+    meta.appendChild(createEl("span", "desk-recent-kind", kind.label));
+    const created = formatDate(Date.parse(pick.createdAt || "") || 0);
+    if (created) meta.appendChild(createEl("span", "", `入館 ${created}`));
+    body.appendChild(meta);
+    const visitedMs = Date.parse(pick.lastVisited || "") || 0;
+    const note = !pick.clicks && !visitedMs
+      ? "從來沒打開過"
+      : visitedMs ? `上次閱覽：${relTime(visitedMs) || formatDate(visitedMs)}` : `點過 ${pick.clicks} 次`;
+    body.appendChild(createEl("span", "desk-pick-note", note));
+
+    card.append(cover, body);
+    card.addEventListener("click", () => {
+      if (typeof window.openShelfBook === "function") window.openShelfBook(pick.id);
+    });
+    frag.appendChild(card);
+
+    const actions = createEl("div", "desk-pick-actions");
+    const openBtn = createEl("button", "btn btn-sm desk-pick-open");
+    openBtn.type = "button";
+    openBtn.appendChild(createEl("i", "bi bi-book me-1"));
+    openBtn.appendChild(document.createTextNode("抽出這本"));
+    openBtn.addEventListener("click", () => {
+      if (typeof window.openShelfBook === "function") window.openShelfBook(pick.id);
+    });
+    const rerollBtn = createEl("button", "btn btn-sm desk-pick-reroll");
+    rerollBtn.type = "button";
+    rerollBtn.appendChild(createEl("i", "bi bi-arrow-repeat me-1"));
+    rerollBtn.appendChild(document.createTextNode("換一本"));
+    rerollBtn.disabled = list.length < 2;
+    rerollBtn.addEventListener("click", () => {
+      renderPick(el, { reroll: true });
+      const again = el.querySelector(".desk-pick-reroll");
+      if (again) again.focus();
+    });
+    actions.append(openBtn, rerollBtn);
+    frag.appendChild(actions);
+    frag.appendChild(createEl("p", "desk-recent-hint", "優先挑很久沒開、或從來沒打開過的書。最近開過的書在主頁「繼續閱讀」。"));
+
+    el.replaceChildren(frag);
+    return true;
+  }
+
   window.ReadingDesk = {
     renderSummary,
     renderRecent,
+    renderPick,
   };
 })();

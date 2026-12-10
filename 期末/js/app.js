@@ -1996,9 +1996,11 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
         <p class="desk-empty-hint">點一下書脊，或用 Tab 移到書架、方向鍵挑書、Enter 抽出來看。</p>
       </div>
       <div class="desk-recent" id="deskRecent"></div>`;
-    // 階段 3B：沒選書時顯示「最近閱覽」（js/reading-desk.js 提供；沒有紀錄回傳 false，維持原本的空提示）
+    // 階段 6 第 18 項：沒選書時改顯示「隨機推薦一本」（原本的「最近閱覽」和主頁「繼續閱讀」重複）；
+    // js/reading-desk.js 提供，館藏是空的回傳 false，維持原本的空提示
     const recentEl = document.getElementById("deskRecent");
-    const hasRecent = !!(window.ReadingDesk && recentEl && window.ReadingDesk.renderRecent(recentEl));
+    const RD = window.ReadingDesk;
+    const hasRecent = !!(RD && recentEl && (RD.renderPick ? RD.renderPick(recentEl) : RD.renderRecent(recentEl)));
     desk.classList.toggle("has-recent", hasRecent);
     return;
   }

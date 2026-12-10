@@ -5065,6 +5065,10 @@ body.dark-theme .tag-badge {
 body.modal-open .dynamic-island-container:not(:has(.notifying)) {
   z-index: 1040;
 }
+/* 階段 6 第 20 項：3D 面板（積讀書塔、3D 書頁，z-index 1045）開著時也退到面板後面 */
+body:has(.wl-tower-overlay, .wl-book3d-overlay) .dynamic-island-container:not(:has(.notifying)) {
+  z-index: 1040;
+}
 
 /* 筆電常見寬度（992~1791px）時，導覽列右側的「新增收藏／觀看歷史」等按鈕會被置中的
    靈動島蓋住，導致點擊被攔截（實測 1024~1680 皆會發生，1920 才正常）。

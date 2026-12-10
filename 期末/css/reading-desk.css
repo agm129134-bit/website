@@ -363,3 +363,97 @@
     animation: none;
   }
 }
+
+/* ==================== 階段 6 第 18 項：閱覽檯空著時「隨機推薦一本」 ==================== */
+.reading-desk .desk-pick-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  text-align: left;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.reading-desk .desk-pick-card:hover,
+.reading-desk .desk-pick-card:focus-visible {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+.reading-desk .desk-pick-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  color: var(--accent);
+  font-size: 2rem;
+}
+.reading-desk .desk-pick-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reading-desk .desk-pick-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.reading-desk .desk-pick-name {
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reading-desk .desk-pick-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.reading-desk .desk-pick-note {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.reading-desk .desk-pick-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.reading-desk .desk-pick-actions .btn {
+  flex: 1 1 0;
+  border: 1px solid var(--accent);
+}
+.reading-desk .desk-pick-open {
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-color: var(--accent-contrast, #fff);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-color: var(--accent-contrast, #fff);
+}
+.reading-desk .desk-pick-reroll {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-hover);
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-bg: var(--bg-hover);
+  --bs-btn-active-color: var(--text-primary);
+}

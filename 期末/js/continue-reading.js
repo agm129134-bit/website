@@ -149,6 +149,8 @@
 
   /** 閱覽檯目前空著（#deskRecent 存在且未選中書）時，同步重畫閱覽檯的「最近閱覽」 */
   function syncDeskRecent() {
+    // 階段 6 第 18 項：閱覽檯空著改顯示「隨機推薦一本」，不再顯示最近閱覽，就不用跟著繼續閱讀重畫
+    if (window.ReadingDesk && typeof window.ReadingDesk.renderPick === "function") return;
     const deskRecent = document.getElementById("deskRecent");
     if (
       deskRecent &&
