@@ -58,17 +58,15 @@ async function main() {
     console.log(`\n=== 測試 ${provider} / ${model} ===`);
     try {
       const t0 = Date.now();
-      const res = await ai.callProvider({
-        provider,
-        model,
-        key,
+      const raw = await ai.callProvider(provider, model, key, {
         text: sampleText,
-        user: 'live-test-runner',
+        session: 'wl-live-test-session',
         testOnly: false
       });
+      const parsed = typeof raw === 'string' && ai.parseSummaryOutput ? ai.parseSummaryOutput(raw) : raw;
       console.log(`✅ 成功（${Date.now() - t0} ms）`);
-      console.log('摘要：', res.summary);
-      console.log('重點：', res.points);
+      console.log('摘要：', parsed && (parsed.text || parsed.summary));
+      console.log('重點：', parsed && parsed.points);
     } catch (err) {
       console.error(`❌ 失敗：${err.message || err}`, err.detail ? `(${err.detail})` : '');
     }

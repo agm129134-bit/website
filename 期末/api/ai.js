@@ -36,7 +36,7 @@ const PROVIDERS = {
     gemini: { label: 'Google Gemini', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], unverified: [] },
     openai: { label: 'OpenAI', models: ['gpt-6-luna', 'gpt-6.1-terra'], unverified: [] },
     claude: { label: 'Anthropic Claude', models: ['claude-haiku-5-5', 'claude-sonnet-5-5'], unverified: [] },
-    'opencode-go': { label: 'OpenCode Go', models: ['claude-haiku-5-5', 'kimi-k3', 'deepseek-v4-pro'], unverified: ['kimi-k3', 'deepseek-v4-pro'] },
+    'opencode-go': { label: 'OpenCode Go', models: ['deepseek-v4.1-flash', 'hy4-flash', 'step-5', 'glm-5.4', 'minimax-m4'], unverified: [] },
     ollama: { label: 'Ollama（本機）', models: [], unverified: [] }
 };
 const DEFAULT_PROVIDERS = ['gemini', 'openai', 'claude', 'opencode-go'];
