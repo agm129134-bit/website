@@ -87,7 +87,7 @@
     { el: () => (isShelfPalette() ? document.getElementById("readingDesk") : null), title: "閱覽檯", text: "在書架上點一本書，詳細資料和所有操作都會出現在這裡。" },
     { el: () => document.getElementById("openAddModalBtn"), title: "新增書籤", text: "把喜歡的網頁收進圖書館；裝了篡改猴腳本也能在任何網站一鍵收藏。" },
     { el: () => document.querySelector('[data-section-id="continue"]'), title: "繼續閱讀", text: "最近開過的網頁、漫畫、小說、動畫，點一下從上次的地方繼續。" },
-    { el: () => document.querySelector(".cmdk-hint-btn"), title: "全站搜尋", text: `按 ${isMac ? "⌘K" : "Ctrl+K"} 可以同時找書籤、書架、紀錄，也能直接執行各種功能。` },
+    { el: () => document.querySelector(".cmdk-hint-inline, .cmdk-hint-btn"), title: "全站搜尋", text: `按 ${isMac ? "⌘K" : "Ctrl+K"} 可以同時找書籤、書架、紀錄，也能直接執行各種功能。` },
     { el: () => document.getElementById("userMenuBtn"), title: "個人選單", text: "外觀與版面（色系、深淺色、區塊排序）、自習室與這份導覽都在這裡。" },
     { el: () => document.querySelector('[data-section-id="acg-entry"]'), title: "ACG 特藏室", text: "動畫劇院、漫畫、小說與遊戲攻略都在這扇門後面。" },
     { el: () => document.getElementById("dynamicIsland"), title: "音樂庫", text: "畫面上方的動態島：點一下選歌，長按調整播放。" },

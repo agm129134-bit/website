@@ -8421,3 +8421,21 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
 .custom-catalog-row:hover { border-color: rgba(255, 255, 255, 0.3); }
 .custom-catalog-row.is-unsupported { opacity: 0.45; cursor: not-allowed; }
 .custom-catalog-credit a { color: inherit; text-decoration: underline; }
+/* 主頁導覽列：Ctrl+K 提示嵌在搜尋框右端 */
+.cmdk-hint-inline { padding: 0 0.6rem 0 0.2rem; display: flex; align-items: center; text-decoration: none; }
+.cmdk-hint-inline kbd {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  padding: 0 0.35em;
+  font-size: 0.72rem;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.cmdk-hint-inline:hover kbd { border-color: var(--accent); color: var(--accent); }
+/* iPhone Duo 展開時搜尋框縮成 48px 圓鈕（見「摺疊螢幕適配」），提示會被裁到畫面外但仍能用 Tab 聚焦，所以藏起來 */
+@media (pointer: coarse) and (min-width: 590px) and (max-width: 720px) and (min-aspect-ratio: 3/5) and (max-aspect-ratio: 1/1),
+       (pointer: coarse) and (min-width: 840px) and (max-width: 960px) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 2/1) {
+  .navbar.sticky-top .cmdk-hint-inline { display: none; }
+}

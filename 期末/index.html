@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1h" />
+    <link rel="stylesheet" href="css/style.css?v=20261210_p1j" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -347,6 +347,11 @@
               >
                 <i class="bi bi-x-lg"></i>
               </button>
+              <!-- 階段 1：Ctrl+K 全站搜尋提示（放在搜尋框右端，不佔導覽列按鈕的位置，免得被中間的動態島蓋住；
+                   js/command-palette.js 用 data-cmdk-open 委派處理） -->
+              <button class="btn btn-link border-0 cmdk-hint-inline" type="button" data-cmdk-open title="全站搜尋（書籤、書架、紀錄、功能）" aria-label="開啟全站搜尋">
+                <kbd data-cmdk-key>Ctrl K</kbd>
+              </button>
             </div>
           </div>
 
@@ -355,10 +360,6 @@
           <div
             class="navbar-actions-group d-flex align-items-center gap-1.5 flex-wrap ms-lg-auto mt-2 mt-lg-0"
           >
-            <!-- 階段 1：Ctrl+K 全站搜尋提示鈕（js/command-palette.js 用 data-cmdk-open 委派處理；手機版在漢堡選單裡） -->
-            <button type="button" class="btn btn-sm cmdk-hint-btn d-flex align-items-center gap-1 flex-shrink-0" data-cmdk-open title="全站搜尋" aria-label="全站搜尋">
-              <i class="bi bi-command" aria-hidden="true"></i><kbd data-cmdk-key>Ctrl K</kbd>
-            </button>
             <button
               class="btn btn-dark btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1.5 flex-shrink-0"
               data-bs-toggle="modal"
@@ -5362,7 +5363,7 @@
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
-    <script src="js/tour.js?v=20261210_p1"></script>
+    <script src="js/tour.js?v=20261210_p1b"></script>
     <!-- 階段 1：匯入書籤（瀏覽器書籤 HTML／本站 JSON，先預覽再匯入；取代 app.js 舊的 JSON 匯入） -->
     <script src="js/bookmark-import.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
