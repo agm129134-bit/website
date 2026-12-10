@@ -483,6 +483,10 @@ async function buildInput(bookmark) {
         if (err instanceof UnsafeUrlError || (err && err.name === 'UnsafeUrlError')) throw new AiError(403, '這個網址不允許擷取');
         throw new AiError(502, '讀不到這個網頁，無法產生 AI 摘要');
     }
+    // 對方網站回錯誤（例如 429、403）不是「沒有正文」，分開說明，使用者才知道可以稍後再試
+    if (article && !article.ok && article.reason === 'http-error') {
+        throw new AiError(502, `讀不到這個網頁（對方回應 HTTP ${Number(article.status) || '錯誤'}），請稍後再試`);
+    }
     const text = article && article.ok ? blocksToText(article.blocks) : '';
     if (!text) throw new AiError(422, '這頁抓不到正文，無法產生 AI 摘要');
     return { title: cleanText(article.title, 200) || title, text };

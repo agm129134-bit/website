@@ -259,6 +259,12 @@ function mergeSingleBookmarkUpdate(prev, raw, cleaned) {
         }
     }
     merged.lastVisited = cleaned.lastVisited || old.lastVisited || null;
+    // 同一本書再收藏一次不是新書：沿用原本的 id、入館時間與點擊次數（id 換掉會讓閱覽檯、AI 摘要、繼續閱讀找不到這本書）；
+    // 釘選沒帶就保留原值。
+    if (old.id) merged.id = old.id;
+    if (old.createdAt) merged.createdAt = old.createdAt;
+    merged.clicks = Math.max(Number(old.clicks) || 0, cleaned.clicks || 0);
+    if (src.pinned === undefined && old.pinned !== undefined) merged.pinned = !!old.pinned;
     return merged;
 }
 
