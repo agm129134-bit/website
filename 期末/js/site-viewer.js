@@ -203,7 +203,13 @@
     }
     const art = current.article;
     if (!art.ok) {
-      showNotice("bi-file-earmark-x", art.reason === "not-html" ? "這個網址不是一般網頁，沒有可閱讀的正文" : "這頁沒有可閱讀的正文");
+      // 後端說明為什麼沒有正文：不是網頁、對方網站回錯誤（例如 429 太頻繁、403 拒絕）、或真的沒有正文
+      const why = art.reason === "not-html"
+        ? "這個網址不是一般網頁，沒有可閱讀的正文"
+        : art.reason === "http-error"
+          ? `對方網站拒絕了本站的讀取（HTTP ${Number(art.status) || "錯誤"}），請改用新分頁開啟`
+          : "這頁沒有可閱讀的正文";
+      showNotice("bi-file-earmark-x", why);
       return;
     }
     const page = el("article", "site-viewer-reader");
