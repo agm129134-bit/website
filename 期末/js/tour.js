@@ -1,21 +1,20 @@
 // ================================================================
-// tour.js — 階段 1 B6「新手導覽」（driver.js 1.14.0，本地 vendor）
+// tour.js — 階段 6（第 1、2c、9 項）完整新手導覽（driver.js 1.14.0 本地 vendor）
 // ----------------------------------------------------------------
 // 什麼時候出現：
-//   - 登入者：帳號的 tourSeen 小於目前導覽版本 TOUR_VERSION 時，第一次進主頁自動開始。
+//   - 登入者：帳號的 tourSeen 小於目前導覽版本 TOUR_VERSION（2）時，第一次進主頁自動開始。
 //   - 訪客：每個分頁第一次進主頁時，右下角出現一張小卡問「要不要看導覽？」，不直接跳出整套。
-//   - 隨時可以從個人選單「新手導覽」或 Ctrl+K 重看。
+//   - 隨時可從個人選單「新手導覽」、Ctrl+K，或在 ACG 頁點擊導覽按鈕重看（依目前頁面自動切換主頁／ACG 專屬教學）。
 // 看完或略過都會記下來：登入者寫回帳號（POST /api/user/profile { tourSeen }），訪客寫 sessionStorage。
 // driver.js 只在真的要跑導覽時才載入（平常不多下載任何東西）。
-// 找不到的元素、被「外觀與版面」隱藏的區塊、手機版收在漢堡選單裡看不到的按鈕，那一步會自動跳過。
-// 對外介面：window.WebLibraryTour = { start(force) }
+// 對外介面：window.WebLibraryTour = { start(force), startAcgTour(), version }
 // ================================================================
 (function () {
   "use strict";
 
-  const TOUR_VERSION = 1;
+  const TOUR_VERSION = 2;
   const GUEST_SEEN_KEY = "web_library_tour_seen";
-  const ASKED_KEY = "web_library_tour_asked"; // 本分頁已經問過／自動開過，不再打擾
+  const ASKED_KEY = "web_library_tour_asked";
 
   function readUser() {
     try { return JSON.parse(sessionStorage.getItem("currentUser") || "null"); } catch (e) { return null; }
@@ -25,7 +24,6 @@
     if (u && u.token) return Number(u.tourSeen) || 0;
     try { return Number(sessionStorage.getItem(GUEST_SEEN_KEY)) || 0; } catch (e) { return 0; }
   }
-  /** 記下「看過這一版導覽」 */
   function markSeen() {
     const u = readUser();
     try {
@@ -65,8 +63,6 @@
     return loading;
   }
 
-  // ---------------- 步驟 ----------------
-  /** 元素存在而且看得到（不是 display:none、不在收起的漢堡選單裡、沒被版面設定隱藏） */
   function visible(el) {
     if (!el) return false;
     if (el.closest("[hidden], .is-empty")) return false;
@@ -79,24 +75,102 @@
   };
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-  // 每步 ≤ 2 句。el 是函式：執行當下才找元素（版面可能被使用者調整過）
-  const STEPS = [
-    { el: () => document.querySelector('[data-section-id="search"]'), title: "搜尋收藏", text: "輸入標題、網址或標籤就能即時篩選。按 / 可以直接跳到這裡。" },
-    { el: () => document.querySelector('[data-section-id="toolbar"]'), title: "分類與工具", text: "依分類瀏覽、排序或批量管理。寬螢幕時它是左邊的目錄索引。" },
-    { el: () => document.getElementById("viewShelfBtn") || document.getElementById("viewGridBtn"), title: "切換檢視", text: "書架、網格、列表三種看法，隨時可換。" },
-    { el: () => (isShelfPalette() ? document.getElementById("readingDesk") : null), title: "閱覽檯", text: "在書架上點一本書，詳細資料和所有操作都會出現在這裡。" },
-    { el: () => document.getElementById("openAddModalBtn"), title: "新增書籤", text: "把喜歡的網頁收進圖書館；裝了篡改猴腳本也能在任何網站一鍵收藏。" },
-    { el: () => document.querySelector('[data-section-id="continue"]'), title: "繼續閱讀", text: "最近開過的網頁、漫畫、小說、動畫，點一下從上次的地方繼續。" },
-    { el: () => document.querySelector(".cmdk-hint-inline, .cmdk-hint-btn"), title: "全站搜尋", text: `按 ${isMac ? "⌘K" : "Ctrl+K"} 可以同時找書籤、書架、紀錄，也能直接執行各種功能。` },
-    { el: () => document.getElementById("userMenuBtn"), title: "個人選單", text: "外觀與版面（色系、深淺色、區塊排序）、自習室與這份導覽都在這裡。" },
-    { el: () => document.querySelector('[data-section-id="acg-entry"]'), title: "ACG 特藏室", text: "動畫劇院、漫畫、小說與遊戲攻略都在這扇門後面。" },
-    { el: () => document.getElementById("dynamicIsland"), title: "音樂庫", text: "畫面上方的動態島：點一下選歌，長按調整播放。" },
-    { el: null, title: "準備好了！", text: "想專心讀書時，試試個人選單裡的「自習室」番茄鐘。祝你逛得愉快。" },
+  // ---------------- 主頁完整步驟 ----------------
+  const INDEX_STEPS = [
+    {
+      el: () => document.querySelector('[data-section-id="search"]'),
+      title: "即時搜尋與全站指令（Ctrl+K）",
+      text: `輸入標題、網址或標籤即可即時篩選書籤（按 / 直接跳進搜尋框）。按下 ${isMac ? "⌘K" : "Ctrl+K"} 還能開啟全站命令面板，一次搜尋書籤、漫畫、小說、觀看紀錄，或直接啟動自習室、切換主題與開關功能。`,
+    },
+    {
+      el: () => document.querySelector('a[href*="tampermonkey"], #tampermonkeyInstallBtn, [title*="篡改猴"]'),
+      title: "篡改猴（Tampermonkey）一鍵收藏插件",
+      text: "這是一支瀏覽器擴充腳本：先在瀏覽器安裝「Tampermonkey（篡改猴）」擴充功能，再點這顆按鈕就會自動安裝本站腳本。裝好後你在任何網站（含 YouTube／Bilibili／一般網頁）右下角都會出現懸浮按鈕，按一下即可抓標題、封面並同步收進圖書館，免手動複製貼上！",
+    },
+    {
+      el: () => document.getElementById("dynamicIsland"),
+      title: "靈動島音樂庫（選歌、微調與關閉）",
+      text: "畫面上方的動態島負責背景音樂：左鍵單擊打開全螢幕音樂庫選歌或搜尋線上歌曲；長按約半秒可展開迷你音控（切歌、調音量、拖進度、切換循環模式）。想徹底「關掉」音樂時，按展開面板或音樂庫底部列的紅色停止鈕（■），就會停止播放並清空目前曲目回到待命狀態；播放音樂與自習室白噪音會自動互斥切換。",
+    },
+    {
+      el: () => document.querySelector('a[href="learn.html"]'),
+      title: "學習站與內容包（learn.html）",
+      text: "點擊進入 Vue 學習站：左側可自由開關站長提供的預設包（如 W3Schools 教學連結，預設關閉）、建立或編輯「我的內容包」、從書籤批次勾選建包，也能用 24 字元分享碼或 JSON 檔匯入別人的包（複製成自己的私人包）。點項目卡片支援站內直接預覽。",
+    },
+    {
+      el: () => document.getElementById("navStudyRoomBtn"),
+      title: "自習室（番茄鐘＋白噪音）",
+      text: "主頁獨立快速入口！點開可設定專注／休息時間、挑選雨聲或咖啡館等白噪音，也能縮小成動態島旁的計時膠囊，邊逛網站邊保持專注。個人選單與 Ctrl+K 同樣可以啟動。",
+    },
+    {
+      el: () => document.getElementById("notifBellBtn"),
+      title: "通知鈴鐺、訂閱資料夾與 Web Push 推播",
+      text: "點鈴鐺可看「新書到館」未讀通知（網站 RSS／動畫新集／漫畫與小說新章），並進入「訂閱資料夾」管理追更來源與手動檢查更新。裡面也整合了 Web Push 通知權限設定，開啟後就算關掉分頁也能在系統通知收到新書到館提醒。",
+    },
+    {
+      el: () => document.getElementById("userMenuBtn"),
+      title: "個人選單：外觀、AI 摘要、公開書架與書籤匯入",
+      text: "展開個人選單可進入：(1)「外觀與版面」切換四色系（oak／walnut／birch／classic）、深淺色與拖曳調整主頁區塊順序；(2)「AI 摘要設定」輸入自己的 Gemini／OpenAI／Claude／OpenCode Go／Ollama 金鑰（AES-GCM 加密存放）；(3)「公開書架設定」選擇要公開的分類並產生 shelf.html 唯讀分享連結（筆記永不公開）；(4)「匯入書籤」支援瀏覽器書籤 HTML 與本站 JSON 先預覽去重再確認匯入。",
+    },
+    {
+      el: () => document.getElementById("btnOpenThemeShelves") || document.querySelector('[data-section-id="toolbar"]'),
+      title: "分類篩選與「主題書架」左側抽屜",
+      text: "工具列可依類型、標籤與排序瀏覽；點「主題書架」會滑出左側抽屜，讓你把書籤歸類到多個主題書架（自訂 16 種圖示與順序）、快速篩選，還能把整個主題書架一鍵「匯出成內容包」帶到學習站分享。",
+    },
+    {
+      el: () => document.getElementById("readLaterTowerSection"),
+      title: "積讀書塔（3D 書塔＋2D 清單）",
+      text: "在書籤上點時鐘圖示標記「稍後閱讀」，它們就會自動疊進這裡的 3D 積讀書塔（最多疊 30 本，超過可切 2D 完整清單）。點「開啟積讀書塔」可拖曳旋轉、用方向鍵挑書、點書抽出開啟或按「讀完了」移出書塔。",
+    },
+    {
+      el: () => (isShelfPalette() ? document.getElementById("readingDesk") : document.getElementById("bookmarkContainer")),
+      title: "3D 抽書開書、閱覽檯摘要與站內閱讀模式",
+      text: "在書架檢視點任一本書脊（或按 Enter），書本會以 3D 動畫從層板抽出並翻開雙頁，顯示封面、備註、操作按鈕與「自動擷取非 AI 摘要」＋「AI 摘要」按鈕（無 WebGL 或減少動態時自動改 2D）；桌機右側閱覽檯也會同步顯示摘要或最近閱覽。點「站內開啟」會在頁內以安全 iframe 或純文字「閱讀模式」直接看文章。",
+    },
+    {
+      el: () => document.getElementById("openAddModalBtn"),
+      title: "新增與管理書籤",
+      text: "點擊新增書籤，貼上網址可自動抓標題與封面；編輯視窗內還能同時勾選所屬「主題書架」與設定「公開書架覆寫」（跟隨分類／強制公開／強制隱藏）。",
+    },
+    {
+      el: () => document.querySelector('[data-section-id="acg-entry"]'),
+      title: "進入 ACG 專區（接著看 ACG 導覽）",
+      text: "動畫劇院、條漫、小說、遊戲專區與 3D 動畫 BD／DVD 盒都在裡面！進入 ACG 專區後，點擊頂部導覽列的「ACG 導覽」或按 Ctrl+K 執行新手導覽，即可一步一步學會如何從 KazumiRules 倉庫匯入與更新動畫規則。",
+    },
   ];
 
-  function buildSteps() {
+  // ---------------- ACG 專區完整步驟（含 KazumiRules 匯入 AGE／Girigirilove／7sefun 教學） ----------------
+  const ACG_STEPS = [
+    {
+      el: () => document.getElementById("acgTodayCarousel"),
+      title: "ACG 專區與今日放送焦點",
+      text: "這裡即時同步 Bangumi 今日新番輪播與每週放送時刻表；若 Bangumi 暫時斷線，上方會顯示清楚的失效橫幅或快取時間並附「重試」按鈕，不再默默顯示過期清單。",
+    },
+    {
+      el: () => document.getElementById("btnAcgTabAnimeBox"),
+      title: "3D 動畫盒（BD／DVD 想看收藏）",
+      text: "切到「動畫盒（想看）」分頁並連結 Bangumi 後，你的「想看」動畫會依播出年份自動整理成 3D 盒子（≥2010 年用藍色 BD 盒、<2010 年或年份未定用 DVD 盒）。滑鼠拖曳、拉滑桿或按左右鍵捲動，點盒子掀蓋即可看清單並直接開劇院搜尋！",
+    },
+    {
+      el: () => document.querySelector('[data-custom-rules-open]'),
+      title: "重要：從 KazumiRules 倉庫匯入與更新動畫規則",
+      text: "為了避免內建規則過期，系統已不再預設寫死 AGE、Girigirilove、7sefun 三個動畫規則，改由你自己一鍵管理！操作步驟：(1) 點這顆「自訂來源規則」按鈕 → (2) 切到「動畫」分頁並按綠色的「從 KazumiRules 匯入」 → (3) 在清單中搜尋並勾選 AGE、Girigirilove、7sefun 等可用規則，按「匯入勾選的規則」即可加回；(4) 日後隨時可點「檢查更新」，有新版會標示「有新版本」，可單條更新或按「一鍵更新全部可更新規則」！",
+    },
+    {
+      el: () => document.querySelector('[data-bs-target="#bangumiSyncModal"]'),
+      title: "同步 Bangumi 追番與雙向進度",
+      text: "點擊這裡輸入 Bangumi 帳號與 Access Token 驗證後，就能把「在看」清單匯入圖書館、啟用雙向集數進度同步，並解鎖「動畫盒（想看）」3D 展示。",
+    },
+    {
+      el: () => document.getElementById("bangumiWeekdayTabs"),
+      title: "每週放送表與動漫劇院播放器",
+      text: "點週一～週日查看每日新番，點作品即可透過你匯入的 KazumiRules 來源搜尋播放；播放器下方常駐進度與音量控制列、支援彈幕與全螢幕，從歷史切換不同作品時也會自動刷新右側選集與彈幕清單。",
+    },
+  ];
+
+  function buildSteps(rawSteps) {
     const out = [];
-    STEPS.forEach((s) => {
+    rawSteps.forEach((s) => {
       if (!s.el) { out.push({ popover: { title: s.title, description: s.text } }); return; }
       const el = s.el();
       if (!visible(el)) return;
@@ -105,23 +179,10 @@
     return out;
   }
 
-  // ---------------- 開始 ----------------
   let running = null;
-  /**
-   * 開始導覽
-   * @param {boolean} force true＝使用者自己要看（不管看過沒有）
-   */
-  async function start(force) {
+
+  async function runSteps(rawSteps, markAsSeen) {
     if (running) return;
-    if (!document.getElementById("bookmarkContainer")) {
-      // 導覽是介紹主頁的；在 ACG 頁叫出來就先回主頁再開始
-      if (typeof seamlessNavigateTo === "function") {
-        await seamlessNavigateTo("index.html");
-        setTimeout(() => start(force), 600);
-      }
-      return;
-    }
-    if (!force && seenVersion() >= TOUR_VERSION) return;
     removeAskCard();
     let driverFn;
     try {
@@ -130,7 +191,7 @@
       if (typeof showToast === "function") showToast("新手導覽載入失敗，請重新整理再試", "bi-exclamation-triangle text-warning");
       return;
     }
-    const steps = buildSteps();
+    const steps = buildSteps(rawSteps);
     if (!steps.length) return;
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -143,17 +204,38 @@
       nextBtnText: "下一步",
       prevBtnText: "上一步",
       doneBtnText: "完成",
-      allowClose: true, // Esc 或點遮罩可略過
+      allowClose: true,
       popoverClass: "wl-tour",
       stagePadding: 6,
       stageRadius: 10,
       onDestroyed: () => {
         running = null;
-        markSeen();
+        if (markAsSeen) markSeen();
         if (window.ScrollReveal) window.ScrollReveal.refreshSoon();
       },
     });
     running.drive();
+  }
+
+  async function start(force) {
+    if (running) return;
+    // 在 ACG 專區呼叫導覽時，直接執行 ACG 專屬導覽（不用硬跳回主頁）
+    if (!document.getElementById("bookmarkContainer") && document.getElementById("acgTodayCarousel")) {
+      return runSteps(ACG_STEPS, false);
+    }
+    if (!document.getElementById("bookmarkContainer")) {
+      if (typeof seamlessNavigateTo === "function") {
+        await seamlessNavigateTo("index.html");
+        setTimeout(() => start(force), 600);
+      }
+      return;
+    }
+    if (!force && seenVersion() >= TOUR_VERSION) return;
+    return runSteps(INDEX_STEPS, true);
+  }
+
+  function startAcgTour() {
+    return runSteps(ACG_STEPS, false);
   }
 
   // ---------------- 訪客：右下角小卡 ----------------
@@ -170,7 +252,7 @@
     card.setAttribute("aria-label", "新手導覽");
     card.innerHTML = `
       <p class="tour-ask-title"><i class="bi bi-signpost-split" aria-hidden="true"></i> 第一次來嗎？</p>
-      <p class="tour-ask-text">花 30 秒看看圖書館怎麼用。</p>
+      <p class="tour-ask-text">花 1 分鐘快速上手圖書館、3D 書架與各項新功能。</p>
       <div class="tour-ask-actions">
         <button type="button" class="btn btn-sm tour-ask-yes">看導覽</button>
         <button type="button" class="btn btn-sm tour-ask-no">不用了</button>
@@ -180,7 +262,6 @@
     document.body.appendChild(card);
   }
 
-  /** 進主頁時判斷要不要自動開始／問訪客（每個分頁只做一次） */
   function maybeAutoStart() {
     if (!document.getElementById("bookmarkContainer")) return;
     let asked = false;
@@ -188,11 +269,10 @@
     if (asked || seenVersion() >= TOUR_VERSION) return;
     try { sessionStorage.setItem(ASKED_KEY, "1"); } catch (e) { }
     const u = readUser();
-    // 等主頁的書籤、動畫都畫好再開始，位置才準
     setTimeout(() => (u && u.token ? start(false) : showAskCard()), 1500);
   }
 
-  window.WebLibraryTour = { start, version: TOUR_VERSION };
+  window.WebLibraryTour = { start, startAcgTour, version: TOUR_VERSION };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maybeAutoStart);
   else maybeAutoStart();

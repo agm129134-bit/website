@@ -182,9 +182,13 @@ async function handleRulesRoute(req, res) {
         return sendJson(res, 405, { ok: false, error: '僅支援 GET 方法' }, { Allow: 'GET, OPTIONS' });
     }
 
-    // --- 端點 1：GET /api/rules/catalog ---
+    // --- 端點 1：GET /api/rules/catalog（支援 ?refresh=1 強制重抓以檢查新版本） ---
     if (pathname === '/api/rules/catalog') {
         try {
+            const urlObj = new URL(req.url, 'http://localhost');
+            if (urlObj.searchParams.get('refresh') === '1') {
+                catalogCache = null;
+            }
             const catalog = await getCatalogData();
             return sendJson(res, 200, catalog.items);
         } catch (err) {

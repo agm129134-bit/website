@@ -193,7 +193,20 @@
     if (!current.article) {
       showSkeleton();
       try {
-        current.article = await api("/api/reader/extract", current.url);
+        // 階段 6（第 13c 項）：與 reading-desk.js 共用 /api/reader/extract 前端快取
+        const sharedCache = (window.__wlExtractJsonCache = window.__wlExtractJsonCache || new Map());
+        if (sharedCache.has(current.url)) {
+          current.article = sharedCache.get(current.url);
+        } else {
+          current.article = await api("/api/reader/extract", current.url);
+          if (current.article && current.article.ok) {
+            if (sharedCache.size >= 100) {
+              const oldest = sharedCache.keys().next().value;
+              if (oldest !== undefined) sharedCache.delete(oldest);
+            }
+            sharedCache.set(current.url, current.article);
+          }
+        }
       } catch (e) {
         if (myToken !== loadToken) return;
         showNotice("bi-exclamation-triangle", e.message);
