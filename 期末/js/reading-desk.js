@@ -753,14 +753,20 @@
     cover.setAttribute("aria-hidden", "true");
     cover.appendChild(createEl("i", `bi ${kind.icon}`));
     const coverUrl = safeCoverSrc(pick.cover);
+    // 沒有封面（或封面載入失敗）改用小圖示＋標題並排的精簡版，不留一大塊空框
     if (coverUrl) {
       const img = document.createElement("img");
       img.alt = "";
       img.loading = "lazy";
       img.referrerPolicy = "no-referrer";
-      img.addEventListener("error", () => img.remove());
+      img.addEventListener("error", () => {
+        img.remove();
+        card.classList.add("no-cover");
+      });
       img.src = coverUrl;
       cover.appendChild(img);
+    } else {
+      card.classList.add("no-cover");
     }
 
     const body = createEl("span", "desk-pick-body");

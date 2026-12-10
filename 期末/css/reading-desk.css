@@ -457,3 +457,21 @@
   --bs-btn-active-bg: var(--bg-hover);
   --bs-btn-active-color: var(--text-primary);
 }
+
+/* 有隨機推薦時，上方「閱覽檯空著」大圖示與標題就不重複顯示 */
+.reading-desk.has-recent .desk-empty,
+.reading-desk .desk-empty:has(+ .desk-pick:not(:empty)) {
+  display: none;
+}
+/* 沒有封面的書：小圖示＋文字並排，不留 16:9 空框 */
+.reading-desk .desk-pick-card.no-cover {
+  flex-direction: row;
+  align-items: center;
+}
+.reading-desk .desk-pick-card.no-cover .desk-pick-cover {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  aspect-ratio: auto;
+  font-size: 1.35rem;
+}
