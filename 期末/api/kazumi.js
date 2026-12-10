@@ -1596,7 +1596,26 @@ async function handleKazumiRoute(req, res) {
                     return sendJson(res, 200, { success: true, count: episodes.length, episodes });
                 }
                 if (action === 'play') {
-                    const result = await customRules.animePlay(body.rule, String(body.playUrl || ''));
+                    const playUrl = String(body.playUrl || '');
+                    // 階段 6 第 24 項：從 KazumiRules 匯入的 AGE／7sefun 走通用引擎拿不到直連，只能另開分頁；
+                    // 這兩站沿用本模組原本的專屬解析（AGE 深入 wuzhoupai 播放器取 Vurl、7sefun 解 player_aaaa 並經官方解析器解密），
+                    // 拿到 m3u8／mp4 直連就在站內播放，拿不到才退回通用引擎。
+                    let host = '';
+                    try { host = new URL(playUrl).hostname.toLowerCase(); } catch (_) {}
+                    const isAge = /(^|\.)agedm\./.test(host);
+                    const is7sefun = /(^|\.)7sefun\./.test(host);
+                    if (isAge || is7sefun) {
+                        await assertPublicUrl(playUrl);
+                        try {
+                            const special = isAge ? await crawlAgePlayer(playUrl) : await crawl7sefunPlayer(playUrl);
+                            if (special && special.isDirectStream && special.playerUrl) {
+                                return sendJson(res, 200, { success: true, playerUrl: special.playerUrl, isDirectStream: true, resolvedBy: isAge ? 'AGE' : '7sefun' });
+                            }
+                        } catch (e) {
+                            console.warn('[custom-play 專屬解析失敗，改用通用引擎]:', e.message);
+                        }
+                    }
+                    const result = await customRules.animePlay(body.rule, playUrl);
                     return sendJson(res, 200, { success: true, ...result });
                 }
                 return sendJson(res, 404, { success: false, error: '未知的自訂規則操作' });

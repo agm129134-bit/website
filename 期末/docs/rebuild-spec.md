@@ -351,6 +351,7 @@
 - **3D 面板與動態島**：3D 書頁／書塔 z-index 1045（低於 Bootstrap modal、高於導覽列），開著時動態島降到 1040。
 - **Bangumi Token 存伺服器**（`api/bangumi-token.js`）：AES-256-GCM（主金鑰 `AI_KEY_SECRET`，AAD＝帳號＋bangumi），存在 `ai.db` 該帳號的 `bangumi` 欄位（不進備份、刪帳號一併刪）；`/api/bangumi/token` GET／PUT（先向 Bangumi `/v0/me` 驗證）／DELETE，只回末四碼；前端送代號 `__server__`，所有 Bangumi 代理路由用 `resolveBgmToken` 換成真正的 Token；`/api/bangumi` 在 `AUTH_PREFIXES`，但 Bangumi 回 401 不當成本站登入失效。訪客或沒設主金鑰時只存 sessionStorage。
 - **KazumiRules API 模式規則**（`api/custom-rules.js`）：`searchMode: "api"` 用 `searchApiConfig`／`chapterApiConfig`（JSONPath 子集 `$`、`.key`、`[*]`、`[n]`；`delimited` 線路格式；`episodePage`），不需要 `searchURL`；正規化後的欄位叫 `searchApi`／`chapterApi`，前後端兩種名稱都收；前端匯入保留設定物件（≤8KB）。
+- **自訂規則播放 AGE／7sefun**（第 24 項）：`/api/kazumi/custom-play` 遇到 agedm／7sefun 網址先用內建專屬解析（AGE 深入 wuzhoupai 播放器取 `Vurl`、7sefun 解 `player_aaaa` 並經官方解析器解密），拿到 m3u8／mp4 直連就站內播放，失敗才退回通用引擎。
 - **新手導覽動手加規則**（`js/tour.js`）：ACG 導覽的 KazumiRules 那步改為「動手加規則」＋「跳過這段」，自動打開自訂來源規則視窗與倉庫清單，三步小導覽（勾選 → 匯入，偵測到「完成：新增」自動下一步 → 完成）後接回主導覽。
 
 ## 7. 安全規格（開放給別人用前必須具備）
