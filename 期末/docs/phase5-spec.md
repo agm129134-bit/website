@@ -41,3 +41,4 @@
 - 部署倉庫 README 補「用 Docker 在自己電腦部署」：clone → 複製 `.env.example` 成 `.env` → 填 `DOCKER_OWNER_USER`（自己的帳號名稱）、`AI_PROVIDERS` 加 `ollama`、`DOCKER_OLLAMA_BASE_URL=http://host.docker.internal:11434`、`AI_KEY_SECRET` → `docker compose up -d --build` → 註冊同名帳號就是站長。
 - 註明 Ollama 要允許容器連線（`OLLAMA_HOST=0.0.0.0`），以及 Render 版不能用本地 AI（連不到使用者電腦）。
 - 可考慮：第一次啟動時沒有任何帳號就提示「第一個註冊的帳號可設為站長」，或提供產生 `.env` 的小腳本，降低設定難度（實作前再和使用者確認）。
+- **（2026-12-11 使用者提出）部署時可設定站長帳號**：8090（`node server.js`）、Docker、Render 的部署選項都要能設定站長帳號（`OWNER_USER`），讓自架的人自己當站長、用本地 AI。做法候選（實作前和使用者確認）：(a) `.env.example`／`render.yaml` 與 README 清楚列出 `OWNER_USER`（8090 直接讀 `OWNER_USER`，Docker 用 `DOCKER_OWNER_USER`，Render 在後台填）；(b) 提供 `node scripts/setup-env.js` 互動產生 `.env`（站長帳號、`AI_KEY_SECRET`、Ollama 位址、VAPID）；(c) 第一次啟動且沒有站長時，在網站上提示設定方式。**Render 公開展示站**仍要提醒：重啟會清空帳號資料，設了站長名稱可能被搶註（第 2 節 Q6 的考量），建議站長名稱用別人猜不到的帳號。8095 目前尚未加入本地 AI 設定（使用者說之後再加）。
