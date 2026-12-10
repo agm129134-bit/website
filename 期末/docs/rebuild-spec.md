@@ -53,7 +53,7 @@
 |---|---|---|
 | 後端 | Node.js 原生 `http` + 模組化路由 `api/*.js` | 一開始用 Express，後來為了 Render/老師範例改來改去，**最終定案：原生 http**，入口 `server.js` |
 | 資料庫 | `nedb-promises`（NeDB） | 老師上課教的；取代早期的 `data/*.json`（資料庫維持 NeDB，不遷移） |
-| 套件依賴 | `nedb-promises`（可視需要新增依賴） | 不再限制「唯一依賴 nedb-promises」，有需要時可新增 npm 套件 |
+| 套件依賴 | `nedb-promises`（`^6.2.4`）、`@mozilla/readability`（`0.6.0`）、`linkedom`（`0.18.15`） | `@mozilla/readability` 與 `linkedom` 供 `api/reader.js` 抽取純文字正文（固定版本、不用 `^`） |
 | 密碼 | `crypto.scrypt` 加鹽雜湊 | |
 | 前端框架 | 原生 JS（非模組化，全域 `window.xxx` 函式）+ Bootstrap 5.3.3 | 若重建可拆模組，但功能與 DOM id 要對得上 |
 | 動畫 | GSAP 3.12.5 | 主頁、ACG、登入頁、書架、關於頁、輪播圖 |
@@ -83,7 +83,10 @@
 ├── api/
 │   ├── db.js              # NeDB 集合初始化、預設 guest／demo 帳號
 │   ├── auth.js            # token 發放、驗證（X-WL-Token）、撤銷
-│   ├── sync.js            # 帳號、書籤、書架、音樂、遊戲、自訂規則、Bangumi 代理、截圖上傳
+│   ├── sync.js            # 帳號、書籤、書架、音樂、遊戲、自訂規則、Bangumi 狀態/時間表快取/代理、截圖上傳
+│   ├── bookmarks-import.js # 書籤匯入解析（Netscape HTML / JSON）、網址去重合併與共用書籤清理
+│   ├── reader.js          # 站內開啟檢查（影片轉嵌入 / 標頭判斷）與純文字正文抽取＋非 AI 摘要
+│   ├── rules-catalog.js   # KazumiRules 規則目錄（6 小時快取）與單條規則下載驗證
 │   ├── kazumi.js          # 動畫搜尋/選集/播放解析、彈幕、串流代理、自訂規則
 │   ├── manga.js           # 漫畫搜尋/章節/圖片、圖片防盜鏈代理、自訂規則
 │   ├── novel.js           # 日本小說（syosetu、kakuyomu）、自訂規則
@@ -92,7 +95,7 @@
 │   ├── safe-fetch.js      # 對外抓取的 SSRF 防護（擋內網、IPv4 相容 IPv6、6to4、Teredo）
 │   ├── docker.js          # Docker 狀態與一鍵操作（只有 OWNER_USER 能用）
 │   └── game-defaults.js   # 遊戲專區預設卡片
-├── rules/AGE.json  rules/7sefun.json   # Kazumi 格式內建規則
+├── rules/AGE.json  rules/7sefun.json  rules/LICENSE-KazumiRules.txt   # Kazumi 格式內建規則與 MIT 授權檔
 ├── tampermonkey/web-library.user.js
 ├── images/  (kazumi_logo.png、tachimanga_logo.png、docker_logo.png)
 ├── data/    (*.db，不進 git)
@@ -105,9 +108,9 @@
 
 | 檔案 | 集合 | 主要欄位 |
 |---|---|---|
-| `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`createdAt` |
+| `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`tourSeen`（整數 0～1000，預設 0）、`studyPref`（`{ focusMin: 5–90［25］, shortMin: 1–30［5］, longMin: 5–60［15］, longEvery: 2–8［4］, noise: 'off'｜'white'｜'pink'｜'brown'［'off'］, volume: 0–100［40］}`）、`createdAt` |
 | `sessions.db` | 登入憑證 | `tokenHash`（只存雜湊）、`user`、`expiresAt`（30 天） |
-| `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（webpage / video / anime / manga / novel / resource / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`updatedAt` |
+| `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（web / video / anime / manga / other / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`lastVisited`（合法 ISO 時間字串或 `null`）、`updatedAt`（合法 ISO 時間字串或 `null`） |
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |
 | `music.db` | 音樂庫 | `user`、`tracks[]`（`id`、`title`、`artist`、`cover`、`src`、`duration` 秒） |
 | `games.db` | 遊戲專區 | `type: 'default' | 'user'`、`user`、卡片欄位（`title`、`url`、`badge`、`tags`、`desc`、`openInNewTab`） |
@@ -125,16 +128,20 @@
 | 路由 | 用途 |
 |---|---|
 | `GET/HEAD /api/health` | 健康檢查（給 UptimeRobot 監控用）；不需登入、不碰資料庫、不寫檔，固定回 200 與 `{"ok":true}` |
-| `POST /api/user/register`、`/login`、`/logout` | 註冊、登入（發 token，回傳使用者資料含 `palette`、`layoutPref`）、登出（撤銷 token） |
+| `POST /api/user/register`、`/login`、`/logout` | 註冊、登入（發 token，回傳使用者資料含 `palette`、`layoutPref`、`tourSeen`、`studyPref`）、登出（撤銷 token） |
 | `POST /api/user/reset-password` | 忘記密碼；只有 `ALLOW_PASSWORD_RESET=true` 才開放，否則一律回同一個 403 |
-| `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式、色系 `palette`［`oak`／`walnut`／`birch`／`classic`，預設 `classic`］、版面設定 `layoutPref`［`{ order, hidden }`，區塊 id 限 `^[a-z0-9-]{1,32}$`，各最多 30 項、序列化上限 4KB，預設皆空陣列］） |
+| `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式、色系 `palette`［`oak`／`walnut`／`birch`／`classic`，預設 `classic`］、版面設定 `layoutPref`［`{ order, hidden }`，區塊 id 限 `^[a-z0-9-]{1,32}$`，各最多 30 項、序列化上限 4KB，預設皆空陣列］、新手導覽進度 `tourSeen`［整數 0～1000，預設 0］、自習室偏好 `studyPref`［缺欄補預設，超範圍回 400］） |
 | `POST /api/user/delete`、`/api/user/clear` | 刪除帳號、清空資料 |
-| `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步；篡改猴寫入 |
+| `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步（保留合法 ISO `lastVisited` 與 `updatedAt`）；篡改猴寫入 |
+| `POST /api/bookmarks/import` | 書籤匯入（支援瀏覽器 Netscape HTML 與本站 JSON，內容上限 5MB、單次最多 3,000 筆、帳號總數上限 10,000 筆，網址僅驗 http/https 與不含帳密、允許 localhost／內網，分類正規化為 `web`／`video`／`anime`／`manga`／`other`／`note` 且預設依網域推斷為 `web`，依正規化網址去重並合併標籤；`mode:'merge'` 需登入，`mode:'preview'` 訪客可用且回傳清理後 `items`） |
 | `POST /api/bookmarks/screenshot`、`GET /api/bookmarks/screenshot/:id` | 篡改猴截圖 |
+| `GET /api/reader/check`、`GET /api/reader/extract` | 站內開啟檢查（YouTube／Bilibili 官方嵌入轉換、回應標頭 `X-Frame-Options`／CSP `frame-ancestors`／HTTP 混合內容判斷）與純文字正文抽取＋非 AI 摘要（免登入，同 IP 每分鐘限流 20 次，結果 LRU 快取 30 分鐘／200 筆） |
+| `GET /api/rules/catalog`、`GET /api/rules/catalog/:name` | 抓取 `Predidit/KazumiRules`（MIT）規則目錄（伺服器快取 6 小時）與單條規則驗證下載（`:name` 限 `^[A-Za-z0-9_-]{1,40}$` 且須在 index 內，驗證失敗回 422；伺服器不保存規則） |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
 | `GET/POST /api/user/custom-rules` | 自訂來源規則 |
+| `GET /api/bangumi/status`、`/calendar` | Bangumi 連線狀態探測（免登入，5 秒逾時，記憶體快取 60 秒）與每週放送時間表伺服器快取（6 小時新鮮；Bangumi 失效時回最後一份快取並標 `stale:true`，從未成功過回 503） |
 | `GET /api/bangumi/search`、`/me`、`/collection`、`/episodes` | Bangumi 代理與雙向同步 |
 | `GET /api/kazumi/search`、`/resolve`、`/rules`、`/rule-search`、`/rule-episodes`、`/rule-play`、`/stream-proxy`、`/danmaku`、`/bilibili-playurl`、`/api/kazumi/custom-*` | 動畫 |
 | `GET /api/manga/search`、`/chapters`、`/pages`、`/proxy`、`/api/manga/custom-*` | 漫畫 |
@@ -256,15 +263,16 @@
 ## 7. 安全規格（開放給別人用前必須具備）
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
-2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次。
+2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次；站內開啟檢查與閱讀模式（`/api/reader/check`、`/api/reader/extract`）開放訪客使用，但同 IP 每分鐘限制 20 次（超過回 429）。
 3. XSS：所有 `innerHTML` 插入的變數用 `escapeHtml()`；`onclick` 字串參數用 `jsArg()`（`JSON.stringify` + escapeHtml）；頭像只收預設 id 或 `data:image`；匯入資料前後端都做型別轉換、只收 http(s) 網址。
-4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js` 與 `kazumi.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo。
-5. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
-6. 標頭：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`。
-7. 404 頁面跳脫網址（防反射型 XSS）。
-8. 靜態檔白名單（見第 5 節）。
-9. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。
-10. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.global.prod.js）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
+4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js` 與 `rules-catalog.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
+5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
+6. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
+7. 標頭：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`。
+8. 404 頁面跳脫網址（防反射型 XSS）。
+9. 靜態檔白名單（見第 5 節）。
+10. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。
+11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.global.prod.js）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
 
 ---
 

@@ -3,7 +3,8 @@
 //  1. 靜態檔案：瀏覽器要的 html / css / js / 圖片，由下面的 createServer 直接從硬碟讀出來回傳
 //     （只開放白名單資料夾，data/、api/、server.js 本身不會被下載到）。
 //  2. API 路由：網址以 /api/xxx 開頭的請求，不自己處理，而是依 API_ROUTES 表轉給 api/ 資料夾裡
-//     對應的模組（kazumi=動漫、manga=條漫、novel=小說、sync=同步/書籤/音樂、docker=容器管理）。
+//     對應的模組（kazumi=動漫、manga=條漫、novel=小說、sync=同步/書籤/音樂/Bangumi、
+//     reader=站內開啟與閱讀模式、rules=KazumiRules 規則目錄、docker=容器管理）。
 //  3. 啟動流程：讀 .env -> 載入各 API 模組 -> 建立 server -> listen 監聽埠號
 //     -> 成功就印網址並自動開瀏覽器；若埠號被佔用就自動 +1 換下一個埠。
 // 資料儲存在 data/（由 api/db.js 管理），機密設定（密碼、金鑰）放 .env，不寫在程式碼裡。
@@ -27,6 +28,8 @@ const { handleMangaRoute } = require('./api/manga');
 const { handleNovelRoute } = require('./api/novel');
 const { handleSyncRoute } = require('./api/sync');
 const { handleDockerRoute } = require('./api/docker');
+const { handleReaderRoute } = require('./api/reader');
+const { handleRulesRoute } = require('./api/rules-catalog');
 
 // PORT 優先吃環境變數（Docker / 雲端平台會設定），沒有就用 8090。
 // 期末專案使用 8090 端口（避開 8000、3000 與課堂的 8080，避免端口衝突）
@@ -93,6 +96,8 @@ const API_ROUTES = [
     [['/api/novel'], handleNovelRoute],   // Legado 沉浸小說
     // 跨裝置同步、Bangumi 雙向同步、音樂庫與 Tampermonkey 收藏
     [['/api/bookmarks', '/api/user', '/api/bookshelf', '/api/bangumi', '/api/music'], handleSyncRoute],
+    [['/api/reader'], handleReaderRoute], // 站內開啟檢查與純文字閱讀模式（A1/A2）
+    [['/api/rules'], handleRulesRoute],   // KazumiRules 規則目錄與一鍵匯入（A4）
     [['/api/docker'], handleDockerRoute]  // 容器管理與一鍵部署
 ];
 

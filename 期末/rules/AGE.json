@@ -3,6 +3,8 @@
   "type": "anime",
   "name": "AGE動漫",
   "version": "1.5",
+  "source": "https://github.com/Predidit/KazumiRules",
+  "license": "MIT (Copyright (c) 2024 Predidit，詳見 rules/LICENSE-KazumiRules.txt)",
   "description": "經典老牌動漫站，資源最齊全（長篇番劇、新番焦點）",
   "baseURL": "https://www.agedm.io/",
   "searchURL": "https://www.agedm.io/search?query=@keyword",
