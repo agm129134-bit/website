@@ -9,10 +9,10 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 // 只接受本站相對路徑，避免推播內容把使用者帶去外部網站
 function safeLocalUrl(raw) {
   try {
-    const u = new URL(String(raw || "/"), self.location.origin);
-    return u.origin === self.location.origin ? u.href : self.location.origin + "/";
+    const u = new URL(String(raw || "/index.html"), self.location.origin);
+    return u.origin === self.location.origin ? u.href : self.location.origin + "/index.html";
   } catch (e) {
-    return self.location.origin + "/";
+    return self.location.origin + "/index.html";
   }
 }
 
@@ -39,14 +39,14 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || self.location.origin + "/";
+  const target = (event.notification.data && event.notification.data.url) || self.location.origin + "/index.html";
   event.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       // 已經開著本站主頁就聚焦它並請它處理（不重新載入）；否則開新視窗
       for (const c of wins) {
         const path = new URL(c.url).pathname;
-        if (path === "/" || path.endsWith("/index.html")) {
+        if (path.endsWith("/index.html")) { // 根目錄 / 是登入頁，不算主頁
           await c.focus();
           c.postMessage({ type: "wl-push-open", url: target });
           return;

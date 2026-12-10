@@ -208,7 +208,7 @@ async function sendArrivalPush(user, entries) {
         title: title.slice(0, 120),
         body: body.slice(0, 200),
         tag: 'wl-arrivals',
-        url: `/?push=arrivals${ntf}`
+        url: `/index.html?push=arrivals${ntf}`
     });
 }
 
@@ -285,7 +285,7 @@ async function handlePushRoute(req, res) {
                 title: '測試推播',
                 body: '收到這則通知，代表這台裝置的推播已經設定好了。',
                 tag: 'wl-test',
-                url: '/?push=arrivals'
+                url: '/index.html?push=arrivals'
             }, body && body.id ? String(body.id) : null);
             if (!summary.total) return sendJson(res, 404, { ok: false, error: '找不到已登記的裝置' });
             return sendJson(res, 200, { ok: true, ...summary });

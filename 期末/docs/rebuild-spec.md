@@ -321,7 +321,7 @@
 ### 6.18 Web Push 推播通知（階段 4，`js/push.js`、`sw.js`，規格 `docs/phase4-spec.md`）
 - **推播來源**只有新書到館：`api/subscriptions.js` 的背景排程（`ENABLE_SCHEDULER=true`）每位使用者掃完一輪後，把這輪新增的站內通知**合併成一則**推播（1 筆顯示作品標題＋副標；多筆顯示「新書到館：N 筆更新」＋前 2 個標題；`tag: wl-arrivals` 讓新的取代舊的）。手動「立即檢查」不推播。開了「鎖定畫面隱藏內容」只推「有 N 筆新的更新」。推播失敗不影響站內通知。
 - **送出**：每台裝置用 RFC 8291 加密（每次新的臨時 ECDH 金鑰與 salt），帶 VAPID `Authorization: vapid t=…, k=…`（ES256，`aud`＝endpoint origin，12 小時有效）、`TTL: 86400`、`Urgency: normal`，經 `safeFetchText`（`maxRedirects: 0`、逾時 10 秒）。推播服務回 404／410 就刪除該裝置，連續失敗 5 次也刪除。
-- **Service Worker** `sw.js` 放根目錄（`server.js` 靜態白名單單獨放行、回 `Cache-Control: no-cache`），只處理 `push`／`notificationclick`，不做離線快取也不攔截請求。點通知：已有主頁分頁就聚焦並 `postMessage`，否則開 `/?push=arrivals[&ntf=<通知 id>]`；網址只接受本站。主頁收到後把單筆通知標為已讀、重新整理鈴鐺並捲到「新書到館」，再用 `history.replaceState` 拿掉參數。
+- **Service Worker** `sw.js` 放根目錄（`server.js` 靜態白名單單獨放行、回 `Cache-Control: no-cache`），只處理 `push`／`notificationclick`，不做離線快取也不攔截請求。點通知：已有主頁分頁就聚焦並 `postMessage`，否則開 `/index.html?push=arrivals[&ntf=<通知 id>]`（根目錄 `/` 是登入頁，轉址時會丟掉參數）；網址只接受本站。主頁收到後把單筆通知標為已讀、重新整理鈴鐺並捲到「新書到館」，再用 `history.replaceState` 拿掉參數。
 - **權限介面**：通知鈴鐺浮層在「尚未開啟」時於頁尾上方顯示「在這台裝置開啟推播」；訂閱資料夾視窗底部「推播通知」區塊有本裝置開關、傳送測試推播、鎖定畫面隱藏內容開關、已登記裝置清單（可個別移除）。**只有使用者按按鈕才呼叫 `Notification.requestPermission()`**。狀態提示分：非安全環境（區網 IP 的 http）、瀏覽器不支援（含 iPhone／iPad，未做 manifest）、訪客、站台未開啟、權限被封鎖（教使用者從網址列重新允許）、未開啟、已開啟。
 - **帳號切換**：`js/push.js` 包住 `window.logoutUser`，登出時移除本裝置並取消瀏覽器端訂閱；每次載入也會檢查瀏覽器的訂閱是否屬於目前帳號，不是（換帳號或伺服器資料被清空）就取消瀏覽器端訂閱，讓使用者自己重新開啟。
 - 前端登入 token：`js/app.js` 的 `AUTH_PREFIXES` 含 `/api/push`。樣式在 `css/push.css`（只用色系變數）。
