@@ -33,3 +33,11 @@
 4. 部署後驗證：`/api/health`、登入註冊、書籤、ACG、學習站、公開書架、AI 摘要（你的 key）、Web Push（手機實測）、manifest 與加到主畫面。
 5. UptimeRobot：HTTP(s) 監控、5 分鐘間隔、網址 `https://<服務名稱>.onrender.com/api/health`。
 6. 更新 `docs/rebuild-spec.md` 第 8 節（部署）、`README.md`、交接檔。
+
+## 4. 之後要加：自架 Docker 版（2026-12-11，使用者提出）
+
+讓別人從公開倉庫用 Docker 部署在自己電腦時，**自己就是站長、可以用自己電腦上的本地 AI（Ollama）**。8095 目前先不改（使用者說之後再加）。
+
+- 部署倉庫 README 補「用 Docker 在自己電腦部署」：clone → 複製 `.env.example` 成 `.env` → 填 `DOCKER_OWNER_USER`（自己的帳號名稱）、`AI_PROVIDERS` 加 `ollama`、`DOCKER_OLLAMA_BASE_URL=http://host.docker.internal:11434`、`AI_KEY_SECRET` → `docker compose up -d --build` → 註冊同名帳號就是站長。
+- 註明 Ollama 要允許容器連線（`OLLAMA_HOST=0.0.0.0`），以及 Render 版不能用本地 AI（連不到使用者電腦）。
+- 可考慮：第一次啟動時沒有任何帳號就提示「第一個註冊的帳號可設為站長」，或提供產生 `.env` 的小腳本，降低設定難度（實作前再和使用者確認）。
