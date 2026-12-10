@@ -709,6 +709,7 @@ module.exports = {
     parseSummaryOutput,
     encryptKey,
     decryptKey,
+    readSecret, // 階段 6 第 23 項：Bangumi Token 加密共用同一把主金鑰
     callProvider,
     __setTransportForTests
 };

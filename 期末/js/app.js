@@ -42,7 +42,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi/wish", "/api/push"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi", "/api/push"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 
@@ -61,7 +61,8 @@ function getAuthToken() {
     headers.set("X-WL-Token", token);
     return nativeFetch(input, { ...(init || {}), headers }).then((res) => {
       // 帶了 token 卻被拒 = 登入已失效（過期、在別處改了密碼或帳號已刪除）→ 請使用者重新登入
-      if (res.status === 401 && !expiredHandled && !url.pathname.startsWith("/api/user/logout")) {
+      // /api/bangumi 是代理：401 可能是 Bangumi 那邊的 Token 失效，不是本站登入失效，所以不在這裡登出
+      if (res.status === 401 && !expiredHandled && !url.pathname.startsWith("/api/user/logout") && !url.pathname.startsWith("/api/bangumi")) {
         expiredHandled = true;
         sessionStorage.removeItem("currentUser");
         localStorage.removeItem("rememberedUser");
@@ -883,17 +884,74 @@ window.toggleTokenVisibility = function (inputId, btnEl) {
 // Bangumi 的 Access Token（個人授權令牌）存在 sessionStorage 的 bangumi_access_token，
 // 用 sessionStorage 而不是 localStorage，是為了關掉分頁後令牌就消失，降低外洩風險。
 // 以下四個小函式是 token 與「衝突時以誰為準」(bangumi_conflict_priority，預設 bangumi) 的讀寫。
+// 階段 6 第 23 項：登入帳號的 Token 加密存在伺服器（/api/bangumi/token），瀏覽器只記「這個帳號已存」的旗標；
+// 呼叫 Bangumi 代理時送 "__server__" 代號，由伺服器解密換成真正的 Token。訪客或伺服器不能存時才把明文放 sessionStorage。
+const BGM_SERVER_TOKEN = "__server__";
+function bgmCurrentUser() {
+  try {
+    const u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+    return u && u.token ? String(u.username || u.user || u.id || "") || "?" : "";
+  } catch (e) {
+    return "";
+  }
+}
+
 window.getBangumiToken = function () {
-  return sessionStorage.getItem("bangumi_access_token") || "";
+  const plain = sessionStorage.getItem("bangumi_access_token");
+  if (plain) return plain;
+  const owner = sessionStorage.getItem("bangumi_server_token");
+  return owner && owner === bgmCurrentUser() ? BGM_SERVER_TOKEN : "";
 };
 
+// 回傳 Promise<boolean>：true＝已存到伺服器
 window.setBangumiToken = function (token) {
-  if (token && token.trim()) {
-    sessionStorage.setItem("bangumi_access_token", token.trim());
-  } else {
+  const t = String(token || "").trim();
+  const user = bgmCurrentUser();
+  if (t === BGM_SERVER_TOKEN) return Promise.resolve(true);
+  if (!t) {
     sessionStorage.removeItem("bangumi_access_token");
+    sessionStorage.removeItem("bangumi_server_token");
+    sessionStorage.removeItem("bangumi_server_last4");
+    if (user) fetch("/api/bangumi/token", { method: "DELETE" }).catch(() => {});
+    return Promise.resolve(false);
   }
+  sessionStorage.setItem("bangumi_access_token", t); // 先暫存，伺服器存好再刪掉明文
+  if (!user) return Promise.resolve(false);
+  return fetch("/api/bangumi/token", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: t }),
+  })
+    .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (ok && d && d.success && d.hasToken) {
+        sessionStorage.setItem("bangumi_server_token", user);
+        sessionStorage.setItem("bangumi_server_last4", d.last4 || "");
+        sessionStorage.removeItem("bangumi_access_token");
+        return true;
+      }
+      return false;
+    })
+    .catch(() => false);
 };
+
+// 載入頁面時問伺服器這個帳號有沒有存 Token（只回末四碼）
+window.syncBangumiTokenStatus = async function () {
+  const user = bgmCurrentUser();
+  if (!user) return;
+  try {
+    const r = await fetch("/api/bangumi/token");
+    const d = await r.json();
+    if (r.ok && d.success && d.hasToken) {
+      sessionStorage.setItem("bangumi_server_token", user);
+      sessionStorage.setItem("bangumi_server_last4", d.last4 || "");
+    } else if (r.ok) {
+      sessionStorage.removeItem("bangumi_server_token");
+      sessionStorage.removeItem("bangumi_server_last4");
+    }
+  } catch (e) {}
+};
+document.addEventListener("DOMContentLoaded", () => { window.syncBangumiTokenStatus(); });
 
 window.saveBgmPriority = function (val) {
   sessionStorage.setItem("bangumi_conflict_priority", val || "bangumi");
@@ -912,7 +970,7 @@ window.verifyBangumiToken = async function () {
   const statusBox = document.getElementById("bgmTokenStatus");
   const verifyBtn = document.getElementById("btnVerifyBgmToken");
   const usernameInput = document.getElementById("bgmUsernameInput");
-  const token = tokenInput ? tokenInput.value.trim() : "";
+  const token = (tokenInput ? tokenInput.value.trim() : "") || (window.getBangumiToken() === BGM_SERVER_TOKEN ? BGM_SERVER_TOKEN : "");
 
   if (!token) {
     if (statusBox) {
@@ -954,7 +1012,11 @@ window.verifyBangumiToken = async function () {
 
     if (res.ok && result.success && result.user) {
       const user = result.user;
-      window.setBangumiToken(token);
+      const savedOnServer = await window.setBangumiToken(token);
+      if (tokenInput && savedOnServer) {
+        tokenInput.value = "";
+        tokenInput.placeholder = `已加密存在伺服器（末四碼 ${sessionStorage.getItem("bangumi_server_last4") || "****"}），要更換再貼新的`;
+      }
       const displayName = user.nickname || user.username || "Bangumi 用戶";
       const uidStr = user.username || user.id || "";
 
@@ -12892,9 +12954,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const tokenInput = document.getElementById("bgmTokenInput");
 
       if (tokenInput) {
-        tokenInput.value = window.getBangumiToken
-          ? window.getBangumiToken()
-          : "";
+        const tk = window.getBangumiToken ? window.getBangumiToken() : "";
+        tokenInput.value = tk === BGM_SERVER_TOKEN ? "" : tk;
+        tokenInput.placeholder = tk === BGM_SERVER_TOKEN
+          ? `已加密存在伺服器（末四碼 ${sessionStorage.getItem("bangumi_server_last4") || "****"}），要更換再貼新的`
+          : "貼上 Bangumi Access Token (可選)";
       }
 
       const priority = window.getBgmPriority

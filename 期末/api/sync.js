@@ -58,6 +58,17 @@ const { createSession, getSessionUser, revokeRequestSession, revokeUserSessions 
 // 刪除帳號時一併清掉該帳號的內容包與預設包開關（階段 3A）
 const { deleteUserPacks } = require('./packs');
 const { deleteUserAi } = require('./ai');
+const { SERVER_TOKEN: BGM_SERVER_TOKEN, loadBangumiToken, getBangumiTokenStatus, saveBangumiToken, deleteBangumiToken } = require('./bangumi-token');
+
+// 階段 6 第 23 項：前端帶 BGM_SERVER_TOKEN（"__server__"）代表「用我存在伺服器的 Token」，
+// 這裡依登入身分解密換成真正的 Token；其他非空字串照舊當成使用者直接提供的 Token（訪客）。
+async function resolveBgmToken(req, raw) {
+    const t = String(raw || '').trim();
+    if (t && t !== BGM_SERVER_TOKEN) return t;
+    if (t !== BGM_SERVER_TOKEN) return '';
+    const user = await getSessionUser(req);
+    return user ? await loadBangumiToken(user) : '';
+}
 const { deleteUserPush } = require('./push');
 
 // sendJson：統一的 JSON 回應函式。參數：res 回應物件、statusCode 狀態碼、payload 要回傳的物件。
@@ -1791,9 +1802,39 @@ async function handleSyncRoute(req, res) {
         }
         // POST /api/bangumi/me —— 驗證 Token 是否有效。body：{ token }。成功回傳 Bangumi 使用者資料；失敗原樣回傳官方狀態碼。
         // A. 驗證使用者 Access Token /api/bangumi/me
+        // 階段 6 第 23 項：/api/bangumi/token —— 登入帳號把 Bangumi Token 加密存在伺服器（只回末四碼）
+        //   GET：狀態｜PUT { token }：先向 Bangumi /v0/me 驗證再加密儲存｜DELETE：刪除
+        else if (pathname === '/api/bangumi/token') {
+            const sessionUser = await getSessionUser(req);
+            if (!sessionUser) return sendJson(res, 401, { success: false, error: '請先登入帳號，Token 才能存在伺服器' });
+            if (req.method === 'GET') {
+                return sendJson(res, 200, { success: true, ...(await getBangumiTokenStatus(sessionUser)) });
+            }
+            if (req.method === 'DELETE') {
+                await deleteBangumiToken(sessionUser);
+                return sendJson(res, 200, { success: true, hasToken: false });
+            }
+            if (req.method === 'PUT') {
+                const body = await parseRequestBody(req);
+                const token = String(body.token || '').trim();
+                if (!/^[\x21-\x7e]{8,200}$/.test(token) || token === BGM_SERVER_TOKEN) {
+                    return sendJson(res, 400, { success: false, error: 'Token 格式不正確' });
+                }
+                const status = await getBangumiTokenStatus(sessionUser);
+                if (!status.canStore) return sendJson(res, 503, { success: false, error: '站長尚未設定加密主金鑰（AI_KEY_SECRET），Token 只能暫存在這個分頁' });
+                const check = await forwardToBangumi('/v0/me', 'GET', token);
+                if (check.statusCode !== 200) {
+                    return sendJson(res, 400, { success: false, error: 'Bangumi 驗證失敗，Token 無效或已過期' });
+                }
+                const bgmUser = (check.data && (check.data.username || check.data.id)) || '';
+                await saveBangumiToken(sessionUser, token, bgmUser);
+                return sendJson(res, 200, { success: true, ...(await getBangumiTokenStatus(sessionUser)), user: check.data });
+            }
+            return sendJson(res, 405, { success: false, error: '不支援的方法' });
+        }
         else if (pathname === '/api/bangumi/me' && req.method === 'POST') {
             const body = await parseRequestBody(req);
-            const token = (body.token || '').trim();
+            const token = await resolveBgmToken(req, body.token);
             if (!token) return sendJson(res, 400, { success: false, error: '請提供 Bangumi Access Token' });
 
             const result = await forwardToBangumi('/v0/me', 'GET', token);
@@ -1808,7 +1849,7 @@ async function handleSyncRoute(req, res) {
         // B. 變更收藏狀態 /api/bangumi/collection (想看/看過/在看/擱置/拋棄)
         else if (pathname === '/api/bangumi/collection' && req.method === 'POST') {
             const body = await parseRequestBody(req);
-            const token = (body.token || '').trim();
+            const token = await resolveBgmToken(req, body.token);
             const subjectId = String(body.subjectId ?? '').trim();
             const statusType = parseInt(body.type || '3', 10);
             const rating = body.rating ? parseInt(body.rating, 10) : undefined;
@@ -1836,7 +1877,7 @@ async function handleSyncRoute(req, res) {
         // GET /api/bangumi/collection?subjectId= —— 查詢某作品的收藏狀態。官方回 404 代表「還沒收藏」，這不算錯誤，轉成 type:0 讓前端好處理。
         // B-2. 查詢指定作品的收藏狀態 /api/bangumi/collection?subjectId=... (GET)
         else if (pathname === '/api/bangumi/collection' && req.method === 'GET') {
-            const token = (query.token || (req.headers['authorization'] || '').replace('Bearer ', '')).trim();
+            const token = await resolveBgmToken(req, query.token || (req.headers['authorization'] || '').replace('Bearer ', ''));
             const subjectId = String(query.subjectId || '').trim();
             let username = (query.username || '').trim();
 
@@ -1867,7 +1908,7 @@ async function handleSyncRoute(req, res) {
         // GET /api/bangumi/search?q=&type= —— 搜尋作品。官方回傳格式可能是 {list:[]} 或直接陣列，這裡兩種都接，再統一包成 data.data。
         // B-3. 關鍵字搜尋作品取得 Bangumi Subject /api/bangumi/search?q=...&type=... (GET)
         else if (pathname === '/api/bangumi/search' && req.method === 'GET') {
-            const token = (query.token || (req.headers['authorization'] || '').replace('Bearer ', '')).trim();
+            const token = await resolveBgmToken(req, query.token || (req.headers['authorization'] || '').replace('Bearer ', ''));
             const q = query.q || '';
             const type = query.type || '2';
             if (!q) return sendJson(res, 400, { success: false, error: '缺少關鍵字 q' });
@@ -1893,7 +1934,7 @@ async function handleSyncRoute(req, res) {
         // C. 更新追番 / 閱讀集數進度 /api/bangumi/episodes
         else if (pathname === '/api/bangumi/episodes' && req.method === 'POST') {
             const body = await parseRequestBody(req);
-            const token = (body.token || '').trim();
+            const token = await resolveBgmToken(req, body.token);
             const subjectId = String(body.subjectId ?? '').trim();
             const episodeId = body.episodeId !== undefined && body.episodeId !== null && String(body.episodeId).trim() !== ''
                 ? String(body.episodeId).trim()
@@ -1929,9 +1970,9 @@ async function handleSyncRoute(req, res) {
                 return sendJson(res, 401, { ok: false, error: '請先登入帳號後再檢視動畫盒' });
             }
             const authHeader = String(req.headers['authorization'] || '').trim();
-            const bgmToken = authHeader.toLowerCase().startsWith('bearer ')
+            const bgmToken = await resolveBgmToken(req, authHeader.toLowerCase().startsWith('bearer ')
                 ? authHeader.slice(7).trim()
-                : '';
+                : '');
             if (!bgmToken) {
                 return sendJson(res, 200, {
                     ok: true,
