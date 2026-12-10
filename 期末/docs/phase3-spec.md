@@ -119,3 +119,10 @@
    - `GET /api/public-shelf/:code`（新增 `api/public-shelf.js`，免登入）：`enabled` 為真才回；項目＝`(categories[分類] 為真且 publicOverride !== 'hide') 或 publicOverride === 'show'`，排除 `note`；只回 `title`、`url`、`cover`、`category`、`tags`、暱稱（不回帳號名稱）與更新時間；最多 500 筆；同 IP 每分鐘 30 次。
 4. **前端（3A 只做最小部分）**：書籤操作列（`buildBookmarkActionsHtml`）加「稍後閱讀」切換鈕（再按一次＝「讀完了」，清掉 `readLater`），訪客存 sessionStorage 照舊；完整帳號備份／還原加入自己的內容包（`/api/packs` 的 `mine`，還原時逐包 `POST /api/packs/import { json }`，舊備份沒有此欄不報錯）。主題書架、公開書架頁面與學習站介面在 3D 做。
 5. 合併 agy 分支後：`server.js` 加公開書架路由、`/api/user/delete` 呼叫 `deleteUserPacks`；更新 `docs/rebuild-spec.md`（第 3、4、5、6、7 節）。
+6. **實作時補定的細節**（2026-12-10，使用者：「照這樣定案」）：
+   - 公開書架的暱稱沒填、或與帳號名稱相同（不分大小寫）時，一律顯示「匿名書架」，避免洩漏帳號。
+   - 關閉公開後再開啟沿用原代碼；要讓舊連結失效須按「重新產生」（與內容包「改回私人就清掉代碼」不同）。
+   - 個人資料 API 的 `publicShelf` 只收 `enabled`、`categories`，代碼一律由伺服器產生；完整備份不存代碼，還原時若為開啟狀態會產生新代碼。
+   - 還原完整備份時，內容包是「另外新增」成新的私人包，不取代現有的包（同一份備份還原兩次會重複；確認視窗會註明）。
+   - 主題書架圖示白名單 16 個：`bi-bookshelf`（預設）、`bi-bookmark-star`、`bi-book`、`bi-journal-text`、`bi-stars`、`bi-heart`、`bi-lightning`、`bi-collection-play`、`bi-tv`、`bi-globe2`、`bi-code-slash`、`bi-music-note-beamed`、`bi-controller`、`bi-palette`、`bi-mortarboard`、`bi-folder2`。
+   - 公開書架的封面除 http/https 網址外，也接受本站截圖路徑 `/api/bookmarks/screenshot/<32 位 hex>.(jpg|png|webp)`（該路徑本來就免登入可讀）；其他值清成空字串。
