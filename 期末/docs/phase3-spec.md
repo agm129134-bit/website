@@ -359,3 +359,62 @@ window.openShelfBook(id);    // 把那本書放上閱覽檯（現有的 openShel
 | Q24 | 動畫盒的 Bangumi「想看」後端 API 與未登入／無年份處理 | `api/sync.js` 新增 `GET /api/bangumi/wish`（登入限定，加入 `AUTH_PREFIXES`），用已綁定 token 撈想看清單（上限 200 筆）並依帳號快取 1 小時；無年份歸入「年份未定」DVD 盒；未登入／未綁定／掛掉各自顯示對應提示 | 不限登入，讓訪客輸入 Bangumi 帳號名稱查公開想看清單 |
 | Q25 | three.js 本地 vendor 打包方式 | 下載固定穩定版 `three.module.min.js`（單檔放入 `js/vendor/`，版本與 MIT 授權寫入 `js/vendor/LICENSES`），拖曳旋轉、縮放與補間自己寫輕量版 | 一併放入 `OrbitControls.js` 並改寫內部匯入路徑 |
 
+---
+
+## 7. 3D 實作規格：Vue 學習站、主題書架抽屜、公開書架頁與預設包後台
+
+> 狀態：**第 7.5 節 Q26～Q30 已決議（2026-12-10，使用者：「照『建議』做，Q27 用另一個選項」）**。
+> 分支：`agy/phase3d-pages`（從 `main` 切出；與另一對話的階段 4 Web Push 並行）。
+> 依據：第 1 節（內容包、預設包、學習站、公開書架）、第 2 節 Q2／Q4／Q7／Q8、第 4 節 3A 後端規格。
+
+### 7.1 Vue 學習站與預設包後台（`learn.html` ＋ `js/learn.js`）
+
+- **頁面與主題**：獨立頁面 `learn.html`，載入 `css/vendor/bootstrap.min.css`、`css/vendor/bootstrap-icons.min.css`、`css/style.css`、`css/phase3d.css`、`js/vendor/bootstrap.bundle.min.js`、`js/vendor/vue.global.prod.js`、`js/site-viewer.js`、`js/learn.js`。讀取與主頁相同的色系與深淺色偏好，提供導覽列返回主頁（`index.html`）與前往 ACG（`acg.html`）。
+- **認證與 API**：前端透過 `X-WL-Token`（讀自 `sessionStorage`／登入狀態）呼叫既有 `/api/packs/*` API，所有權限由後端判斷，前端不碰資料庫。
+- **左欄分組**：
+  1. **預設包（`system`）**：顯示預設包清單，登入者可透過開關呼叫 `POST /api/packs/system-prefs` 啟用／停用（預設關閉）；訪客唯讀預覽並提示登入後可自訂開關。
+  2. **我的包（`mine`）**：顯示登入者自己建立與匯入的內容包；提供「新增內容包」「從書籤勾選建包」「輸入分享碼匯入」「匯入 JSON 檔」按鈕。
+  3. **管理預設包（僅 `OWNER_USER`，Q30）**：啟動時嘗試呼叫 `GET /api/packs/admin/system`，僅回傳 200 時才顯示「管理預設包（站長）」分頁；提供編輯系統預設包名稱／說明／項目、儲存（`POST /api/packs/admin/system`，`version + 1`）、一鍵下載／複製「匯出成預設檔」（`GET /api/packs/admin/export-defaults`），並於頁頂明確標示「Render 重啟後會被設定檔覆蓋」。
+- **右欄內容與管理**：
+  - 顯示選中包的名稱、說明、版本、更新時間與項目卡片清單；點擊項目卡片優先呼叫 `window.SiteViewer.open()` 站內開啟（備援開新分頁）。
+  - 自己的包提供：編輯名稱／說明／項目（新增、修改、刪除、排序，上限 200 筆）、從現有書籤批次勾選匯入、公開分享開關與「重新產生分享碼」（`POST /api/packs/:id/share`，支援一鍵複製分享碼與分享連結 `learn.html?share=<代碼>`）、匯出 JSON（`GET /api/packs/:id/export`）、刪除包（`DELETE /api/packs/:id`）。
+  - 網址帶 `?share=<24 字元代碼>` 時，免登入透過 `GET /api/packs/shared/:code` 預覽該公開包，登入者可一鍵「複製到我的內容包」（`POST /api/packs/import`）。
+
+### 7.2 公開書架頁（`shelf.html` ＋ `js/shelf.js`）
+
+- 獨立輕量頁面 `shelf.html?c=<24 字元隨機碼>`，加入 `<meta name="robots" content="noindex,nofollow">`（Q4、Q29），不載入主頁 `app.js` 殼層，避免暴露登入與個人選單。
+- 啟動時讀取查詢參數 `c`，免登入呼叫 `GET /api/public-shelf/:code`：
+  - 200：頁首顯示暱稱（後端已自動處理「匿名書架」）、總筆數與更新時間；提供分類篩選（全部／網頁／影片／動漫／漫畫／其他，不含筆記）與關鍵字即時搜尋；卡片清單唯讀呈現標題、封面、網域與標籤，點擊開新分頁（`rel="noopener noreferrer"`）。
+  - 404／429／錯誤：顯示友善的空狀態／錯誤頁面（如「此公開書架不存在或已關閉」）。
+- 套用簡潔深淺色切換與既有 CSS 變數，四色系與 375／768／1440／1920 寬度均正常顯示。
+
+### 7.3 主頁主題書架左側抽屜與公開書架設定（`js/shelves.js` ＋ `index.html` ＋ `js/app.js`）
+
+- **主題書架左側抽屜（Q27，改採側邊欄抽屜）**：
+  - 主頁工具列右側（不佔工具列一排篩選列）新增一顆「主題書架」按鈕（開啟左側 Bootstrap Offcanvas `#themeShelvesOffcanvas`）；若目前正在篩選某個主題書架，工具列上方顯示精簡的「目前主題書架：XXX × 清除」徽章。
+  - 抽屜內容：
+    1. 「全部書籤」與各主題書架項目清單（圖示、名稱、目前含幾筆書籤），點擊即時篩選主頁書籤並關閉抽屜。
+    2. 登入者可管理書架（最多 30 個，存於 `POST /api/user/profile` 的 `themeShelves`；訪客存於 `sessionStorage`）：新增書架、改名、從 16 個白名單圖示選擇、上下調整順序、刪除，以及每個書架提供一鍵「匯出成內容包」（呼叫 `POST /api/packs` 將該書架目前書籤存成快照內容包，Q2）。
+  - 書籤編輯視窗（`#bookmarkModal`）加入「所屬主題書架」多選勾選清單與「公開書架覆寫」（跟隨類別預設／強制公開／強制隱藏）下拉選單，儲存時寫入書籤 `shelves` 與 `publicOverride`。
+- **公開書架設定視窗（Q28）**：
+  - 個人選單（`#userMenuBtn`）新增「公開書架設定」項目，開啟專屬 Bootstrap Modal（JS 動態建立）：
+    - 總開關（`enabled`）
+    - 5 個類別總開關（`web`／`video`／`anime`／`manga`／`other`），並註明「筆記（`note`）永遠不會公開」
+    - 分享連結欄位（`${location.origin}/shelf.html?c=${code}`）＋「複製連結」「前往預覽」「重新產生代碼（舊連結將立即失效）」按鈕，全部走 `POST /api/user/public-shelf`。
+
+### 7.4 導覽列整合與樣式
+
+- `index.html` 與 `acg.html` 導覽列新增「學習站」連結（連往 `learn.html`）。
+- 新增樣式表 `css/phase3d.css`（全部使用主題 CSS 變數，四色系 × 淺深色清晰可讀，375／768／1440／1920 不重疊）。
+
+### 7.5 已決議問題（2026-12-10：Q26／Q28／Q29／Q30 採「建議」，Q27 採「另一個選項」）
+
+| # | 問題 | 採納方案 |
+|---|---|---|
+| Q26 | `learn.html` 導覽方式與功能範圍 | 導覽列加「學習站」，以 Vue 3 做兩欄介面（左欄預設包／我的包／匯入包，右欄卡片與完整管理、從書籤勾選建包、分享與 JSON 匯出入） |
+| Q27 | 主題書架介面放哪裡、怎麼指派書籤 | **收進左側側邊欄抽屜（Offcanvas）篩選與管理**，不佔工具列一排；書籤編輯視窗內勾選所屬主題書架 |
+| Q28 | 公開書架設定入口與單項覆寫介面 | 個人選單新增「公開書架設定」獨立視窗；書籤編輯視窗加入「公開書架覆寫」選項 |
+| Q29 | `shelf.html` 公開書架頁的外觀與篩選功能 | 獨立輕量頁 `shelf.html?c=<代碼>`（`noindex`），免登入讀 `/api/public-shelf/:code`，提供分類篩選與搜尋 |
+| Q30 | 預設包後台（僅 `OWNER_USER`）的入口位置 | 整合在 `learn.html` 左欄最下方（僅 `OWNER_USER` 驗證通過才顯示），支援編輯與「匯出成預設檔」 |
+
+

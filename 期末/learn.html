@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>學習站與內容包 — Web Library</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script>
+    (function initAppearance() {
+      var d = document.documentElement, ok = { oak: 1, walnut: 1, birch: 1, classic: 1 }, p = null, t = null;
+      try {
+        var u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+        if (u && u.token && ok[u.palette] === 1) p = u.palette;
+        if (!p && ok[sessionStorage.getItem("web_library_palette")] === 1) p = sessionStorage.getItem("web_library_palette");
+        t = sessionStorage.getItem("web_library_theme");
+      } catch (e) {}
+      t = t === "dark" ? "dark" : "light";
+      d.setAttribute("data-palette", p || "oak");
+      d.setAttribute("data-bs-theme", t);
+      d.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="css/vendor/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261210_p3d" />
+  <link rel="stylesheet" href="css/phase3d.css?v=20261210_p3d" />
+</head>
+<body class="wl-p3d-page">
+  <div id="learnApp" v-cloak>
+    <nav class="wl-p3d-nav">
+      <div class="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-3">
+          <a href="index.html" class="wl-p3d-brand">
+            <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+            <span>Web Library 學習站</span>
+          </a>
+          <div class="d-flex align-items-center gap-2">
+            <a href="index.html" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-bookshelf me-1" aria-hidden="true"></i>回主頁
+            </a>
+            <a href="acg.html" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-collection-play me-1" aria-hidden="true"></i>ACG 專區
+            </a>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="small text-muted" v-if="isLoggedIn">
+            <i class="bi bi-person-check me-1" aria-hidden="true"></i>{{ currentUsername }}
+          </span>
+          <a v-else href="login.html" class="btn btn-sm btn-outline-primary">登入帳號</a>
+          <button type="button" class="btn btn-sm btn-outline-secondary" @click="toggleTheme" :aria-label="isDark ? '切換淺色模式' : '切換深色模式'">
+            <i :class="isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill'" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 分享包預覽橫幅（網址帶 ?share=<code>） -->
+    <div v-if="sharedPreview" class="container-fluid px-3 pt-3" style="max-width:1480px;">
+      <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">
+        <div>
+          <strong><i class="bi bi-share me-1" aria-hidden="true"></i>正在檢視公開分享包：{{ sharedPreview.name }}</strong>
+          <span class="ms-2 small">（共 {{ (sharedPreview.items || []).length }} 筆，v{{ sharedPreview.version || 1 }}）</span>
+        </div>
+        <div class="d-flex gap-2">
+          <button v-if="isLoggedIn" type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="importSharedPreview">
+            <i class="bi bi-download me-1" aria-hidden="true"></i>複製到我的內容包
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" @click="closeSharedPreview">關閉預覽</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="notice" class="container-fluid px-3 pt-3" style="max-width:1480px;">
+      <div :class="['alert', 'mb-0', 'py-2', 'd-flex', 'justify-content-between', 'align-items-center', notice.type === 'error' ? 'alert-danger' : 'alert-success']" role="status">
+        <span>{{ notice.text }}</span>
+        <button type="button" class="btn-close btn-sm" aria-label="關閉訊息" @click="notice = null"></button>
+      </div>
+    </div>
+
+    <main class="wl-learn-layout">
+      <!-- 左欄：預設包 / 我的包 / 管理預設包（僅 OWNER_USER） -->
+      <aside class="wl-learn-sidebar" aria-label="內容包清單">
+        <div>
+          <div class="wl-learn-group-title">
+            <span><i class="bi bi-stars me-1" aria-hidden="true"></i>預設包（系統提供）</span>
+            <span class="badge text-bg-secondary">{{ systemPacks.length }}</span>
+          </div>
+          <div v-if="loading" class="small text-muted py-2">載入中…</div>
+          <div v-else-if="systemPacks.length === 0" class="small text-muted py-1">目前沒有預設包</div>
+          <div v-for="p in systemPacks" :key="p.id"
+               :class="['wl-learn-pack-row', activeMode === 'pack' && activePack && activePack.id === p.id ? 'is-active' : '']"
+               @click="selectPack(p)">
+            <input v-if="isLoggedIn" type="checkbox" class="form-check-input mt-0"
+                   :checked="!!p.enabled"
+                   :aria-label="'啟用或停用預設包 ' + p.name"
+                   @click.stop
+                   @change="toggleSystemPack(p, $event.target.checked)" />
+            <span class="wl-learn-pack-name">{{ p.name }}</span>
+            <span class="badge text-bg-light border text-dark">{{ (p.items || []).length }}</span>
+          </div>
+          <div v-if="!isLoggedIn" class="small text-muted mt-1">登入後可開關要啟用的預設包。</div>
+        </div>
+
+        <hr class="my-0" />
+
+        <div>
+          <div class="wl-learn-group-title">
+            <span><i class="bi bi-collection me-1" aria-hidden="true"></i>我的內容包</span>
+            <span class="badge text-bg-secondary">{{ myPacks.length }}</span>
+          </div>
+          <div v-if="!isLoggedIn" class="small text-muted py-1">登入後可建立、編輯、匯入與分享內容包。</div>
+          <template v-else>
+            <div class="d-grid gap-2 mb-2">
+              <button type="button" class="btn btn-sm btn-primary" @click="openEditorModal(null)">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>新增內容包
+              </button>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" @click="openBookmarkPickerModal(null)">
+                  <i class="bi bi-bookmarks me-1" aria-hidden="true"></i>從書籤建包
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" @click="openImportModal">
+                  <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>匯入
+                </button>
+              </div>
+            </div>
+            <div v-if="myPacks.length === 0" class="small text-muted py-1">尚未建立任何內容包。</div>
+            <div v-for="p in myPacks" :key="p.id"
+                 :class="['wl-learn-pack-row', activeMode === 'pack' && activePack && activePack.id === p.id ? 'is-active' : '']"
+                 @click="selectPack(p)">
+              <i :class="p.visibility === 'public' ? 'bi bi-globe2 text-success' : 'bi bi-lock text-muted'" aria-hidden="true"></i>
+              <span class="wl-learn-pack-name">{{ p.name }}</span>
+              <span class="badge text-bg-light border text-dark">{{ (p.items || []).length }}</span>
+            </div>
+          </template>
+        </div>
+
+        <!-- 僅 OWNER_USER 可見（由後端 GET /api/packs/admin/system 200 決定） -->
+        <template v-if="isAdmin">
+          <hr class="my-0" />
+          <div>
+            <div class="wl-learn-group-title">
+              <span><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>站長後台</span>
+            </div>
+            <button type="button"
+                    :class="['btn', 'btn-sm', 'w-100', activeMode === 'admin' ? 'btn-warning' : 'btn-outline-warning']"
+                    @click="openAdminView">
+              <i class="bi bi-sliders me-1" aria-hidden="true"></i>管理預設包（OWNER）
+            </button>
+          </div>
+        </template>
+      </aside>
+
+      <!-- 右欄：內容包項目展示 / 分享包預覽 / 站長預設包後台 -->
+      <section class="wl-learn-main" aria-label="內容包詳細內容">
+        <!-- A. 站長預設包後台 -->
+        <template v-if="activeMode === 'admin' && isAdmin">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h1 class="h5 fw-bold mb-1"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>管理系統預設包</h1>
+              <p class="small text-muted mb-0">僅限環境變數 <code>OWNER_USER</code> 使用。</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-primary" @click="startAdminPackEdit(null)">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>新增預設包
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="busy" @click="exportAdminDefaults">
+                <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>匯出成預設檔（pack-defaults.js）
+              </button>
+            </div>
+          </div>
+
+          <div class="alert alert-warning small py-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+            <strong>部署提醒：</strong>在後台修改的預設包只會寫進目前執行中的資料庫；<strong>Render 重啟後會被程式碼中的 <code>api/pack-defaults.js</code> 覆蓋</strong>。若要永久生效，請按「匯出成預設檔」覆蓋倉庫檔案並提交。
+          </div>
+
+          <div v-if="adminExportText" class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small">匯出結果（可直接覆蓋 <code>api/pack-defaults.js</code>）</strong>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-xs btn-outline-primary btn-sm" @click="copyText(adminExportText, '已複製預設檔內容')">複製</button>
+                <button type="button" class="btn btn-xs btn-outline-success btn-sm" @click="downloadText('pack-defaults.js', adminExportText)">下載 .js</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-sm" @click="adminExportText = ''">收起</button>
+              </div>
+            </div>
+            <pre class="wl-learn-code-box">{{ adminExportText }}</pre>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button v-for="sp in adminPacks" :key="sp.id" type="button"
+                    :class="['btn', 'btn-sm', adminEditing && adminEditing.id === sp.id ? 'btn-primary' : 'btn-outline-secondary']"
+                    @click="startAdminPackEdit(sp)">
+              {{ sp.name }}（v{{ sp.version }}・{{ (sp.items || []).length }} 筆）
+            </button>
+          </div>
+
+          <div v-if="adminEditing" class="border rounded-3 p-3">
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">預設包 ID（英數底線連字號）</label>
+                <input type="text" class="form-control form-control-sm" v-model.trim="adminEditing.id" :disabled="adminEditing._existing" placeholder="例如 sys_w3schools" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">名稱</label>
+                <input type="text" class="form-control form-control-sm" v-model.trim="adminEditing.name" maxlength="60" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">說明</label>
+                <input type="text" class="form-control form-control-sm" v-model.trim="adminEditing.description" maxlength="300" />
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong class="small">項目清單（{{ adminEditing.items.length }} / 200）</strong>
+              <button type="button" class="btn btn-sm btn-outline-primary" @click="adminEditing.items.push({ kind: 'link', title: '', url: '' })">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>新增項目
+              </button>
+            </div>
+            <div v-for="(it, idx) in adminEditing.items" :key="idx" class="row g-2 align-items-center mb-2">
+              <div class="col-md-4">
+                <input type="text" class="form-control form-control-sm" v-model.trim="it.title" placeholder="標題" />
+              </div>
+              <div class="col-md-6">
+                <input type="url" class="form-control form-control-sm" v-model.trim="it.url" placeholder="https://..." />
+              </div>
+              <div class="col-md-2 d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-danger w-100" @click="adminEditing.items.splice(idx, 1)">移除</button>
+              </div>
+            </div>
+            <div class="mt-3 d-flex justify-content-end">
+              <button type="button" class="btn btn-sm btn-success" :disabled="busy" @click="saveAdminPack">
+                <i class="bi bi-check2 me-1" aria-hidden="true"></i>儲存預設包（版本 +1）
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <!-- B. 內容包檢視（系統預設包 / 我的包 / 分享包） -->
+        <template v-else-if="displayPack">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h1 class="h5 fw-bold mb-0">{{ displayPack.name }}</h1>
+                <span v-if="displayPack.system" class="badge text-bg-info">預設包</span>
+                <span v-else-if="sharedPreview" class="badge text-bg-primary">公開分享預覽</span>
+                <span v-else-if="displayPack.visibility === 'public'" class="badge text-bg-success">已公開分享</span>
+                <span class="small text-muted">v{{ displayPack.version || 1 }}</span>
+              </div>
+              <p v-if="displayPack.description" class="small text-muted mt-1 mb-0">{{ displayPack.description }}</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2" v-if="isLoggedIn && !sharedPreview">
+              <template v-if="!displayPack.system">
+                <button type="button" class="btn btn-sm btn-outline-primary" @click="openEditorModal(displayPack)">
+                  <i class="bi bi-pencil me-1" aria-hidden="true"></i>編輯
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="openBookmarkPickerModal(displayPack)">
+                  <i class="bi bi-bookmarks me-1" aria-hidden="true"></i>從書籤加入
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-success" @click="openShareModal(displayPack)">
+                  <i class="bi bi-share me-1" aria-hidden="true"></i>分享
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="exportPackJson(displayPack)">
+                  <i class="bi bi-download me-1" aria-hidden="true"></i>匯出 JSON
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" @click="deleteMyPack(displayPack)">
+                  <i class="bi bi-trash me-1" aria-hidden="true"></i>刪除
+                </button>
+              </template>
+              <template v-else-if="displayPack.enabled">
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="exportPackJson(displayPack)">
+                  <i class="bi bi-download me-1" aria-hidden="true"></i>匯出 JSON
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <input type="search" class="form-control form-control-sm" v-model.trim="itemSearch" placeholder="搜尋這個內容包裡的標題或網址…" />
+          </div>
+
+          <div v-if="filteredItems.length === 0" class="text-center py-5 text-muted">
+            這個內容包目前沒有符合條件的項目。
+          </div>
+          <div v-else class="wl-learn-items-grid">
+            <article v-for="it in filteredItems" :key="it.id || it.url" class="wl-learn-item-card">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <h2 class="wl-learn-item-title">{{ it.title }}</h2>
+                <span class="badge text-bg-secondary flex-shrink-0">{{ kindLabel(it.kind) }}</span>
+              </div>
+              <div v-if="it.url" class="wl-learn-item-url" :title="it.url">{{ it.url }}</div>
+              <div class="d-flex gap-2 mt-auto pt-2">
+                <button v-if="it.url" type="button" class="btn btn-sm btn-primary flex-fill" @click="openItem(it, true)">
+                  <i class="bi bi-window me-1" aria-hidden="true"></i>站內開啟
+                </button>
+                <a v-if="it.url" :href="it.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" title="新分頁開啟">
+                  <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                </a>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <div v-else class="text-center py-5 text-muted">
+          請從左側選擇一個預設包或自己的內容包開始瀏覽。
+        </div>
+      </section>
+    </main>
+
+    <!-- 編輯／新增內容包 Modal -->
+    <div class="modal fade" id="packEditorModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">{{ editorForm.id ? '編輯內容包' : '新增內容包' }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label fw-bold small">名稱（1～60 字）</label>
+              <input type="text" class="form-control" v-model.trim="editorForm.name" maxlength="60" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold small">說明（選填，最多 300 字）</label>
+              <textarea class="form-control" rows="2" v-model.trim="editorForm.description" maxlength="300"></textarea>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong class="small">包內項目（{{ editorForm.items.length }} / 200）</strong>
+              <button type="button" class="btn btn-sm btn-outline-primary" @click="editorForm.items.push({ kind: 'link', title: '', url: '' })">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>新增一筆
+              </button>
+            </div>
+            <div v-for="(it, idx) in editorForm.items" :key="idx" class="row g-2 align-items-center mb-2">
+              <div class="col-md-4">
+                <input type="text" class="form-control form-control-sm" v-model.trim="it.title" placeholder="標題" />
+              </div>
+              <div class="col-md-6">
+                <input type="url" class="form-control form-control-sm" v-model.trim="it.url" placeholder="https://..." />
+              </div>
+              <div class="col-md-2">
+                <button type="button" class="btn btn-sm btn-outline-danger w-100" @click="editorForm.items.splice(idx, 1)">移除</button>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="button" class="btn btn-primary" :disabled="busy" @click="saveEditorPack">儲存內容包</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 從書籤勾選建包／加入 Modal -->
+    <div class="modal fade" id="bookmarkPickerModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">{{ pickerTargetPack ? ('從書籤加入：' + pickerTargetPack.name) : '勾選書籤建立新內容包' }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+          </div>
+          <div class="modal-body">
+            <div v-if="!pickerTargetPack" class="mb-3">
+              <label class="form-label fw-bold small">新內容包名稱</label>
+              <input type="text" class="form-control" v-model.trim="pickerNewName" maxlength="60" placeholder="例如：前端學習清單" />
+            </div>
+            <div class="mb-2">
+              <input type="search" class="form-control form-control-sm" v-model.trim="pickerSearch" placeholder="篩選書籤標題或網址…" />
+            </div>
+            <div v-if="pickerLoading" class="text-muted small py-3">載入書籤中…</div>
+            <div v-else class="list-group" style="max-height:360px;overflow-y:auto;">
+              <label v-for="b in filteredPickerBookmarks" :key="b.id" class="list-group-item d-flex align-items-center gap-2">
+                <input type="checkbox" class="form-check-input mt-0" :value="b.id" v-model="pickerSelectedIds" />
+                <div class="min-w-0 flex-fill">
+                  <div class="fw-semibold small text-truncate">{{ b.title || '（未命名）' }}</div>
+                  <div class="text-muted text-truncate" style="font-size:0.75rem;">{{ b.url }}</div>
+                </div>
+              </label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <span class="me-auto small text-muted">已勾選 {{ pickerSelectedIds.length }} 筆</span>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="button" class="btn btn-primary" :disabled="busy || pickerSelectedIds.length === 0" @click="confirmBookmarkPicker">確認加入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 匯入內容包 Modal -->
+    <div class="modal fade" id="packImportModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">匯入內容包</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label fw-bold small">方式一：輸入 24 字元分享碼</label>
+              <div class="input-group input-group-sm">
+                <input type="text" class="form-control" v-model.trim="importCode" placeholder="貼上別人的分享碼" />
+                <button type="button" class="btn btn-primary" :disabled="busy || !importCode" @click="importByCode">匯入</button>
+              </div>
+            </div>
+            <hr />
+            <div>
+              <label class="form-label fw-bold small">方式二：上傳內容包 JSON 檔</label>
+              <input type="file" class="form-control form-control-sm" accept=".json,application/json" @change="importByFile" />
+              <div class="form-text">匯入別人的包會複製成你自己的私人包，互不影響。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 公開分享設定 Modal -->
+    <div class="modal fade" id="packShareModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content" v-if="shareTarget">
+          <div class="modal-header">
+            <h5 class="modal-title">公開分享：{{ shareTarget.name }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+          </div>
+          <div class="modal-body">
+            <div class="form-check form-switch mb-3">
+              <input class="form-check-input" type="checkbox" id="packShareToggle" :checked="shareTarget.visibility === 'public'" :disabled="busy" @change="togglePackShare($event.target.checked)" />
+              <label class="form-check-label fw-bold" for="packShareToggle">開啟公開分享連結（唯讀）</label>
+            </div>
+            <div v-if="shareTarget.visibility === 'public' && shareTarget.shareCode">
+              <label class="form-label small fw-bold">分享連結</label>
+              <div class="input-group input-group-sm mb-2">
+                <input type="text" class="form-control" readonly :value="shareLinkFor(shareTarget.shareCode)" />
+                <button type="button" class="btn btn-outline-primary" @click="copyText(shareLinkFor(shareTarget.shareCode), '已複製分享連結')">複製連結</button>
+              </div>
+              <label class="form-label small fw-bold">分享碼</label>
+              <div class="input-group input-group-sm mb-3">
+                <input type="text" class="form-control" readonly :value="shareTarget.shareCode" />
+                <button type="button" class="btn btn-outline-secondary" @click="copyText(shareTarget.shareCode, '已複製分享碼')">複製代碼</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-warning" :disabled="busy" @click="regeneratePackShare">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>重新產生分享碼（舊連結將立即失效）
+              </button>
+            </div>
+            <p v-else class="small text-muted mb-0">目前為私人內容包；關閉公開後原分享碼即立即失效。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/vendor/vue.global.prod.js"></script>
+  <script src="js/site-viewer.js?v=20261210_p1b"></script>
+  <script src="js/learn.js?v=20261210_p3d"></script>
+</body>
+</html>
