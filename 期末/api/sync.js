@@ -55,6 +55,8 @@ const {
 } = require('./db');
 // 登入憑證 (session token)：伺服器用它認人，不再相信請求裡寫的 user 參數
 const { createSession, getSessionUser, revokeRequestSession, revokeUserSessions } = require('./auth');
+// 刪除帳號時一併清掉該帳號的內容包與預設包開關（階段 3A）
+const { deleteUserPacks } = require('./packs');
 
 // sendJson：統一的 JSON 回應函式。參數：res 回應物件、statusCode 狀態碼、payload 要回傳的物件。
 // 加上 CORS 標頭（允許跨網域呼叫，Tampermonkey 腳本從別的網站呼叫時需要）。writableEnded 檢查避免重複回應。
@@ -204,8 +206,9 @@ function sanitizeUsername(username) {
     return clean || 'default';
 }
 
-// 訪客 / 示範用的特殊名稱：這些身分不寫伺服器
-const GUEST_NAMES = new Set(['guest', '訪客', 'default']);
+// 訪客 / 示範用的特殊名稱：這些身分不寫伺服器，也不能被註冊。
+// system 是系統預設內容包的 owner（api/packs.js），保留起來避免一般帳號撞名（階段 3A）
+const GUEST_NAMES = new Set(['guest', '訪客', 'default', 'system']);
 
 // requireUser：帳號相關路由的守門員。用 X-WL-Token 標頭查出登入者並確認帳號還存在；
 // 失敗就直接回 401 並回傳 null（呼叫端看到 null 就 return）。
@@ -798,6 +801,7 @@ async function handleSyncRoute(req, res) {
             await gamesDb.remove({ type: 'user', user: cleanUser }, { multi: true }); // 避免同名新帳號繼承舊卡片
             await subscriptionsDb.remove({ user: cleanUser }, { multi: true }); // 訂閱資料夾一併刪除
             await notificationsDb.remove({ user: cleanUser }, { multi: true }); // 站內通知一併刪除
+            await deleteUserPacks(cleanUser); // 自己的內容包與預設包開關一併刪除（階段 3A）
             await revokeUserSessions(cleanUser); // 所有裝置（含 Tampermonkey）的登入憑證一併作廢
 
             return sendJson(res, 200, {

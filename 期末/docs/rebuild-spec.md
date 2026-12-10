@@ -96,6 +96,9 @@
 │   ├── custom-rules.js    # 使用者自訂規則的伺服器端執行器
 │   ├── xpath-lite.js      # 給規則用的輕量 XPath
 │   ├── safe-fetch.js      # 對外抓取的 SSRF 防護（擋內網、IPv4 相容 IPv6、6to4、Teredo）
+│   ├── packs.js           # 階段 3A：內容包 CRUD、分享碼、匯入匯出、系統預設包同步與後台（OWNER_USER）
+│   ├── pack-defaults.js   # 階段 3A：系統預設內容包設定檔（W3Schools 教學連結），啟動時依 version 寫入 packs.db
+│   ├── public-shelf.js    # 階段 3A：公開書架唯讀 API（免登入、限流、不回帳號名稱）
 │   ├── docker.js          # Docker 狀態與一鍵操作（只有 OWNER_USER 能用）
 │   └── game-defaults.js   # 遊戲專區預設卡片
 ├── rules/AGE.json  rules/7sefun.json  rules/LICENSE-KazumiRules.txt   # Kazumi 格式內建規則與 MIT 授權檔
@@ -111,18 +114,19 @@
 
 | 檔案 | 集合 | 主要欄位 |
 |---|---|---|
-| `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`tourSeen`（整數 0～1000，預設 0）、`studyPref`（`{ focusMin: 5–90［25］, shortMin: 1–30［5］, longMin: 5–60［15］, longEvery: 2–8［4］, noise: 'off'｜'white'｜'pink'｜'brown'［'off'］, volume: 0–100［40］}`）、`createdAt` |
+| `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`tourSeen`（整數 0～1000，預設 0）、`studyPref`（`{ focusMin: 5–90［25］, shortMin: 1–30［5］, longMin: 5–60［15］, longEvery: 2–8［4］, noise: 'off'｜'white'｜'pink'｜'brown'［'off'］, volume: 0–100［40］}`）、`themeShelves`（階段 3A：`[{ id: ^shf_[a-z0-9]{6,20}$, name 1–30 字, icon（16 個 Bootstrap 圖示白名單，預設 bi-bookshelf）, order 0–1000 }]`，最多 30 個）、`publicShelf`（階段 3A：`{ enabled, code: 24 字元 base64url｜null, categories: { web, video, anime, manga, other } }`，皆預設 false，`note` 永遠不公開；code 只由伺服器產生）、`createdAt` |
 | `sessions.db` | 登入憑證 | `tokenHash`（只存雜湊）、`user`、`expiresAt`（30 天） |
-| `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（web / video / anime / manga / other / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`lastVisited`（合法 ISO 時間字串或 `null`）、`updatedAt`（合法 ISO 時間字串或 `null`） |
+| `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（web / video / anime / manga / other / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`lastVisited`（合法 ISO 時間字串或 `null`）、`updatedAt`（合法 ISO 時間字串或 `null`）、`readLater`（階段 3A，只有 `true` 才算，預設 `false`）、`readLaterAt`（`readLater` 為真時的 ISO 時間，缺值補現在時間；否則 `null`）、`shelves`（主題書架 id 陣列，格式同 `themeShelves.id`，去重、最多 10 個）、`publicOverride`（`'show'`｜`'hide'`｜`null`） |
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |
 | `music.db` | 音樂庫 | `user`、`tracks[]`（`id`、`title`、`artist`、`cover`、`src`、`duration` 秒） |
 | `games.db` | 遊戲專區 | `type: 'default' | 'user'`、`user`、卡片欄位（`title`、`url`、`badge`、`tags`、`desc`、`openInNewTab`） |
 | `subscriptions.db` | 訂閱資料夾 | `user`（唯一）、`folders[]`（上限 20）、`items[]`（上限 100；支援 `website`／`anime`／`manga`／`novel`、檢查週期 60–10080 分鐘與最新基線）、`lastManualCheckAt`、`updatedAt` |
 | `notifications.db` | 站內通知 | `user`（唯一）、`items[]`（上限 100 筆，超過自動淘汰最舊，依 `subId+itemKey` 去重）、`updatedAt` |
+| `packs.db` | 內容包（階段 3A） | `type: 'pack'`：`id`（`pk_…`；系統包 `sys_…`）、`owner`（帳號或 `system`）、`name` 1–60、`description` 0–300、`visibility`（`private`｜`public`）、`system`、`items[]`（上限 200；`kind: link｜anime｜manga｜novel`、`title`、`url`、`source`、`sourceId`、`cover`）、`shareCode`（只有公開時存在，24 字元）、`origin`（匯入時記 `{ name, importedAt }`，不記對方帳號）、`version`（每次儲存 +1）；`type: 'prefs'`：`owner`、`enabledSystem[]`（使用者開啟的預設包，預設全關）。每帳號最多 50 個包；索引 `id` 唯一、`owner`、`shareCode` 唯一＋sparse |
 | `data/uploads/` | 篡改猴截圖 | 檔名綁使用者 |
 | 自訂來源規則 | 存在帳號資料下（`/api/user/custom-rules`），每條規則記錄 `owner` |
 
-規則：刪帳號時要連同書籤、書架、音樂、遊戲卡片、頭像、session 一起刪，避免同名新帳號「繼承」舊資料。
+規則：刪帳號時要連同書籤、書架、音樂、遊戲卡片、訂閱與通知、內容包與預設包開關（`deleteUserPacks`）、頭像、session 一起刪，避免同名新帳號「繼承」舊資料。保留帳號名稱 `guest`、`訪客`、`default`、`system`（系統預設包的 owner）不能註冊。
 
 ---
 
@@ -133,11 +137,14 @@
 | 路由 | 用途 |
 |---|---|
 | `GET/HEAD /api/health` | 健康檢查（給 UptimeRobot 監控用）；不需登入、不碰資料庫、不寫檔，固定回 200 與 `{"ok":true}` |
-| `POST /api/user/register`、`/login`、`/logout` | 註冊、登入（發 token，回傳使用者資料含 `palette`、`layoutPref`、`tourSeen`、`studyPref`）、登出（撤銷 token） |
+| `POST /api/user/register`、`/login`、`/logout` | 註冊（保留名稱 guest／訪客／default／system 不可用）、登入（發 token，回傳使用者資料含 `palette`、`layoutPref`、`tourSeen`、`studyPref`、`themeShelves`、`publicShelf`）、登出（撤銷 token） |
 | `POST /api/user/reset-password` | 忘記密碼；只有 `ALLOW_PASSWORD_RESET=true` 才開放，否則一律回同一個 403 |
-| `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式、色系 `palette`［`oak`／`walnut`／`birch`／`classic`，預設 `classic`］、版面設定 `layoutPref`［`{ order, hidden }`，區塊 id 限 `^[a-z0-9-]{1,32}$`，各最多 30 項、序列化上限 4KB，預設皆空陣列］、新手導覽進度 `tourSeen`［整數 0～1000，預設 0］、自習室偏好 `studyPref`［缺欄補預設，超範圍回 400］） |
+| `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式、色系 `palette`［`oak`／`walnut`／`birch`／`classic`，預設 `classic`］、版面設定 `layoutPref`［`{ order, hidden }`，區塊 id 限 `^[a-z0-9-]{1,32}$`，各最多 30 項、序列化上限 4KB，預設皆空陣列］、新手導覽進度 `tourSeen`［整數 0～1000，預設 0］、自習室偏好 `studyPref`［缺欄補預設，超範圍回 400］、主題書架 `themeShelves`［整份覆蓋，格式錯回 400］、公開書架 `publicShelf`［只收 `enabled`、`categories`，不接受前端指定代碼；開啟時若沒有代碼自動產生］） |
+| `POST /api/user/public-shelf` | 階段 3A：`{ enabled?, categories?, regenerate? }`（登入）；第一次開啟或 `regenerate:true` 產生 24 字元隨機碼，舊碼立即失效；關閉後再開沿用原代碼 |
+| `GET /api/public-shelf/:code` | 階段 3A：公開書架唯讀資料（免登入、同 IP 每分鐘 30 次、`X-Robots-Tag: noindex`）；`enabled` 為真才回，否則一律 404；項目＝`(categories[分類] 且 publicOverride≠'hide') 或 publicOverride='show'`，排除 `note`，只回 `title`、`url`、`cover`（http(s) 或本站截圖路徑）、`category`、`tags`，加暱稱（沒填或等於帳號名稱時顯示「匿名書架」）與 `updatedAt`，最多 500 筆 |
+| `GET/POST/DELETE /api/packs*` | 階段 3A 內容包：`GET /api/packs`（訪客只回系統包）、`POST /api/packs`（新增／修改自己的包）、`DELETE /api/packs/:id`、`POST /api/packs/:id/share`、`GET /api/packs/shared/:code`（免登入、不回 owner、同 IP 每分鐘 30 次）、`POST /api/packs/import`（`{ code }` 或 `{ json }`，body ≤ 512KB）、`GET /api/packs/:id/export`（`{ format:'web-library-pack', version:1, pack }`）、`POST /api/packs/system-prefs`；後台 `GET/POST /api/packs/admin/system`、`GET /api/packs/admin/export-defaults` 只限 `OWNER_USER`（未設定一律 403）；網址經 `assertUrlShape`，不安全回 403 |
 | `POST /api/user/delete`、`/api/user/clear` | 刪除帳號、清空資料 |
-| `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步（保留合法 ISO `lastVisited` 與 `updatedAt`）；篡改猴寫入 |
+| `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步（保留合法 ISO `lastVisited` 與 `updatedAt`）；篡改猴寫入（單筆模式依網址更新時，沒帶的 `lastVisited`、`readLater`／`readLaterAt`、`shelves`、`publicOverride` 保留原值） |
 | `POST /api/bookmarks/import` | 書籤匯入（支援瀏覽器 Netscape HTML 與本站 JSON，內容上限 5MB、單次最多 3,000 筆、帳號總數上限 10,000 筆，網址僅驗 http/https 與不含帳密、允許 localhost／內網，分類正規化為 `web`／`video`／`anime`／`manga`／`other`／`note` 且預設依網域推斷為 `web`，依正規化網址去重並合併標籤；`mode:'merge'` 需登入，`mode:'preview'` 訪客可用且回傳清理後 `items`） |
 | `POST /api/bookmarks/screenshot`、`GET /api/bookmarks/screenshot/:id` | 篡改猴截圖 |
 | `GET /api/reader/check`、`GET /api/reader/extract` | 站內開啟檢查（YouTube／Bilibili 官方嵌入轉換、回應標頭 `X-Frame-Options`／CSP `frame-ancestors`／HTTP 混合內容判斷）與純文字正文抽取＋非 AI 摘要（免登入，同 IP 每分鐘限流 20 次，結果 LRU 快取 30 分鐘／200 筆） |
@@ -175,12 +182,13 @@
 - 網格 ⟷ 列表切換（GSAP 平順動畫，不能卡、不能跑版）。oak／walnut／birch 色系多一個「書架」檢視（預設），見 6.12。
 - **收藏列表雙向捲動進場**（共用 `js/scroll-reveal.js`，見 6.4）：動畫套在外層 `.bookmark-col`，不碰卡片本身的 hover / 3D 傾斜 / 勾選樣式，結束 `clearProps`。`renderBookmarks()` 每次都重建全部卡片，所以每次重繪呼叫 `ScrollReveal.group("bookmarks", cols)`：先 kill 上一次的全部觸發器，再替新卡片建立；畫面內的卡片直接顯示、不重播，畫面外的才藏起來等捲到。分類、搜尋、排序、批次模式、新增刪除編輯、格狀/列表切換都走同一條路。列表模式封面高度不固定，整個容器只掛一個 capture 的圖片 `load` 監聽，呼叫 `ScrollReveal.refreshSoon()`（不要每張卡片各掛觀察器，也不要直接 `ScrollTrigger.refresh()`，見 6.4 的「捲動中 refresh 會閃」）。
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
+- 稍後閱讀（階段 3A）：書籤操作列（卡片與閱覽檯共用 `buildBookmarkActionsHtml`）有時鐘按鈕，按一次加入稍後閱讀（記 `readLaterAt`），再按一次＝「讀完了」清掉；點開閱讀不會自動取消。訪客照舊只存 sessionStorage。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
 - 匯出 JSON／匯入書籤（JSON 或瀏覽器匯出的書籤 HTML，`js/bookmark-import.js`）：選檔後先送 `POST /api/bookmarks/import`（`mode:'preview'`）顯示預覽（新增／已存在只合併標籤／略過與原因、「資料夾轉標籤」開關，只有 HTML 才顯示），確認後登入者先 `syncToServer(true)` 送出本機未上傳的改動、再送 `mode:'merge'`、最後 `syncFromServer()` 重拉整份書籤（因為整批上傳會覆蓋伺服器）；訪客把預覽的 items 合併進 sessionStorage。這組只處理主頁書籤。
 - 繼續閱讀（`js/continue-reading.js`，區塊 `data-section-id="continue"`，可在外觀與版面排序／隱藏，預設在書籤清單前）：合併書籤 `lastVisited`、`mangaHistory`、`novelHistory`、`watchHistory`，依時間排序、同網址／同名只留最新，最多 6 筆；點了直接續看（書籤→站內開啟、漫畫／小說→開閱讀器接到那一章、動畫→`resumeWatchHistory`）。沒有紀錄時區塊帶 `is-empty` 不顯示（不碰 `hidden`，那是版面設定在用的）。≥1200px 書架色系放右邊兩欄，目錄側欄 `grid-row: span 2`。對外 `window.getRecentReading(limit)`（階段 3 閱覽檯「最近閱覽」共用）、`window.ContinueReading.renderSoon()`（書籤重畫與三種紀錄寫入時呼叫）。
 - 站內開啟（`js/site-viewer.js`）：卡片／閱覽檯的「站內開啟」按鈕（與「前往」共用 `markBookmarkVisited()` 計點擊與上次閱覽）開全螢幕面板，先問 `/api/reader/check`：`video`／`embed` 用 `sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"`、`referrerpolicy="no-referrer"` 的 iframe（不給 allow-top-navigation；影片會暫停音樂庫；8 秒沒 load 提示改用閱讀模式／新分頁）；`reader` 呼叫 `/api/reader/extract`，上方「內容摘要（自動擷取，非 AI 產生）」卡，正文依 blocks 用 textContent 建立（禁止 innerHTML），A-／A+ 字級；`external` 只給「新分頁開啟」。429／403／對方 HTTP 錯誤都有中文說明。SPA 換頁前 `SiteViewer.close()` 清掉 iframe。關閉後焦點回到觸發按鈕（被重畫時找同 onclick 的新按鈕，再不行回到那本書）。
 - `Ctrl+K`／`⌘K` 全站搜尋（`js/command-palette.js`，主頁與 ACG 頁都可用，`/` 仍聚焦導覽列搜尋框）：搜尋動作（前往 ACG／回主頁、新增書籤、外觀與版面、切換深淺色、自習室、新手導覽、站內開啟目前選中的書）、書籤（標題／網址／標籤／備註）、漫畫小說書架、閱覽紀錄；全形半形與大小寫不分，標題開頭 > 字詞開頭 > 包含 > 其他欄位，分組各最多 8 筆，符合的字用 `<mark>`（textContent 拆段）反白。`role="combobox"`＋`aria-activedescendant`，↑↓／Home／End／Enter／Shift+Enter（書籤改新分頁）／Esc。導覽列有「Ctrl K／⌘K」提示鈕（`data-cmdk-open` 事件委派，手機版在漢堡選單裡）。
-- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。profile 內含外觀 `palette`、`layoutPref`（見 6.11）；還原時 palette 不在白名單或舊備份沒有這兩欄就不送（維持目前設定），layoutPref 先用 `AppearanceSettings.cleanLayout` 清理，並同步寫回 sessionStorage 的 currentUser 再重新載入。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
+- 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。profile 內含外觀 `palette`、`layoutPref`（見 6.11）；還原時 palette 不在白名單或舊備份沒有這兩欄就不送（維持目前設定），layoutPref 先用 `AppearanceSettings.cleanLayout` 清理，並同步寫回 sessionStorage 的 currentUser 再重新載入。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。階段 3A 起 profile 另含 `themeShelves` 與 `publicShelf`（只存 `enabled`、`categories`，不存代碼，還原時前端濾掉 `note`）；備份另有 `packs`（自己的內容包，只存 `name`、`description`、`items`），還原時逐包 `POST /api/packs/import { json }`「另外新增」成私人包，不取代現有的包（確認視窗註明）；舊備份沒有這些欄位不報錯。
 - Bangumi 雙向同步：Access Token 驗證、類別（動畫/書籍/全部）、狀態（在看/想看/看過）、僅匯入 vs 雙向、衝突優先權；在看/看過標示要正確。
 - 篡改猴導引彈窗（不需要 API Token 那一步）＋「模擬採集」（不可重複新增）。
 - 導覽列：漢堡選單（Docker 選單、篡改猴、關於、深色模式等），縮窗時按鍵不能重疊；「關於」和「深色模式」按鈕放最右邊、名字旁。名字後面不要加「專案開發者」。
@@ -290,12 +298,12 @@
 - **訂閱資料夾管理視窗**（Bootstrap Modal，可從鈴鐺、時間軸、個人選單或 `Ctrl+K` 開啟）：管理資料夾（上限 20）與 4 種類型訂閱（上限 100，漫畫／小說支援從現有書架快速帶入）；完整帳號備份／還原一併納入訂閱資料夾（舊備份沒有此欄不報錯）。
 - **檢查引擎細節**（`api/subscriptions-checker.js`）：第一次檢查只建基線不發通知，之後單次最多 5 筆；同網域間隔 ≥1.5 秒；漫畫作品 ID 沿用 `api/manga.js` 慣例（包子 `baozi_<代號>`、拷貝 `copy_<path_word>`，存檔時去掉前綴、檢查時依來源補回）；Bangumi 超過 100 集的長篇會再抓最後一頁取最新集；編輯訂閱換了追蹤目標（類型、網址、來源、作品 ID）時清空基線與 Feed 網址重新建立。
 - **存檔不互相覆蓋**：手動「全部檢查」與背景排程可能跑很久，存檔時重新讀最新文件，只把檢查結果欄位寫回「檢查期間沒被改過（`updatedAt` 相同）」的項目；全部檢查會先存冷卻時間再開始，避免連按兩次同時通過冷卻。
-- **前端登入 token**：`js/app.js` 的 `AUTH_PREFIXES` 包含 `/api/subscriptions`、`/api/notifications`，完整備份／還原用一般 `fetch` 也會自動帶 `X-WL-Token`。
+- **前端登入 token**：`js/app.js` 的 `AUTH_PREFIXES` 包含 `/api/subscriptions`、`/api/notifications`（階段 3A 起另加 `/api/packs`），完整備份／還原用一般 `fetch` 也會自動帶 `X-WL-Token`。
 
 ## 7. 安全規格（開放給別人用前必須具備）
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
-2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次；站內開啟檢查與閱讀模式（`/api/reader/check`、`/api/reader/extract`）開放訪客使用，但同 IP 每分鐘限制 20 次（超過回 429）。
+2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次；站內開啟檢查與閱讀模式（`/api/reader/check`、`/api/reader/extract`）開放訪客使用，但同 IP 每分鐘限制 20 次（超過回 429）；公開書架（`/api/public-shelf/:code`）與內容包分享碼讀取（`/api/packs/shared/:code`）免登入，同 IP 每分鐘 30 次。公開代碼都是 `crypto.randomBytes(18)` 的 24 字元 base64url，不可猜，可隨時撤銷／重新產生；公開資料一律不回帳號名稱。
 3. XSS：所有 `innerHTML` 插入的變數用 `escapeHtml()`；`onclick` 字串參數用 `jsArg()`（`JSON.stringify` + escapeHtml）；頭像只收預設 id 或 `data:image`；匯入資料前後端都做型別轉換、只收 http(s) 網址。
 4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js`、`rules-catalog.js` 與 `subscriptions-checker.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 與 `/api/subscriptions/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
 5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
