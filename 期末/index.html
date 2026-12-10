@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1e" />
+    <link rel="stylesheet" href="css/style.css?v=20261210_p1f" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -623,6 +623,14 @@
                     href="#"
                     onclick="window.StudyRoom && StudyRoom.open(); return false;"
                     ><i class="bi bi-hourglass-split"></i> 自習室（番茄鐘）</a
+                  >
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
+                    onclick="window.WebLibraryTour && WebLibraryTour.start(true); return false;"
+                    ><i class="bi bi-signpost-split"></i> 新手導覽</a
                   >
                 </li>
                 <li>
@@ -5353,6 +5361,8 @@
     <script src="js/continue-reading.js?v=20261210_p1"></script>
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
+    <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
+    <script src="js/tour.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
     <script src="js/site-viewer.js?v=20261210_p1b"></script>
     <script src="js/acg.js?v=20261210_p1"></script>
