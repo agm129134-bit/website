@@ -74,7 +74,7 @@
 ├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js
 ├── Dockerfile / docker-compose.yml / .dockerignore / .env.example
 ├── index.html  acg.html  login.html  favicon.svg  favicon.ico
-├── css/style.css  css/reading-desk.css  css/three-3d.css   # reading-desk.css：3B 閱覽檯；three-3d.css：3C 抽書開書／積讀書塔／動畫盒樣式
+├── css/style.css  css/reading-desk.css  css/three-3d.css  css/phase3d.css   # reading-desk.css：3B；three-3d.css：3C；phase3d.css：3D 學習站／公開書架／主題書架抽屜樣式
 ├── js/
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
@@ -85,6 +85,9 @@
 │   ├── three-book.js      # 階段 3C：書架抽書開書（3D 900ms 抽出轉正翻開＋HTML 雙頁疊層與 2D 備援）
 │   ├── three-tower.js     # 階段 3C：積讀書塔（readLater 書籤 3D 書塔最多 30 本＋2D 完整清單）
 │   ├── three-anime-box.js # 階段 3C：ACG 動畫盒（Bangumi 想看收藏，≥2010 BD 盒／<2010 DVD 盒＋2D 清單）
+│   ├── learn.js           # 階段 3D：learn.html Vue 3 學習站與內容包管理（含僅 OWNER_USER 可見之預設包後台）
+│   ├── shelf.js           # 階段 3D：shelf.html 免登入唯讀公開書架頁（noindex、分類篩選與搜尋）
+│   ├── shelves.js         # 階段 3D：主頁主題書架左側抽屜（Q27）、書籤所屬書架／公開覆寫、公開書架設定視窗（Q28）
 │   ├── custom-rules.js    # 自訂來源規則 UI（含「給 AI 的規則生成指令」）
 │   └── vendor/vue.global.prod.js
 ├── api/
@@ -320,6 +323,10 @@
   - **抽書開書（`js/three-book.js`）**：書架檢視點書脊或按 Enter 時，從書脊位置抽出→轉正→翻開（約 900ms），疊上真正的 HTML 雙頁（含封面、書目統計、備註、3B 摘要與 AI 摘要、完整操作按鈕），同步更新桌機右側 `#readingDesk`；Esc／×／點外側闔上並焦點回原書脊。
   - **積讀書塔（`js/three-tower.js`）**：主頁新版面區塊 `data-section-id="read-later-tower"`（納入 `appearance.js` 可排序／隱藏）；將 `readLater` 書籤由下往上堆疊成 3D 書塔（上限 30 本，超過提示切 2D 清單），支援拖曳旋轉、滾輪縮放、↑↓ 鍵挑書、點書抽出並執行「開啟」「站內開啟」「讀完了」。
   - **動畫 BD／DVD 盒（`js/three-anime-box.js`）**：ACG 頁頂部新增「每週放送表／動畫盒（想看）」分頁切換；資料來自 `GET /api/bangumi/wish`，≥2010 BD 盒、<2010 或年份未定為 DVD 盒，由新到舊水平排列（拖曳／滑桿／←→ 鍵捲動），點盒子掀蓋 110° 並在側邊列出該年作品，點作品觸發既有 ACG 劇院搜尋。
+- **階段 3D 學習站、主題書架與公開書架頁**：
+  - **學習站（`learn.html` ＋ `js/learn.js`）**：主頁與 ACG 導覽列新增「學習站」連結；使用本地 `vue.global.prod.js` 實作兩欄內容包瀏覽器（左欄預設包開關／我的包／匯入包；右欄卡片站內開啟、編輯、從書籤勾選建包、公開分享碼開關與 JSON 匯出入）；僅當 `GET /api/packs/admin/system` 回 200（`OWNER_USER`）時顯示「管理預設包」後台與「匯出成預設檔（`api/pack-defaults.js`）」，並明確註明 Render 重啟會被設定檔覆蓋。
+  - **主題書架左側抽屜（`js/shelves.js`，Q27）**：主頁工具列按鈕開啟左側 Bootstrap Offcanvas 抽屜，可篩選書架、管理名稱／16 種白名單圖示／排序／刪除，並支援一鍵「匯出成內容包」；書籤編輯視窗可多選所屬主題書架與設定「公開書架顯示覆寫」。
+  - **公開書架設定與唯讀頁（`shelf.html` ＋ `js/shelf.js`，Q28／Q29）**：個人選單「公開書架設定」管理總開關、5 類別勾選（`note` 永不公開）與代碼重新產生；獨立輕量頁 `shelf.html?c=<24 字元代碼>`（`noindex,nofollow`）免登入呼叫 `/api/public-shelf/:code`，提供唯讀分類篩選與搜尋。
 - 介面約定：`ReadingDesk.renderSummary(el, item)`／`renderRecent(el)`、`AiSummary.mount(slot, item)`、`openShelfBook(id)`；任何一方沒載入時呼叫端略過不報錯（沒有 `ReadingDesk` 時 `app.js` 自己放 AI 插槽）。注意 `state` 是 `app.js` 的頂層 `const`，**不是** `window.state`，別的檔案要用 `typeof state !== "undefined"` 讀取。
 
 ## 7. 安全規格（開放給別人用前必須具備）

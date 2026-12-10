@@ -338,6 +338,7 @@ async function seamlessNavigateTo(url, isPopState = false) {
       }
       if (typeof updateNavUserAvatar === "function") updateNavUserAvatar();
       if (typeof window.initSpotlightSearch === "function") window.initSpotlightSearch();
+      if (window.ThemeShelves && typeof window.ThemeShelves.updateActiveBadge === "function") window.ThemeShelves.updateActiveBadge();
     }
 
     // 導覽列是從 HTML 重新換上的，Docker 選單會變回預設的完整管理選單；8095 要立刻換回 In Docker 選單
@@ -1379,6 +1380,14 @@ function getFilteredAndSortedBookmarks() {
 
   if (activeCat !== "all") {
     result = result.filter((b) => getBookmarkCategory(b) === activeCat);
+  }
+
+  // 1.5 主題書架過濾（階段 3D：由左側抽屜選取）
+  const activeShelfId = window.ThemeShelves && typeof window.ThemeShelves.getActiveShelfId === "function"
+    ? window.ThemeShelves.getActiveShelfId()
+    : null;
+  if (activeShelfId) {
+    result = result.filter((b) => Array.isArray(b.shelves) && b.shelves.includes(activeShelfId));
   }
 
   // 2. 標籤過濾（比對時兩邊皆轉為字串並去空白）
@@ -2607,6 +2616,9 @@ function setupEventListeners() {
     document.getElementById("bookmarkForm").reset();
 
     document.getElementById("editBookmarkId").value = "";
+    if (window.ThemeShelves && typeof window.ThemeShelves.renderBookmarkModalPicker === "function") {
+      window.ThemeShelves.renderBookmarkModalPicker([], null);
+    }
 
     document.getElementById("bookmarkModalLabel").innerHTML =
       `<i class="bi bi-bookmark-plus-fill text-primary"></i> <span>新增網頁收藏</span>`;
@@ -2828,6 +2840,9 @@ window.editBookmark = function (id) {
   document.getElementById("bmCover").value = item.cover || "";
   document.getElementById("bmDesc").value = item.desc || "";
   document.getElementById("bmPinned").checked = !!item.pinned;
+  if (window.ThemeShelves && typeof window.ThemeShelves.renderBookmarkModalPicker === "function") {
+    window.ThemeShelves.renderBookmarkModalPicker(item.shelves, item.publicOverride);
+  }
 
   document.getElementById("bookmarkModalLabel").innerHTML =
     `<i class="bi bi-pencil-fill text-primary"></i> <span>編輯網頁收藏</span>`;
@@ -2876,6 +2891,9 @@ function saveBookmarkFromForm() {
   const desc = document.getElementById("bmDesc").value.trim();
   const pinned = document.getElementById("bmPinned").checked;
   const tags = tagsStr ? tagsStr.split(/[,，\s]+/).filter(Boolean) : [];
+  const shelfVals = window.ThemeShelves && typeof window.ThemeShelves.readBookmarkModalValues === "function"
+    ? window.ThemeShelves.readBookmarkModalValues()
+    : { shelves: null, publicOverride: undefined };
 
   // 標題為空檢查
   if (!title) {
@@ -2901,6 +2919,8 @@ function saveBookmarkFromForm() {
       item.cover = cover;
       item.desc = desc;
       item.pinned = pinned;
+      if (Array.isArray(shelfVals.shelves)) item.shelves = shelfVals.shelves;
+      if (shelfVals.publicOverride !== undefined) item.publicOverride = shelfVals.publicOverride;
       item.updatedAt = new Date().toISOString();
     }
 
@@ -2916,6 +2936,8 @@ function saveBookmarkFromForm() {
       cover,
       desc,
       pinned,
+      shelves: Array.isArray(shelfVals.shelves) ? shelfVals.shelves : [],
+      publicOverride: shelfVals.publicOverride !== undefined ? shelfVals.publicOverride : null,
       clicks: 0,
       createdAt: new Date().toISOString(),
     };

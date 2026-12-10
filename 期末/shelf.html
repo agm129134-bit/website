@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>公開書架 — Web Library</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script>
+    (function initShelfTheme() {
+      var d = document.documentElement, t = "light";
+      try {
+        if (sessionStorage.getItem("web_library_theme") === "dark") t = "dark";
+      } catch (e) {}
+      d.setAttribute("data-palette", "oak");
+      d.setAttribute("data-bs-theme", t);
+      d.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="css/vendor/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261210_p3d" />
+  <link rel="stylesheet" href="css/phase3d.css?v=20261210_p3d" />
+</head>
+<body class="wl-p3d-page">
+  <nav class="wl-p3d-nav">
+    <div class="container-fluid d-flex align-items-center justify-content-between gap-2" style="max-width:1200px;">
+      <span class="wl-p3d-brand">
+        <i class="bi bi-bookshelf" aria-hidden="true"></i>
+        <span>Web Library 公開書架</span>
+      </span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnShelfThemeToggle" aria-label="切換深淺色">
+        <i class="bi bi-moon-stars-fill" id="shelfThemeIcon" aria-hidden="true"></i>
+      </button>
+    </div>
+  </nav>
+
+  <main class="wl-public-shelf-wrap">
+    <div id="publicShelfRoot">
+      <div class="text-center py-5 text-muted">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <div>正在讀取公開書架…</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/shelf.js?v=20261210_p3d"></script>
+</body>
+</html>
