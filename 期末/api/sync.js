@@ -15,8 +15,8 @@
  *   /api/user/login | register | delete | clear | reset-password | profile
  *   /api/user/bookshelf（或 /api/bookshelf）、/api/user/custom-rules、/api/user/games
  *   /api/user/music（或 /api/music）、/api/music/search
- *   /api/bookmarks（或 /api/user/bookmarks）、/api/bookmarks/screenshot[/檔名]
- *   /api/bangumi/me | collection | search | episodes
+ *   /api/bookmarks（或 /api/user/bookmarks）、/api/bookmarks/import、/api/bookmarks/screenshot[/檔名]
+ *   /api/bangumi/status | calendar | me | collection | search | episodes
  *
  * 資料從哪來往哪去：前端 JSON -> 本模組 -> db.js 的 NeDB 資料庫（accountsDb 帳號、bookmarksDb 書籤、
  *   bookshelfDb 書架、musicDb 音樂、gamesDb 遊戲），截圖則存在 data/uploads/ 資料夾。NeDB 是純 JavaScript 的嵌入式資料庫，
@@ -39,6 +39,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { safeFetchText } = require('./safe-fetch');
+// 書籤匯入解析與共用欄位清理工具（階段 1：A3、A6）
+const { sanitizeBookmarkItem, processBookmarkImport } = require('./bookmarks-import');
 // 從 db.js 取得五個資料表（accountsDb 等）與密碼雜湊 / 驗證工具。
 const {
     accountsDb,
@@ -282,6 +284,82 @@ function validateLayoutPref(raw) {
     };
 }
 
+// 新手導覽進度（tourSeen）與自習室偏好（studyPref）常數與驗證工具（階段 1：A6）：
+//  - tourSeen：已看過的新手導覽版本整數，範圍 0～1000，預設 0
+//  - studyPref：番茄鐘與白噪音設定物件，缺欄位補預設，任一欄位超出範圍即回 400
+const TOUR_SEEN_MIN = 0;
+const TOUR_SEEN_MAX = 1000;
+const VALID_STUDY_NOISES = new Set(['off', 'white', 'pink', 'brown']);
+const DEFAULT_STUDY_PREF = Object.freeze({
+    focusMin: 25,
+    shortMin: 5,
+    longMin: 15,
+    longEvery: 4,
+    noise: 'off',
+    volume: 40
+});
+const STUDY_PREF_INT_RANGES = [
+    ['focusMin', 5, 90, '專注時長（focusMin）須為 5～90 的整數'],
+    ['shortMin', 1, 30, '短休息時長（shortMin）須為 1～30 的整數'],
+    ['longMin', 5, 60, '長休息時長（longMin）須為 5～60 的整數'],
+    ['longEvery', 2, 8, '長休息間隔輪數（longEvery）須為 2～8 的整數'],
+    ['volume', 0, 100, '白噪音音量（volume）須為 0～100 的整數']
+];
+
+// normalizeTourSeen：讀取帳號時補預設值，確保舊帳號沒有欄位時回傳 0
+function normalizeTourSeen(val) {
+    return (typeof val === 'number' && Number.isInteger(val) && val >= TOUR_SEEN_MIN && val <= TOUR_SEEN_MAX)
+        ? val
+        : 0;
+}
+
+// validateTourSeen：驗證 POST /api/user/profile 傳入的 tourSeen
+function validateTourSeen(raw) {
+    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < TOUR_SEEN_MIN || raw > TOUR_SEEN_MAX) {
+        return { ok: false, error: `新手導覽版本（tourSeen）必須為 ${TOUR_SEEN_MIN}～${TOUR_SEEN_MAX} 的整數` };
+    }
+    return { ok: true, value: raw };
+}
+
+// normalizeStudyPref：讀取帳號時補預設值，確保舊帳號或部分缺欄位的資料皆回傳完整合法物件
+function normalizeStudyPref(val) {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) {
+        return { ...DEFAULT_STUDY_PREF };
+    }
+    const out = { ...DEFAULT_STUDY_PREF };
+    for (const [key, min, max] of STUDY_PREF_INT_RANGES) {
+        if (typeof val[key] === 'number' && Number.isInteger(val[key]) && val[key] >= min && val[key] <= max) {
+            out[key] = val[key];
+        }
+    }
+    if (typeof val.noise === 'string' && VALID_STUDY_NOISES.has(val.noise)) {
+        out.noise = val.noise;
+    }
+    return out;
+}
+
+// validateStudyPref：驗證 POST /api/user/profile 傳入的 studyPref（缺欄位補預設、超出範圍回 400）
+function validateStudyPref(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return { ok: false, error: '自習室偏好（studyPref）必須為物件格式' };
+    }
+    const out = { ...DEFAULT_STUDY_PREF };
+    for (const [key, min, max, errMsg] of STUDY_PREF_INT_RANGES) {
+        if (raw[key] === undefined) continue;
+        if (typeof raw[key] !== 'number' || !Number.isInteger(raw[key]) || raw[key] < min || raw[key] > max) {
+            return { ok: false, error: errMsg };
+        }
+        out[key] = raw[key];
+    }
+    if (raw.noise !== undefined) {
+        if (typeof raw.noise !== 'string' || !VALID_STUDY_NOISES.has(raw.noise)) {
+            return { ok: false, error: '白噪音類型（noise）僅接受 off、white、pink、brown' };
+        }
+        out.noise = raw.noise;
+    }
+    return { ok: true, value: out };
+}
+
 // publicUser：登入 / 註冊回應給前端的帳號資料（不含密碼雜湊）
 function publicUser(acc) {
     return {
@@ -293,7 +371,9 @@ function publicUser(acc) {
         sortPref: acc.sortPref || 'clicks',
         themePref: acc.themePref || 'dark',
         palette: normalizePalette(acc.palette),
-        layoutPref: normalizeLayoutPref(acc.layoutPref)
+        layoutPref: normalizeLayoutPref(acc.layoutPref),
+        tourSeen: normalizeTourSeen(acc.tourSeen),
+        studyPref: normalizeStudyPref(acc.studyPref)
     };
 }
 
@@ -348,6 +428,81 @@ async function forwardToBangumi(apiPath, method, token, bodyData = null) {
         }
         throw err;
     }
+}
+
+// ==========================================
+// Bangumi 狀態探測與每週時間表快取（階段 1：A5）
+//  - GET /api/bangumi/status   ：探測 https://api.bgm.tv/calendar（逾時 5 秒），結果記憶體快取 60 秒
+//  - GET /api/bangumi/calendar ：與 status 共用同一次探測，成功時將時間表快取 6 小時；
+//                                Bangumi 掛掉時回傳最後一份成功資料並標 stale:true，從未成功過回 503
+// ==========================================
+const BGM_CALENDAR_API_URL = 'https://api.bgm.tv/calendar';
+const BGM_PROBE_TIMEOUT_MS = 5000;              // 探測逾時 5 秒
+const BGM_SLOW_THRESHOLD_MS = 3000;             // 超過 3 秒判定為 slow
+const BGM_STATUS_CACHE_TTL_MS = 60 * 1000;      // 狀態快取 60 秒（防濫打 Bangumi）
+const BGM_CALENDAR_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 時間表快取 6 小時
+
+let bgmStatusCache = null;    // { result: { ok, state, httpStatus, latencyMs, checkedAt }, expiresAt }
+let bgmCalendarCache = null;  // { data: Array, cachedAt: ISOString, cachedTs: number }
+let bgmProbeInFlight = null;  // 併發合併 Promise，避免同時多個請求重複打 Bangumi
+
+/**
+ * probeBangumiCalendar()：透過 safeFetchText 探測 Bangumi /calendar，
+ * 同時更新狀態快取（60 秒）與時間表快取（6 小時，且保留最後一份成功資料供斷線降級使用）。
+ */
+async function probeBangumiCalendar() {
+    if (bgmProbeInFlight) return bgmProbeInFlight;
+
+    bgmProbeInFlight = (async () => {
+        const startedAt = Date.now();
+        let state = 'down';
+        let httpStatus = 0;
+
+        try {
+            const res = await safeFetchText(BGM_CALENDAR_API_URL, {
+                method: 'GET',
+                headers: {
+                    'User-Agent': 'WebLibrary-ACG-Client/2.0 (https://github.com/web-library)',
+                    'Accept': 'application/json'
+                },
+                timeoutMs: BGM_PROBE_TIMEOUT_MS
+            });
+            const latencyMs = Date.now() - startedAt;
+            const checkedAt = new Date().toISOString();
+            httpStatus = res.status || 0;
+
+            if (httpStatus >= 200 && httpStatus < 300) {
+                try {
+                    const parsed = JSON.parse(res.text);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        bgmCalendarCache = { data: parsed, cachedAt: checkedAt, cachedTs: Date.now() };
+                        state = latencyMs > BGM_SLOW_THRESHOLD_MS ? 'slow' : 'up';
+                    } else {
+                        state = 'down';
+                    }
+                } catch (_) {
+                    state = 'down';
+                }
+            } else {
+                // 5xx 或其他非成功狀態皆視為異常無法提供時間表
+                state = 'down';
+            }
+
+            const result = { ok: true, state, httpStatus, latencyMs, checkedAt };
+            bgmStatusCache = { result, expiresAt: Date.now() + BGM_STATUS_CACHE_TTL_MS };
+            return result;
+        } catch (_) {
+            const latencyMs = Date.now() - startedAt;
+            const checkedAt = new Date().toISOString();
+            const result = { ok: true, state: 'down', httpStatus: 0, latencyMs, checkedAt };
+            bgmStatusCache = { result, expiresAt: Date.now() + BGM_STATUS_CACHE_TTL_MS };
+            return result;
+        }
+    })().finally(() => {
+        bgmProbeInFlight = null;
+    });
+
+    return bgmProbeInFlight;
 }
 
 // tokenToUsernameMap：用 Map 當記憶體快取，記住「某個 token 對應哪個 Bangumi 使用者名稱」。
@@ -492,6 +647,8 @@ async function handleSyncRoute(req, res) {
                 themePref: 'dark',
                 palette: DEFAULT_PALETTE,
                 layoutPref: { order: [], hidden: [] },
+                tourSeen: 0,
+                studyPref: { ...DEFAULT_STUDY_PREF },
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString()
             };
@@ -648,6 +805,8 @@ async function handleSyncRoute(req, res) {
                         themePref: acc.themePref || 'dark',
                         palette: normalizePalette(acc.palette),
                         layoutPref: normalizeLayoutPref(acc.layoutPref),
+                        tourSeen: normalizeTourSeen(acc.tourSeen),
+                        studyPref: normalizeStudyPref(acc.studyPref),
                         defaultSort: acc.defaultSort || null,
                         defaultCategory: acc.defaultCategory || null,
                         spotlightPref: typeof acc.spotlightPref === 'boolean' ? acc.spotlightPref : null
@@ -718,6 +877,17 @@ async function handleSyncRoute(req, res) {
                     if (!checkedLayout.ok) return sendJson(res, 400, { success: false, error: checkedLayout.error });
                     updates.layoutPref = checkedLayout.value;
                 }
+                // 新手導覽進度與自習室偏好（階段 1：A6）：可單獨更新其中一個；沒帶時維持原值（相容舊備份）
+                if (body.tourSeen !== undefined) {
+                    const checkedTour = validateTourSeen(body.tourSeen);
+                    if (!checkedTour.ok) return sendJson(res, 400, { success: false, error: checkedTour.error });
+                    updates.tourSeen = checkedTour.value;
+                }
+                if (body.studyPref !== undefined) {
+                    const checkedStudy = validateStudyPref(body.studyPref);
+                    if (!checkedStudy.ok) return sendJson(res, 400, { success: false, error: checkedStudy.error });
+                    updates.studyPref = checkedStudy.value;
+                }
                 // 首頁偏好 (預設排序 / 預設分類 / Spotlight 特效)，跨分頁與重新登入都要保留
                 if (body.defaultSort !== undefined) updates.defaultSort = String(body.defaultSort).trim();
                 if (body.defaultCategory !== undefined) updates.defaultCategory = String(body.defaultCategory).trim();
@@ -739,6 +909,8 @@ async function handleSyncRoute(req, res) {
                         themePref: updatedAcc.themePref || 'dark',
                         palette: normalizePalette(updatedAcc.palette),
                         layoutPref: normalizeLayoutPref(updatedAcc.layoutPref),
+                        tourSeen: normalizeTourSeen(updatedAcc.tourSeen),
+                        studyPref: normalizeStudyPref(updatedAcc.studyPref),
                         defaultSort: updatedAcc.defaultSort || null,
                         defaultCategory: updatedAcc.defaultCategory || null,
                         spotlightPref: typeof updatedAcc.spotlightPref === 'boolean' ? updatedAcc.spotlightPref : null
@@ -1218,6 +1390,77 @@ async function handleSyncRoute(req, res) {
         }
 
         // ==========================================
+        // 0.98 書籤匯入端點 POST /api/bookmarks/import（階段 1：A3）
+        // 支援自動偵測瀏覽器書籤 HTML（Netscape 格式）與本站匯出 JSON；
+        // 登入者可執行 mode:'preview' 或 mode:'merge'，訪客僅可使用 mode:'preview'（不寫資料庫，回傳清理後的 items）。
+        // ==========================================
+        if (pathname === '/api/bookmarks/import' && req.method === 'POST') {
+            const body = await parseRequestBody(req);
+            const mode = body.mode === undefined ? 'preview' : String(body.mode).trim();
+            if (mode !== 'preview' && mode !== 'merge') {
+                return sendJson(res, 400, { ok: false, error: '不支援的匯入模式（僅支援 preview、merge）' });
+            }
+
+            let safeUser = null;
+            let existingBookmarks = [];
+            if (mode === 'merge') {
+                // 寫入資料庫必須驗證登入憑證
+                safeUser = await requireUser(req, res);
+                if (!safeUser) return;
+                const record = await bookmarksDb.findOne({ user: safeUser });
+                existingBookmarks = record && Array.isArray(record.bookmarks) ? record.bookmarks : [];
+            } else {
+                // preview 模式允許訪客使用；若剛好有登入，仍讀出既有書籤讓預覽去重數字更準確
+                const sessionUser = await getSessionUser(req);
+                if (sessionUser && await accountsDb.findOne({ username: sessionUser })) {
+                    safeUser = sessionUser;
+                    const record = await bookmarksDb.findOne({ user: safeUser });
+                    existingBookmarks = record && Array.isArray(record.bookmarks) ? record.bookmarks : [];
+                }
+            }
+
+            const result = processBookmarkImport({
+                format: body.format === undefined ? 'auto' : String(body.format).trim(),
+                content: body.content,
+                mode,
+                folderAsTag: body.folderAsTag === undefined ? true : !!body.folderAsTag,
+                existingBookmarks
+            });
+
+            if (!result.ok) {
+                return sendJson(res, result.statusCode || 400, { ok: false, error: result.error });
+            }
+
+            if (mode === 'merge') {
+                const updatedAt = new Date().toISOString();
+                await bookmarksDb.update(
+                    { user: safeUser },
+                    { $set: { user: safeUser, count: result.mergedBookmarks.length, bookmarks: result.mergedBookmarks, updatedAt } },
+                    { upsert: true }
+                );
+                return sendJson(res, 200, {
+                    ok: true,
+                    added: result.added,
+                    updated: result.updated,
+                    skipped: result.skipped,
+                    skippedReasons: result.skippedReasons,
+                    total: result.total
+                });
+            }
+
+            // preview 模式：不寫入資料庫，並附上清理後的 items 供訪客寫入 sessionStorage 或前端預覽
+            return sendJson(res, 200, {
+                ok: true,
+                added: result.added,
+                updated: result.updated,
+                skipped: result.skipped,
+                skippedReasons: result.skippedReasons,
+                total: result.total,
+                items: result.previewItems
+            });
+        }
+
+        // ==========================================
         // 1. 跨電腦書籤收藏同步端點 /api/user/bookmarks 與 Tampermonkey 收藏端點 /api/bookmarks (NeDB 存取)
         // ==========================================
         // /api/user/bookmarks（或 /api/bookmarks）—— 書籤雲端同步，也是 Tampermonkey 腳本一鍵收藏的入口。
@@ -1259,20 +1502,13 @@ async function handleSyncRoute(req, res) {
                 let bookmarksList = Array.isArray(existing.bookmarks) ? existing.bookmarks : [];
 
                 if (Array.isArray(body.bookmarks)) {
-                    // 整批模式：逐筆重新整理欄位(補預設值、去空白)，不信任前端傳來的格式。id 沒給就用時間戳自動產生。
+                    // 整批模式：共用 sanitizeBookmarkItem 逐筆整理欄位（含 A6 第 3 點保留合法 ISO 的 lastVisited 與 updatedAt）。
                     // 整批覆蓋更新
-                    bookmarksList = body.bookmarks.filter(b => b && typeof b === 'object').map((b, idx) => ({
-                        id: String(b.id || '').replace(/[^\w-]/g, '') || ('bm_' + (Date.now() + idx)),
-                        title: String(b.title || '未命名網頁').trim().slice(0, 500),
-                        url: String(b.url || '').trim().slice(0, 4000),
-                        category: String(b.category || 'web').slice(0, 40),
-                        tags: (Array.isArray(b.tags) ? b.tags : (b.tags ? [b.tags] : [])).map(t => String(t).trim()).filter(Boolean).slice(0, 50),
-                        cover: String(b.cover || b.coverUrl || ''),
-                        desc: String(b.desc || b.description || ''),
-                        pinned: !!b.pinned,
-                        clicks: Math.max(0, parseInt(b.clicks, 10) || 0),
-                        createdAt: b.createdAt || new Date().toISOString()
-                    }));
+                    const baseTs = Date.now();
+                    const nowIso = new Date(baseTs).toISOString();
+                    bookmarksList = body.bookmarks
+                        .filter(b => b && typeof b === 'object')
+                        .map((b, idx) => sanitizeBookmarkItem(b, idx, { defaultCategory: 'web', baseTs, nowIso }));
                 } else {
                     // 單筆模式：用「網址」判斷是否已收藏過；有就更新(保留原本其他欄位)，沒有就加到最前面。這就是少數的合併情況，避免重複收藏。
                     // Tampermonkey 單筆快速收藏
@@ -1281,22 +1517,17 @@ async function handleSyncRoute(req, res) {
                         return sendJson(res, 400, { success: false, error: '請提供有效的書籤資料 (缺少 url 或 title)' });
                     }
 
-                    const newBm = {
-                        id: String(bm.id || '').replace(/[^\w-]/g, '') || ('bm_' + Date.now()),
-                        title: String(bm.title || '未命名網頁').trim().slice(0, 500),
-                        url: String(bm.url || '').trim().slice(0, 4000),
-                        category: String(bm.category || 'web').slice(0, 40),
-                        tags: (Array.isArray(bm.tags) ? bm.tags : (bm.tags ? [bm.tags] : [])).map(t => String(t).trim()).filter(Boolean).slice(0, 50),
-                        cover: String(bm.cover || bm.coverUrl || ''),
-                        desc: String(bm.desc || bm.description || ''),
-                        pinned: !!bm.pinned,
-                        clicks: 0,
-                        createdAt: bm.createdAt || new Date().toISOString()
-                    };
+                    const newBm = sanitizeBookmarkItem(bm, 0, { defaultCategory: 'web' });
 
                     const existIdx = bookmarksList.findIndex(b => b.url === newBm.url);
                     if (existIdx >= 0) {
-                        bookmarksList[existIdx] = { ...bookmarksList[existIdx], ...newBm };
+                        const prev = bookmarksList[existIdx];
+                        bookmarksList[existIdx] = {
+                            ...prev,
+                            ...newBm,
+                            // 單筆更新若未帶 lastVisited，保留原本的上次閱覽紀錄
+                            lastVisited: newBm.lastVisited || prev.lastVisited || null
+                        };
                     } else {
                         bookmarksList.unshift(newBm);
                     }
@@ -1319,10 +1550,51 @@ async function handleSyncRoute(req, res) {
             }
         }
         // ==========================================
-        // ===== Bangumi 代理區：以下端點都只是「轉發」，真正資料在 Bangumi 官方。回應格式統一為 { success, status, data }。
-        // 使用者的 Access Token 由前端傳來(body、query 或 Authorization 標頭)，伺服器不儲存。
-        // 2. Bangumi 雙向同步代理端點
+        // ===== Bangumi 狀態探測、時間表快取與雙向同步代理區 =====
+        // /api/bangumi/status 與 /api/bangumi/calendar 不需登入；其餘雙向同步端點只轉發，不儲存使用者的 Access Token。
+        // 2. Bangumi 狀態、時間表快取與雙向同步代理端點
         // ==========================================
+        // GET /api/bangumi/status（不需登入）—— 探測 Bangumi API 連線狀態（60 秒記憶體快取）
+        else if (pathname === '/api/bangumi/status' && req.method === 'GET') {
+            if (bgmStatusCache && Date.now() < bgmStatusCache.expiresAt) {
+                return sendJson(res, 200, bgmStatusCache.result);
+            }
+            const result = await probeBangumiCalendar();
+            return sendJson(res, 200, result);
+        }
+        // GET /api/bangumi/calendar（不需登入）—— 取得伺服器快取的 Bangumi 每週放送時間表（6 小時新鮮、斷線回 stale、從未成功回 503）
+        else if (pathname === '/api/bangumi/calendar' && req.method === 'GET') {
+            if (bgmCalendarCache && (Date.now() - bgmCalendarCache.cachedTs < BGM_CALENDAR_CACHE_TTL_MS)) {
+                return sendJson(res, 200, {
+                    ok: true,
+                    data: bgmCalendarCache.data,
+                    cachedAt: bgmCalendarCache.cachedAt,
+                    stale: false
+                });
+            }
+
+            const probeRes = await probeBangumiCalendar();
+            if ((probeRes.state === 'up' || probeRes.state === 'slow') && bgmCalendarCache) {
+                return sendJson(res, 200, {
+                    ok: true,
+                    data: bgmCalendarCache.data,
+                    cachedAt: bgmCalendarCache.cachedAt,
+                    stale: false
+                });
+            }
+            if (bgmCalendarCache) {
+                return sendJson(res, 200, {
+                    ok: true,
+                    data: bgmCalendarCache.data,
+                    cachedAt: bgmCalendarCache.cachedAt,
+                    stale: true
+                });
+            }
+            return sendJson(res, 503, {
+                ok: false,
+                error: 'Bangumi 目前無法連線，且伺服器尚無快取資料'
+            });
+        }
         // POST /api/bangumi/me —— 驗證 Token 是否有效。body：{ token }。成功回傳 Bangumi 使用者資料；失敗原樣回傳官方狀態碼。
         // A. 驗證使用者 Access Token /api/bangumi/me
         else if (pathname === '/api/bangumi/me' && req.method === 'POST') {

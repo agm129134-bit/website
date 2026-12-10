@@ -24,7 +24,7 @@ if (!fs.existsSync(DATA_DIR)) {
 
 // Datastore.create 建立一個集合，對應一個檔案；autoload:true 代表建立時就把檔案讀進記憶體。
 // Schema（每筆文件的欄位）：
-//  - accounts : username(唯一)、password(雜湊後)、name、role、avatar、bio、sortPref、themePref、palette、layoutPref、createdAt、updatedAt
+//  - accounts : username(唯一)、password(雜湊後)、name、role、avatar、bio、sortPref、themePref、palette、layoutPref、tourSeen、studyPref、createdAt、updatedAt
 //  - bookmarks: user(唯一)、count、bookmarks[]（每位使用者一份文件，書籤陣列放在裡面）、updatedAt
 //  - bookshelf: user(唯一)、manga[]、novel[]、updatedAt
 //  - music    : user(唯一)、（音樂庫內容，由 sync.js 決定欄位）
@@ -130,6 +130,15 @@ async function autoMigrate() {
                         themePref: acc.themePref || 'dark',
                         palette: validPalettes.includes(acc.palette) ? acc.palette : 'classic',
                         layoutPref: migratedLayout,
+                        tourSeen: Number.isInteger(acc.tourSeen) && acc.tourSeen >= 0 && acc.tourSeen <= 1000 ? acc.tourSeen : 0,
+                        studyPref: {
+                            focusMin: 25,
+                            shortMin: 5,
+                            longMin: 15,
+                            longEvery: 4,
+                            noise: 'off',
+                            volume: 40
+                        },
                         createdAt: acc.createdAt || new Date().toISOString(),
                         updatedAt: acc.updatedAt || new Date().toISOString()
                     });
@@ -154,6 +163,15 @@ async function autoMigrate() {
                     themePref: 'dark',
                     palette: 'classic',
                     layoutPref: { order: [], hidden: [] },
+                    tourSeen: 0,
+                    studyPref: {
+                        focusMin: 25,
+                        shortMin: 5,
+                        longMin: 15,
+                        longEvery: 4,
+                        noise: 'off',
+                        volume: 40
+                    },
                     createdAt: now,
                     updatedAt: now
                 }

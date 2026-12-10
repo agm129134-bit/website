@@ -3,6 +3,8 @@
   "type": "anime",
   "name": "7sefun動漫",
   "version": "1.3",
+  "source": "https://github.com/Predidit/KazumiRules",
+  "license": "MIT (Copyright (c) 2024 Predidit，詳見 rules/LICENSE-KazumiRules.txt)",
   "description": "極速動漫播放源，支援熱門番劇與多線路",
   "baseURL": "https://www.7sefun.top/",
   "searchURL": "https://www.7sefun.top/vodsearch/-------------.html?wd=@keyword",
