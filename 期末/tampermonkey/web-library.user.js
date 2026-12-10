@@ -4,7 +4,7 @@
 
 // @namespace    http://tampermonkey.net/
 
-// @version      1.10.0
+// @version      1.11.0
 
 // @description  完美相容 YouTube、Bangumi、動漫劇院全域影片/彈幕雙向秒級同步橋樑 (解決跨域 iframe 暫停/跳轉割裂)、自由拖曳移動位置、開關懸浮球與 Alt + B 快捷鍵收藏！Alt + N 開啟快捷記事本 (可附畫面截圖) 一鍵存進圖書館。
 
@@ -35,6 +35,7 @@
 // @connect      localhost
 
 // @connect      127.0.0.1
+// @connect      onrender.com
 
 // ==/UserScript==
 
