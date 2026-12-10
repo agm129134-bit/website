@@ -1,4 +1,4 @@
-# 交接檔：給 Antigravity 接手（2026-12-10）
+# 交接檔：給 Antigravity 接手（2026-12-10，3B 完成後更新）
 
 > 寫給接手的 Antigravity。專案在 `F:\網站系統設計\website\期末`（git repo 根目錄是 `F:\網站系統設計\website`）。所有介面文字、註解、commit 訊息用**繁體中文（台灣用語）**。
 
@@ -8,7 +8,7 @@
 |---|---|
 | 0、1、2 | 完成，已合併 main、push、Docker 8095 已重建 |
 | 3A 資料基礎（內容包、稍後閱讀、主題書架、公開書架後端） | 完成，main `6484c0a`，已 push、8095 已重建 |
-| **3B AI 摘要＋閱覽檯改版** | **進行中**：Claude 對話「階段 3B：AI 摘要與閱覽檯改版（用 Sonnet）」在 worktree `期末/.claude/worktrees/focused-knuth-919443` 寫第 5 節規格並開分支 `agy/phase3b-desk`（閱覽檯）、`claude/phase3b-ai`（AI 摘要）。接手前先看這兩條分支與 `docs/phase3-spec.md` 有沒有第 5 節 |
+| 3B AI 摘要＋閱覽檯改版 | 完成，main `a7b391a`，已 push、8095 已重建。8095 沒有 `.env`，所以 AI 摘要是停用狀態（`reason: no-secret`）；要開就在 `.env` 設 `AI_KEY_SECRET` 後重建。供應商都還沒用真的 key 實測過（階段 6 清單 14） |
 | 3C three.js（抽書開書、積讀書塔、動畫盒） | 未開始 |
 | 3D Vue 學習站、主題書架／公開書架頁面、預設包後台 | 未開始 |
 | 4 Web Push | 未開始 |
@@ -59,7 +59,7 @@
 - 已合併的 3A worktree 與分支還在：`期末/.claude/worktrees/jovial-tesla-42427a`（`agy/phase3a-packs`）、`期末/.claude/worktrees/optimistic-banach-3d28d4`（`claude/phase3a-bookmark-fields`）。可以用 `git worktree remove` 後 `git branch -d` 刪掉。
 - 本機 Claude Code CLI 的登入已過期（背景對話會回「Login expired」），要在終端機跑 `claude` 再 `/login`。
 
-## 7. 接手 3B 時的審查清單
+## 7. 審查清單（3B 已照這份驗收過，之後的子階段可沿用）
 
 1. 讀 `docs/phase3-spec.md` 第 5 節，確認使用者已回答其中的問題。
 2. `node --check` 所有改到的 `.js`。
