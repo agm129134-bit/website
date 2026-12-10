@@ -1,0 +1,1858 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Library — 方向 A：實木書架與書脊抽閱設計稿</title>
+    <script>
+      // 預先套用網址參數 ?theme=dark|light，避免首繪閃爍
+      (function () {
+        var p = new URLSearchParams(location.search).get("theme");
+        if (p === "dark" || p === "light") document.documentElement.setAttribute("data-theme", p);
+      })();
+    </script>
+    <style>
+      /* =====================================================================
+         方向 A：書架型（白橡木書房 / 胡桃木夜讀）
+         結構核心：木紋層板書櫃 × 垂直書脊分層陳列 × 右側抽書閱覽檯
+         ===================================================================== */
+      :root {
+        --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", "新細明體", Georgia, serif;
+        --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+        --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+        /* 淺色：晨光白橡木與暖亞麻紙 */
+        --wall-bg: #EFE9DD;
+        --wall-tint: #E5DCCB;
+        --ink: #241B14;
+        --ink-soft: #5C4B3B;
+        --ink-muted: #7F6D5A;
+        --surface: #FAF6EE;
+        --surface-alt: #F3ECE0;
+        --line: rgba(96, 72, 48, 0.22);
+        --line-strong: rgba(74, 52, 32, 0.38);
+
+        /* 實木層板與櫃體深度 */
+        --cabinet-frame: #8B6443;
+        --cabinet-frame-dark: #63442A;
+        --bay-back: #D9CEBA;
+        --bay-back-deep: #C4B59C;
+        --plank-top: #C79F74;
+        --plank-mid: #AE8154;
+        --plank-front: #8E643E;
+        --plank-under: #5B3D22;
+        --brass-bg: linear-gradient(135deg, #DFC287 0%, #B7904A 52%, #8F6C30 100%);
+        --brass-ink: #2A1D0B;
+        --brass-border: #765622;
+
+        /* ACG 特藏拱門 */
+        --arch-bg: linear-gradient(160deg, #2D221A 0%, #1C1510 100%);
+        --arch-ink: #F6ECD9;
+        --arch-gold: #DEB86E;
+
+        --shadow-desk: 0 18px 40px rgba(48, 32, 18, 0.14);
+        --shadow-book: -4px 4px 10px rgba(32, 20, 10, 0.26);
+        --focus-ring: #9B5E2E;
+      }
+
+      html[data-theme="dark"] {
+        /* 深色：胡桃木深夜書齋與暖檯燈 */
+        --wall-bg: #171310;
+        --wall-tint: #1E1813;
+        --ink: #EFE6D6;
+        --ink-soft: #C6B79F;
+        --ink-muted: #968670;
+        --surface: #211B16;
+        --surface-alt: #2A221B;
+        --line: rgba(214, 184, 138, 0.18);
+        --line-strong: rgba(214, 184, 138, 0.34);
+
+        --cabinet-frame: #463122;
+        --cabinet-frame-dark: #2B1D13;
+        --bay-back: #19130F;
+        --bay-back-deep: #100C09;
+        --plank-top: #654731;
+        --plank-mid: #503624;
+        --plank-front: #3E291B;
+        --plank-under: #1D120B;
+        --brass-bg: linear-gradient(135deg, #C8A462 0%, #967237 55%, #6A4D21 100%);
+        --brass-ink: #1B1206;
+        --brass-border: #C8A462;
+
+        --arch-bg: linear-gradient(160deg, #2B2017 0%, #140F0B 100%);
+        --arch-ink: #F5EBD7;
+        --arch-gold: #E4BD70;
+
+        --shadow-desk: 0 22px 48px rgba(0, 0, 0, 0.55);
+        --shadow-book: -5px 6px 14px rgba(0, 0, 0, 0.62);
+        --focus-ring: #E4BD70;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--font-sans);
+        color: var(--ink);
+        background-color: var(--wall-bg);
+        background-image:
+          radial-gradient(circle at 18% 0%, rgba(226, 187, 122, 0.16), transparent 42%),
+          repeating-linear-gradient(
+            90deg,
+            transparent 0 48px,
+            rgba(120, 90, 56, 0.025) 48px 49px
+          );
+        line-height: 1.55;
+        overflow-x: hidden;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      /* ---------- 頂部書齋橫樑導覽列 ---------- */
+      .site-nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: var(--surface);
+        border-bottom: 3px solid var(--cabinet-frame);
+        box-shadow: 0 4px 18px rgba(26, 17, 10, 0.08);
+      }
+
+      .nav-inner {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        flex-shrink: 0;
+      }
+
+      .brand-seal {
+        width: 34px;
+        height: 34px;
+        border-radius: 3px;
+        background: var(--cabinet-frame-dark);
+        color: #F4E7CF;
+        border: 1px solid var(--brass-border);
+        display: grid;
+        place-items: center;
+        font-family: var(--font-serif);
+        font-weight: 700;
+        font-size: 16px;
+        box-shadow: inset 0 0 0 2px rgba(223, 194, 135, 0.35);
+      }
+
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+
+      .brand-title {
+        font-family: var(--font-serif);
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+
+      .brand-sub {
+        font-size: 0.7rem;
+        color: var(--ink-muted);
+        letter-spacing: 0.08em;
+      }
+
+      /* 搜尋欄 */
+      .nav-search {
+        flex: 1 1 220px;
+        max-width: 360px;
+        min-width: 160px;
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .nav-search svg {
+        position: absolute;
+        left: 11px;
+        width: 15px;
+        height: 15px;
+        color: var(--ink-muted);
+        pointer-events: none;
+      }
+
+      .nav-search input {
+        width: 100%;
+        height: 36px;
+        padding: 0 32px 0 33px;
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        background: var(--surface-alt);
+        font-size: 0.85rem;
+        transition: border-color 0.18s ease, background 0.18s ease;
+      }
+
+      .nav-search input:focus {
+        background: var(--surface);
+        border-color: var(--cabinet-frame);
+        outline: none;
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 6px;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        background: transparent;
+        color: var(--ink-muted);
+        cursor: pointer;
+        display: none;
+        place-items: center;
+        border-radius: 3px;
+      }
+
+      .search-clear.is-visible {
+        display: grid;
+      }
+
+      .nav-toggle {
+        display: none;
+        margin-left: auto;
+        height: 36px;
+        padding: 0 11px;
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        background: var(--surface-alt);
+        cursor: pointer;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.82rem;
+      }
+
+      .nav-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .nav-btn {
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        background: var(--surface-alt);
+        color: var(--ink);
+        font-size: 0.8rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+      }
+
+      .nav-btn:hover {
+        background: var(--wall-tint);
+        border-color: var(--cabinet-frame);
+      }
+
+      .nav-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+
+      .nav-btn--primary {
+        background: var(--cabinet-frame-dark);
+        color: #FAF3E5;
+        border-color: var(--cabinet-frame-dark);
+      }
+
+      .nav-btn--primary:hover {
+        background: var(--cabinet-frame);
+        border-color: var(--cabinet-frame);
+      }
+
+      .nav-pill {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        padding: 1px 6px;
+        border-radius: 99px;
+        background: rgba(184, 58, 45, 0.15);
+        color: #A52E22;
+        font-weight: 700;
+      }
+
+      html[data-theme="dark"] .nav-pill {
+        background: rgba(236, 110, 96, 0.2);
+        color: #F49388;
+      }
+
+      .nav-pill--port {
+        background: rgba(31, 78, 121, 0.14);
+        color: #1F4E79;
+      }
+
+      html[data-theme="dark"] .nav-pill--port {
+        background: rgba(106, 164, 222, 0.2);
+        color: #8FC0F0;
+      }
+
+      /* 下拉選單 */
+      .dropdown {
+        position: relative;
+      }
+
+      .dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 220px;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 4px;
+        box-shadow: var(--shadow-desk);
+        padding: 6px;
+        display: none;
+        z-index: 80;
+      }
+
+      .dropdown.is-open .dropdown-menu {
+        display: block;
+      }
+
+      .dropdown-head {
+        padding: 6px 10px;
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .dropdown-item {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: transparent;
+        padding: 7px 10px;
+        border-radius: 3px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dropdown-item:hover {
+        background: var(--surface-alt);
+      }
+
+      .dropdown-item small {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--ink-muted);
+      }
+
+      /* ---------- 主容器 ---------- */
+      .page-wrap {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 22px 20px 56px;
+      }
+
+      /* ---------- 館藏楣板：三枚黃銅標牌 + ACG 特藏拱門 ---------- */
+      .reading-frieze {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(270px, 0.95fr);
+        gap: 18px;
+        margin-bottom: 22px;
+        align-items: stretch;
+      }
+
+      .plaque-rack {
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-top: 4px solid var(--cabinet-frame);
+        border-radius: 4px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        box-shadow: 0 8px 22px rgba(36, 24, 14, 0.06);
+      }
+
+      .rack-eyebrow {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 8px;
+      }
+
+      .rack-eyebrow h1 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.2rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .rack-eyebrow span {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+      }
+
+      .plaque-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .brass-plaque {
+        position: relative;
+        background: var(--surface-alt);
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      /* 四角小型黃銅鉚釘 */
+      .brass-plaque::before,
+      .brass-plaque::after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--brass-border);
+        opacity: 0.6;
+      }
+
+      .brass-plaque::before {
+        left: 6px;
+      }
+
+      .brass-plaque::after {
+        right: 6px;
+      }
+
+      .plaque-label {
+        font-size: 0.78rem;
+        color: var(--ink-soft);
+        padding-left: 8px;
+        border-left: 2px solid var(--cabinet-frame);
+      }
+
+      .plaque-val-row {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-top: 2px;
+      }
+
+      .plaque-num {
+        font-family: var(--font-serif);
+        font-size: 1.9rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      .plaque-unit {
+        font-size: 0.75rem;
+        color: var(--ink-muted);
+      }
+
+      /* ACG 特藏閱覽室拱門入口 */
+      .acg-archway {
+        position: relative;
+        background: var(--arch-bg);
+        color: var(--arch-ink);
+        border: 1px solid var(--brass-border);
+        border-radius: 4px;
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        overflow: hidden;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 0 10px 26px rgba(20, 12, 6, 0.24);
+      }
+
+      .acg-archway::before {
+        content: "";
+        position: absolute;
+        right: -18px;
+        bottom: -26px;
+        width: 132px;
+        height: 152px;
+        border-radius: 70px 70px 0 0;
+        border: 1.5px solid rgba(222, 184, 110, 0.35);
+        background: radial-gradient(circle at 50% 45%, rgba(222, 184, 110, 0.22), transparent 70%);
+        pointer-events: none;
+      }
+
+      .acg-arch-meta {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .acg-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.12em;
+        color: var(--arch-gold);
+        border: 1px solid rgba(222, 184, 110, 0.48);
+        padding: 2px 8px;
+        border-radius: 2px;
+      }
+
+      .acg-arch-title {
+        font-family: var(--font-serif);
+        font-size: 1.12rem;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .acg-arch-desc {
+        font-size: 0.78rem;
+        opacity: 0.8;
+        margin: 0;
+      }
+
+      .acg-enter-btn {
+        position: relative;
+        z-index: 1;
+        flex-shrink: 0;
+        padding: 8px 14px;
+        border-radius: 3px;
+        background: var(--arch-gold);
+        color: #1D1308;
+        font-size: 0.8rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      /* ---------- 檢索索引橫列（分類 + 排序 + 標籤） ---------- */
+      .catalog-controls {
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 4px;
+        padding: 12px 16px;
+        margin-bottom: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .control-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .cat-tabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .cat-tab {
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 2px;
+        background: var(--surface-alt);
+        font-size: 0.82rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.16s ease, border-color 0.16s ease;
+      }
+
+      .cat-tab:hover {
+        border-color: var(--cabinet-frame);
+      }
+
+      .cat-tab.is-active {
+        background: var(--cabinet-frame-dark);
+        color: #FAF3E5;
+        border-color: var(--cabinet-frame-dark);
+      }
+
+      .cat-tab .cnt {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        opacity: 0.75;
+      }
+
+      .sort-box {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+
+      .sort-box select {
+        padding: 5px 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        background: var(--surface-alt);
+        cursor: pointer;
+        font-size: 0.8rem;
+      }
+
+      .tag-rail {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding-top: 8px;
+        border-top: 1px dashed var(--line);
+      }
+
+      .tag-rail-label {
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+        margin-right: 4px;
+      }
+
+      .tag-chip {
+        padding: 3px 10px;
+        border-radius: 2px;
+        border: 1px solid var(--line);
+        background: transparent;
+        font-size: 0.76rem;
+        color: var(--ink-soft);
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .tag-chip:hover {
+        border-color: var(--cabinet-frame);
+        color: var(--ink);
+      }
+
+      .tag-chip.is-active {
+        background: var(--brass-bg);
+        color: var(--brass-ink);
+        border-color: var(--brass-border);
+        font-weight: 700;
+      }
+
+      /* ---------- 核心雙欄：左側實木書櫃 × 右側抽書閱覽檯 ---------- */
+      .library-stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 370px;
+        gap: 24px;
+        align-items: start;
+      }
+
+      /* 實木書櫃外框 */
+      .bookcase {
+        background: var(--cabinet-frame);
+        background-image: repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.03) 0 3px,
+          rgba(0, 0, 0, 0.04) 3px 9px
+        );
+        padding: 14px;
+        border-radius: 5px;
+        border: 2px solid var(--cabinet-frame-dark);
+        box-shadow:
+          inset 0 2px 0 rgba(255, 240, 210, 0.22),
+          0 18px 36px rgba(24, 15, 8, 0.22);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      /* 單一層板書格 */
+      .shelf-bay {
+        background: linear-gradient(180deg, var(--bay-back-deep) 0%, var(--bay-back) 36%, var(--bay-back) 100%);
+        border-radius: 2px;
+        box-shadow: inset 0 12px 24px rgba(18, 10, 4, 0.28), inset 8px 0 14px rgba(18, 10, 4, 0.16), inset -8px 0 14px rgba(18, 10, 4, 0.16);
+        position: relative;
+      }
+
+      .shelf-bay-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px 4px;
+        font-size: 0.75rem;
+        color: var(--ink-muted);
+      }
+
+      .shelf-dewey-hint {
+        font-family: var(--font-mono);
+        letter-spacing: 0.08em;
+      }
+
+      /* 書脊排列列 */
+      .books-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 7px;
+        padding: 18px 20px 0;
+        min-height: 238px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+
+      /* 單本書脊按鈕 */
+      .book-spine {
+        position: relative;
+        flex: 0 0 auto;
+        width: var(--w, 56px);
+        height: var(--h, 212px);
+        padding: 12px 6px 10px;
+        border: 0;
+        border-radius: 3px 3px 1px 1px;
+        background-color: var(--spine-bg, #2D4F4A);
+        color: var(--spine-fg, #F6EFE2);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        transform-origin: bottom center;
+        box-shadow:
+          var(--shadow-book),
+          inset 4px 0 8px rgba(255, 255, 255, 0.16),
+          inset -5px 0 10px rgba(0, 0, 0, 0.34),
+          inset 0 4px 0 rgba(255, 255, 255, 0.12);
+        background-image:
+          linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.25) 100%),
+          repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 4px);
+        transition: box-shadow 0.2s ease, filter 0.2s ease;
+      }
+
+      /* 頂端書頭布與燙金線 */
+      .book-spine::before {
+        content: "";
+        position: absolute;
+        top: 9px;
+        left: 6px;
+        right: 6px;
+        height: 3px;
+        border-top: 1px solid rgba(242, 217, 160, 0.6);
+        border-bottom: 1px solid rgba(242, 217, 160, 0.35);
+      }
+
+      /* 置頂絲帶書籤 */
+      .book-spine.is-pinned::after {
+        content: "";
+        position: absolute;
+        top: -6px;
+        right: 9px;
+        width: 8px;
+        height: 18px;
+        background: #C93B2B;
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+      }
+
+      .book-spine.is-leaning {
+        margin-left: 12px;
+        transform: rotate(-7deg);
+      }
+
+      .book-spine.is-selected {
+        z-index: 6;
+        box-shadow:
+          0 16px 28px rgba(0, 0, 0, 0.45),
+          0 0 0 2px #E5C17B,
+          inset 4px 0 8px rgba(255, 255, 255, 0.24);
+      }
+
+      .spine-title {
+        writing-mode: vertical-rl;
+        text-orientation: mixed;
+        font-family: var(--font-serif);
+        font-size: 0.86rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        line-height: 1.2;
+        max-height: calc(100% - 52px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+        margin-top: 8px;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      }
+
+      .spine-sticker {
+        width: calc(100% - 6px);
+        padding: 3px 2px;
+        background: #F6F0E2;
+        color: #241B14;
+        border-radius: 1px;
+        font-family: var(--font-mono);
+        font-size: 0.56rem;
+        line-height: 1.15;
+        text-align: center;
+        box-shadow: inset 0 0 0 1px rgba(60, 42, 24, 0.2);
+      }
+
+      .spine-cover-dot {
+        position: absolute;
+        top: 17px;
+        left: 7px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #E8C97E;
+        opacity: 0.85;
+      }
+
+      /* 鑄鐵書擋 */
+      .bookend {
+        flex: 0 0 auto;
+        width: 12px;
+        height: 108px;
+        margin-left: 10px;
+        background: linear-gradient(90deg, #3D3631, #1F1B18);
+        border-radius: 2px 2px 0 0;
+        box-shadow: 2px 0 6px rgba(0, 0, 0, 0.35);
+      }
+
+      /* 實木層板木紋與黃銅分類牌 */
+      .wood-plank {
+        position: relative;
+        height: 34px;
+        background:
+          linear-gradient(180deg, var(--plank-top) 0%, var(--plank-mid) 22%, var(--plank-front) 78%, var(--plank-under) 100%);
+        border-top: 1px solid rgba(255, 240, 210, 0.35);
+        box-shadow: 0 8px 16px rgba(18, 10, 4, 0.36);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+      }
+
+      .wood-plank::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.04) 0 1px,
+          rgba(0, 0, 0, 0.06) 1px 4px
+        );
+        pointer-events: none;
+      }
+
+      .shelf-brass-tag {
+        position: relative;
+        z-index: 1;
+        background: var(--brass-bg);
+        color: var(--brass-ink);
+        border: 1px solid var(--brass-border);
+        border-radius: 2px;
+        padding: 2px 12px;
+        font-family: var(--font-serif);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 250, 230, 0.5);
+      }
+
+      .shelf-count-tag {
+        position: relative;
+        z-index: 1;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: #F6EAD5;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+      }
+
+      /* ---------- 右側抽書閱覽檯（Reading Desk） ---------- */
+      .reading-desk {
+        position: sticky;
+        top: 74px;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-top: 4px solid var(--cabinet-frame-dark);
+        border-radius: 4px;
+        padding: 18px;
+        box-shadow: var(--shadow-desk);
+      }
+
+      .desk-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .desk-kicker {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        letter-spacing: 0.1em;
+        color: var(--ink-muted);
+      }
+
+      .desk-close-mobile {
+        display: none;
+        border: 1px solid var(--line-strong);
+        background: var(--surface-alt);
+        border-radius: 3px;
+        padding: 4px 10px;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+
+      .desk-cover-wrap {
+        width: 100%;
+        aspect-ratio: 360 / 230;
+        border-radius: 3px;
+        overflow: hidden;
+        border: 1px solid var(--line-strong);
+        margin-bottom: 14px;
+        background: var(--surface-alt);
+        box-shadow: 0 8px 18px rgba(24, 15, 8, 0.16);
+      }
+
+      .desk-cover-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      /* 無封面時改以精裝布面書封排版呈現 */
+      .desk-linen-cover {
+        width: 100%;
+        height: 100%;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        color: #FAF3E5;
+        position: relative;
+        background-image:
+          repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 6px);
+      }
+
+      .desk-linen-cover::after {
+        content: "";
+        position: absolute;
+        inset: 10px;
+        border: 1px solid rgba(245, 224, 178, 0.45);
+        pointer-events: none;
+      }
+
+      .desk-linen-call {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        opacity: 0.82;
+      }
+
+      .desk-linen-title {
+        font-family: var(--font-serif);
+        font-size: 1.05rem;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
+      .desk-linen-domain {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        opacity: 0.75;
+      }
+
+      .desk-cat-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .desk-cat-pill {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 2px;
+        background: var(--surface-alt);
+        border: 1px solid var(--line-strong);
+      }
+
+      .desk-callno {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--ink-muted);
+      }
+
+      .desk-title {
+        margin: 0 0 6px;
+        font-family: var(--font-serif);
+        font-size: 1.15rem;
+        line-height: 1.4;
+      }
+
+      .desk-domain {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+        margin-bottom: 12px;
+        word-break: break-all;
+      }
+
+      .desk-desc {
+        margin: 0 0 14px;
+        font-size: 0.86rem;
+        color: var(--ink-soft);
+        line-height: 1.65;
+      }
+
+      .desk-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        padding: 10px 0;
+        margin-bottom: 12px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        text-align: center;
+      }
+
+      .desk-metric strong {
+        display: block;
+        font-family: var(--font-serif);
+        font-size: 1rem;
+      }
+
+      .desk-metric span {
+        font-size: 0.7rem;
+        color: var(--ink-muted);
+      }
+
+      .desk-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+
+      .desk-tag {
+        font-size: 0.74rem;
+        padding: 2px 8px;
+        border: 1px solid var(--line);
+        border-radius: 2px;
+        background: var(--surface-alt);
+        cursor: pointer;
+      }
+
+      .desk-actions {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+      }
+
+      .desk-btn {
+        padding: 9px 14px;
+        border-radius: 3px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface-alt);
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .desk-btn--primary {
+        background: var(--cabinet-frame-dark);
+        color: #FAF3E5;
+        border-color: var(--cabinet-frame-dark);
+      }
+
+      .desk-btn--primary:hover {
+        background: var(--cabinet-frame);
+      }
+
+      /* 空狀態（空書格） */
+      .empty-shelf {
+        padding: 48px 20px;
+        text-align: center;
+        color: var(--ink-soft);
+      }
+
+      .empty-sign {
+        display: inline-block;
+        padding: 16px 24px;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        box-shadow: 0 8px 20px rgba(24, 15, 8, 0.14);
+      }
+
+      .empty-sign h3 {
+        margin: 0 0 6px;
+        font-family: var(--font-serif);
+        font-size: 1.05rem;
+      }
+
+      .empty-sign p {
+        margin: 0 0 14px;
+        font-size: 0.84rem;
+        color: var(--ink-muted);
+      }
+
+      /* 底部設計稿切換列 */
+      .mockup-footer {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+      }
+
+      .mockup-links {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .mockup-links a {
+        text-decoration: none;
+        border-bottom: 1px solid var(--line-strong);
+      }
+
+      /* ---------- 響應式斷點（平板 / 手機 375px） ---------- */
+      .desk-backdrop {
+        display: none;
+      }
+
+      @media (max-width: 1040px) {
+        .reading-frieze {
+          grid-template-columns: 1fr;
+        }
+        .library-stage {
+          grid-template-columns: 1fr;
+        }
+        .reading-desk {
+          position: fixed;
+          left: 12px;
+          right: 12px;
+          bottom: 12px;
+          top: auto;
+          max-height: 82vh;
+          overflow-y: auto;
+          z-index: 90;
+          transform: translateY(115%);
+          transition: transform 0.25s ease;
+        }
+        .reading-desk.is-open {
+          transform: translateY(0);
+        }
+        .desk-close-mobile {
+          display: inline-flex;
+        }
+        .desk-backdrop.is-open {
+          display: block;
+          position: fixed;
+          inset: 0;
+          background: rgba(15, 10, 6, 0.55);
+          z-index: 85;
+        }
+      }
+
+      @media (max-width: 820px) {
+        .nav-toggle {
+          display: inline-flex;
+        }
+        .nav-actions {
+          display: none;
+          width: 100%;
+          padding-top: 8px;
+          border-top: 1px solid var(--line);
+        }
+        .nav-actions.is-open {
+          display: flex;
+        }
+        .nav-search {
+          order: 3;
+          flex: 1 1 100%;
+          max-width: none;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .nav-inner {
+          padding: 10px 12px;
+        }
+        .page-wrap {
+          padding: 14px 12px 44px;
+        }
+        .plaque-grid {
+          grid-template-columns: 1fr;
+        }
+        .acg-archway {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .bookcase {
+          padding: 10px;
+        }
+        .books-row {
+          padding: 14px 12px 0;
+          min-height: 204px;
+        }
+        .book-spine {
+          width: calc(var(--w, 56px) * 0.86);
+          height: calc(var(--h, 212px) * 0.84);
+        }
+        .spine-title {
+          font-size: 0.78rem;
+        }
+        .dropdown-menu {
+          left: 0;
+          right: auto;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 頂部導覽列 -->
+    <nav class="site-nav" aria-label="主導覽列">
+      <div class="nav-inner">
+        <a href="a-bookshelf.html" class="brand">
+          <span class="brand-seal" aria-hidden="true">書</span>
+          <span class="brand-text">
+            <span class="brand-title">Web Library</span>
+            <span class="brand-sub">方向 A · 實木書架閱覽室</span>
+          </span>
+        </a>
+
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="navActions">
+          <span>功能選單</span>
+        </button>
+
+        <div class="nav-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="搜尋書名、網域、索書號或標籤 (按 /)..."
+            aria-label="搜尋收藏"
+            autocomplete="off"
+          />
+          <button type="button" id="clearSearchBtn" class="search-clear" aria-label="清除搜尋">✕</button>
+        </div>
+
+        <div class="nav-actions" id="navActions" data-nav-drawer>
+          <button type="button" class="nav-btn nav-btn--primary" data-mock-action="add">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14" /></svg>
+            <span>新增收藏</span>
+          </button>
+
+          <button type="button" class="nav-btn" data-mock-action="history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+            <span>觀看歷史</span>
+            <span class="nav-pill">3</span>
+          </button>
+
+          <button type="button" class="nav-btn" data-mock-action="tampermonkey">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4a2 2 0 1 1 4 0v3h2v5h-2a2 2 0 1 0 0 4h2v4h-6v-2a2 2 0 1 0-4 0v2H4v-6h2a2 2 0 1 0 0-4H4V7h5V4a2 2 0 1 1 4 0" /></svg>
+            <span>篡改猴插件</span>
+          </button>
+
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="nav-btn" data-dropdown-trigger aria-expanded="false">
+              <span>Docker</span>
+              <span class="nav-pill nav-pill--port">8095</span>
+            </button>
+            <div class="dropdown-menu" role="menu">
+              <div class="dropdown-head"><span>容器管理 (Port 8095)</span><span>運行中</span></div>
+              <button type="button" class="dropdown-item" data-mock-action="docker-up" data-mock-msg="示意：已送出 docker compose up -d --build">一鍵部署啟動 <small>up -d</small></button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-restart" data-mock-msg="示意：容器重啟完成">重啟容器 <small>restart</small></button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-stop" data-mock-msg="示意：已暫停容器服務">停止容器 <small>stop</small></button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-logs" data-mock-msg="示意：目前容器日誌無異常錯誤">查看狀態日誌 <small>logs</small></button>
+            </div>
+          </div>
+
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="nav-btn" data-dropdown-trigger aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+              <span>司書訪客</span>
+            </button>
+            <div class="dropdown-menu" role="menu">
+              <div class="dropdown-head"><span>個人帳號選單</span><span>館員</span></div>
+              <button type="button" class="dropdown-item" data-mock-action="profile" data-mock-msg="示意：開啟個人資料與密碼設定">編輯個人資料</button>
+              <button type="button" class="dropdown-item" data-mock-action="export" data-mock-msg="示意：已匯出 12 筆館藏書籤 JSON">匯出書籤 (JSON)</button>
+              <button type="button" class="dropdown-item" data-mock-action="import" data-mock-msg="示意：請於正式站選擇 JSON 備份檔匯入">匯入書籤 (JSON)</button>
+              <button type="button" class="dropdown-item" data-mock-action="logout" data-mock-msg="示意：設計稿不執行實際登出">登出帳號</button>
+            </div>
+          </div>
+
+          <button type="button" class="nav-btn" data-mock-action="about">關於</button>
+
+          <button type="button" class="nav-btn" data-theme-toggle aria-pressed="false" title="切換深色 / 淺色模式">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
+            <span data-theme-label>深色</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="page-wrap">
+      <!-- 館藏統計黃銅標牌 + ACG 特藏拱門 -->
+      <section class="reading-frieze" aria-label="館藏總覽與特藏室">
+        <div class="plaque-rack">
+          <div class="rack-eyebrow">
+            <h1>館藏分架清冊</h1>
+            <span id="shelfSummaryMeta">總計 12 冊在架 · 點擊書脊抽出詳閱</span>
+          </div>
+          <div class="plaque-grid">
+            <div class="brass-plaque">
+              <span class="plaque-label">開源與一般網頁</span>
+              <div class="plaque-val-row">
+                <strong class="plaque-num" id="statWebCount">0</strong>
+                <span class="plaque-unit">冊（含筆記）</span>
+              </div>
+            </div>
+            <div class="brass-plaque">
+              <span class="plaque-label">影片與影音串流</span>
+              <div class="plaque-val-row">
+                <strong class="plaque-num" id="statVideoCount">0</strong>
+                <span class="plaque-unit">捲</span>
+              </div>
+            </div>
+            <div class="brass-plaque">
+              <span class="plaque-label">動畫、漫畫與資源</span>
+              <div class="plaque-val-row">
+                <strong class="plaque-num" id="statResCount">0</strong>
+                <span class="plaque-unit">典藏</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <a href="#acg-wing" class="acg-archway" data-mock-action="acg">
+          <div class="acg-arch-meta">
+            <span class="acg-badge">ACG SPECIAL WING · 特藏室</span>
+            <h2 class="acg-arch-title">ACG 影音漫讀專區</h2>
+            <p class="acg-arch-desc">每日新番時刻表 · 彈幕劇院 · 條漫與輕小說書房</p>
+          </div>
+          <span class="acg-enter-btn">推門進入 →</span>
+        </a>
+      </section>
+
+      <!-- 分類、排序、標籤篩選列 -->
+      <section class="catalog-controls" aria-label="篩選與排序">
+        <div class="control-row">
+          <div class="cat-tabs" id="categoryTabs" role="tablist" aria-label="館藏分類"></div>
+          <label class="sort-box">
+            <span>架上排序</span>
+            <select id="sortSelect" aria-label="排序收藏">
+              <option value="newest">最新收藏</option>
+              <option value="clicks">最多跳轉（人氣）</option>
+              <option value="title">標題名稱（A-Z）</option>
+              <option value="pinned">置頂優先</option>
+              <option value="time-asc">建立時間（舊到新）</option>
+            </select>
+          </label>
+        </div>
+        <div class="tag-rail" id="tagRail" aria-label="標籤篩選"></div>
+      </section>
+
+      <!-- 主舞台：木紋書架 × 抽書閱覽檯 -->
+      <section class="library-stage" aria-label="實木書架與詳情閱覽檯">
+        <div class="bookcase" id="bookcaseMount"></div>
+
+        <div class="desk-backdrop" id="deskBackdrop"></div>
+        <aside class="reading-desk" id="readingDesk" aria-label="抽書閱覽檯">
+          <div class="desk-header">
+            <span class="desk-kicker" id="deskKicker">READING DESK · 已抽出書本</span>
+            <button type="button" class="desk-close-mobile" id="deskCloseBtn">收合回架 ✕</button>
+          </div>
+          <div id="deskContent"></div>
+        </aside>
+      </section>
+
+      <footer class="mockup-footer">
+        <span>Web Library 設計稿方向 A（實木書架型）· 全離線原生實作，支援淺色白橡木 / 深色胡桃木切換</span>
+        <div class="mockup-links">
+          <a href="a-bookshelf.html"><strong>A · 書架型</strong></a>
+          <a href="b-paper-stack.html">B · 紙頁疊放型</a>
+          <a href="c-card-catalog.html">C · 目錄卡櫃型</a>
+        </div>
+      </footer>
+    </main>
+
+    <script src="../js/vendor/gsap.min.js"></script>
+    <script src="../js/vendor/ScrollTrigger.min.js"></script>
+    <script src="mock-data.js"></script>
+    <script src="shared.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const M = window.WL_MOCK;
+        const S = window.WL_SHARED;
+
+        let bookmarks = M.BOOKMARKS.slice();
+        const state = {
+          category: "all",
+          tag: "all",
+          query: "",
+          sort: "newest",
+          selectedId: bookmarks[0].id,
+        };
+
+        const els = {
+          statWeb: document.getElementById("statWebCount"),
+          statVideo: document.getElementById("statVideoCount"),
+          statRes: document.getElementById("statResCount"),
+          summaryMeta: document.getElementById("shelfSummaryMeta"),
+          catTabs: document.getElementById("categoryTabs"),
+          tagRail: document.getElementById("tagRail"),
+          sortSelect: document.getElementById("sortSelect"),
+          searchInput: document.getElementById("searchInput"),
+          clearSearchBtn: document.getElementById("clearSearchBtn"),
+          bookcase: document.getElementById("bookcaseMount"),
+          desk: document.getElementById("readingDesk"),
+          deskBackdrop: document.getElementById("deskBackdrop"),
+          deskCloseBtn: document.getElementById("deskCloseBtn"),
+          deskKicker: document.getElementById("deskKicker"),
+          deskContent: document.getElementById("deskContent"),
+        };
+
+        function isCompactViewport() {
+          return window.matchMedia("(max-width: 1040px)").matches;
+        }
+
+        function openMobileDesk() {
+          if (!isCompactViewport()) return;
+          els.desk.classList.add("is-open");
+          els.deskBackdrop.classList.add("is-open");
+        }
+
+        function closeMobileDesk() {
+          els.desk.classList.remove("is-open");
+          els.deskBackdrop.classList.remove("is-open");
+        }
+
+        els.deskCloseBtn.addEventListener("click", closeMobileDesk);
+        els.deskBackdrop.addEventListener("click", closeMobileDesk);
+
+        function renderStats() {
+          const st = M.computeStats(bookmarks);
+          els.statWeb.textContent = st.statWeb;
+          els.statVideo.textContent = st.statVideo;
+          els.statRes.textContent = st.statRes;
+        }
+
+        function renderCategories() {
+          const st = M.computeStats(bookmarks);
+          els.catTabs.innerHTML = M.CATEGORY_ORDER.map((key) => {
+            const meta = M.CATEGORY_META[key];
+            const active = state.category === key ? "is-active" : "";
+            return `<button type="button" class="cat-tab ${active}" data-cat="${key}" role="tab" aria-selected="${state.category === key}">
+              <span>${M.escapeHtml(meta.shortLabel)}</span>
+              <span class="cnt">${st.counts[key]}</span>
+            </button>`;
+          }).join("");
+
+          els.catTabs.querySelectorAll("[data-cat]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              state.category = btn.getAttribute("data-cat");
+              renderAll(true);
+            });
+          });
+        }
+
+        function renderTags() {
+          const tags = M.collectTags(bookmarks);
+          const chips = [
+            `<span class="tag-rail-label">標籤索引：</span>`,
+            `<button type="button" class="tag-chip ${state.tag === "all" ? "is-active" : ""}" data-tag="all">全部標籤</button>`,
+            ...tags.map(
+              ({ tag, count }) =>
+                `<button type="button" class="tag-chip ${state.tag === tag ? "is-active" : ""}" data-tag="${M.escapeHtml(tag)}">#${M.escapeHtml(tag)} (${count})</button>`
+            ),
+          ];
+          els.tagRail.innerHTML = chips.join("");
+          els.tagRail.querySelectorAll("[data-tag]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const next = btn.getAttribute("data-tag");
+              state.tag = state.tag === next && next !== "all" ? "all" : next;
+              renderAll(true);
+            });
+          });
+        }
+
+        function computeSpineMetrics(item, idx) {
+          // 依頁數決定書脊厚度（46~66px），依索引決定微幅高低差（192~226px）
+          const width = Math.max(46, Math.min(66, Math.round(38 + (item.pages || 240) * 0.065)));
+          const heights = [224, 206, 218, 198, 228, 210];
+          const height = heights[idx % heights.length];
+          return { width, height };
+        }
+
+        function renderDesk(book) {
+          if (!book) {
+            els.deskKicker.textContent = "READING DESK · 待抽閱";
+            els.deskContent.innerHTML = `<p class="desk-desc">目前沒有符合篩選條件的在架書籍，請調整上方搜尋或重設條件。</p>`;
+            return;
+          }
+          const catMeta = M.CATEGORY_META[book.category] || M.CATEGORY_META.web;
+          els.deskKicker.textContent = `READING DESK · ${book.callNo}`;
+
+          const coverHtml = book.cover
+            ? `<img src="${book.cover}" alt="${M.escapeHtml(book.title)} 封面" />`
+            : `<div class="desk-linen-cover" style="background-color:${book.spineTone}">
+                 <span class="desk-linen-call">${M.escapeHtml(catMeta.label)} · ${M.escapeHtml(book.callNo)}</span>
+                 <div class="desk-linen-title">${M.escapeHtml(book.title)}</div>
+                 <span class="desk-linen-domain">${M.escapeHtml(book.domain)}</span>
+               </div>`;
+
+          els.deskContent.innerHTML = `
+            <div class="desk-cover-wrap">${coverHtml}</div>
+            <div class="desk-cat-row">
+              <span class="desk-cat-pill">${M.escapeHtml(catMeta.label)}</span>
+              <span class="desk-callno">索書號 ${M.escapeHtml(book.callNo)}</span>
+            </div>
+            <h2 class="desk-title">${M.escapeHtml(book.title)}</h2>
+            <div class="desk-domain">${M.escapeHtml(book.domain)}</div>
+            <p class="desk-desc">${M.escapeHtml(book.desc)}</p>
+            <div class="desk-metrics">
+              <div class="desk-metric"><strong id="deskClicksVal">${book.clicks}</strong><span>查閱次數</span></div>
+              <div class="desk-metric"><strong>${book.pages || 240}</strong><span>書冊厚頁</span></div>
+              <div class="desk-metric"><strong>${M.formatDate(book.createdAt)}</strong><span>入館日期</span></div>
+            </div>
+            <div class="desk-tags">
+              ${(book.tags || [])
+                .map((t) => `<button type="button" class="desk-tag" data-desk-tag="${M.escapeHtml(t)}">#${M.escapeHtml(t)}</button>`)
+                .join("")}
+            </div>
+            <div class="desk-actions">
+              <a href="${M.escapeHtml(book.url)}" target="_blank" rel="noopener noreferrer" class="desk-btn desk-btn--primary" id="deskVisitBtn">開啟館藏連結 ↗</a>
+              <button type="button" class="desk-btn" id="deskPinBtn">${book.pinned ? "取消書籤帶" : "夾上書籤帶"}</button>
+            </div>
+          `;
+
+          els.deskContent.querySelectorAll("[data-desk-tag]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              state.tag = btn.getAttribute("data-desk-tag");
+              closeMobileDesk();
+              renderAll(true);
+            });
+          });
+
+          const visitBtn = document.getElementById("deskVisitBtn");
+          visitBtn.addEventListener("click", (e) => {
+            if (book.url.startsWith("#")) e.preventDefault();
+            book.clicks += 1;
+            const cEl = document.getElementById("deskClicksVal");
+            if (cEl) cEl.textContent = book.clicks;
+            S.showToast(`已記錄一次翻閱：《${book.title}》（累計 ${book.clicks} 次）`);
+          });
+
+          const pinBtn = document.getElementById("deskPinBtn");
+          pinBtn.addEventListener("click", () => {
+            book.pinned = !book.pinned;
+            renderAll(false);
+            S.showToast(book.pinned ? "已夾上紅色置頂書籤帶" : "已取下置頂書籤帶");
+          });
+
+          if (window.gsap && !S.isReducedMotion()) {
+            gsap.fromTo(
+              els.deskContent,
+              { opacity: 0.25, y: 10 },
+              { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }
+            );
+          }
+        }
+
+        function animateSpineSelection(selectedId) {
+          const allSpines = els.bookcase.querySelectorAll(".book-spine");
+          allSpines.forEach((btn) => {
+            const isSel = btn.getAttribute("data-id") === selectedId;
+            btn.classList.toggle("is-selected", isSel);
+            if (window.gsap && !S.isReducedMotion()) {
+              gsap.to(btn, {
+                y: isSel ? -18 : 0,
+                rotate: isSel ? 0 : btn.classList.contains("is-leaning") ? -7 : 0,
+                duration: 0.28,
+                ease: "back.out(1.7)",
+                overwrite: "auto",
+              });
+            } else {
+              btn.style.transform = isSel
+                ? "translateY(-14px)"
+                : btn.classList.contains("is-leaning")
+                ? "rotate(-7deg)"
+                : "";
+            }
+          });
+        }
+
+        function renderShelves(animateEntrance) {
+          const filtered = M.filterAndSort(bookmarks, state);
+          els.summaryMeta.textContent = `目前顯示 ${filtered.length} / ${bookmarks.length} 冊 · 懸停微抽、點擊翻閱`;
+
+          if (filtered.length === 0) {
+            els.bookcase.innerHTML = `
+              <div class="shelf-bay">
+                <div class="empty-shelf">
+                  <div class="empty-sign">
+                    <h3>此層木架暫無符合的藏書</h3>
+                    <p>請試著放寬關鍵字、切換分類或清除目前標籤條件。</p>
+                    <button type="button" class="nav-btn nav-btn--primary" id="resetFiltersBtn">重設全部篩選條件</button>
+                  </div>
+                </div>
+                <div class="wood-plank">
+                  <span class="shelf-brass-tag">空架待機</span>
+                  <span class="shelf-count-tag">0 冊</span>
+                </div>
+              </div>`;
+            document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+            renderDesk(null);
+            return;
+          }
+
+          // 若目前選取的書不在篩選結果內，改選第一本
+          if (!filtered.some((b) => b.id === state.selectedId)) {
+            state.selectedId = filtered[0].id;
+          }
+
+          // 依分類分層：選「全部」時每個有資料的分類獨立一層木架；選單一分類時顯示該分類專屬層
+          const shelfOrder =
+            state.category === "all"
+              ? ["anime", "web", "video", "manga", "other", "note"].filter((c) =>
+                  filtered.some((b) => b.category === c)
+                )
+              : [state.category];
+
+          els.bookcase.innerHTML = shelfOrder
+            .map((catKey) => {
+              const catMeta = M.CATEGORY_META[catKey];
+              const shelfBooks = filtered.filter((b) => b.category === catKey);
+              const spinesHtml = shelfBooks
+                .map((book, idx) => {
+                  const { width, height } = computeSpineMetrics(book, idx);
+                  const isSel = book.id === state.selectedId;
+                  const isLeaning = shelfBooks.length >= 2 && idx === shelfBooks.length - 1;
+                  const callShort = (book.callNo || "").split("/")[0].trim();
+                  return `
+                    <button
+                      type="button"
+                      class="book-spine ${book.pinned ? "is-pinned" : ""} ${isLeaning ? "is-leaning" : ""} ${isSel ? "is-selected" : ""}"
+                      data-id="${M.escapeHtml(book.id)}"
+                      style="--w:${width}px; --h:${height}px; --spine-bg:${book.spineTone}; --spine-fg:${book.spineText};"
+                      aria-pressed="${isSel}"
+                      title="${M.escapeHtml(book.title)}（${M.escapeHtml(book.domain)}）"
+                    >
+                      ${book.cover ? '<span class="spine-cover-dot" aria-hidden="true"></span>' : ""}
+                      <span class="spine-title">${M.escapeHtml(book.title)}</span>
+                      <span class="spine-sticker">${M.escapeHtml(callShort)}</span>
+                    </button>`;
+                })
+                .join("");
+
+              return `
+                <article class="shelf-bay" data-shelf="${catKey}">
+                  <div class="shelf-bay-head">
+                    <span>${M.escapeHtml(catMeta.label)} 專層</span>
+                    <span class="shelf-dewey-hint">DEWEY ${M.escapeHtml(catMeta.dewey)}</span>
+                  </div>
+                  <div class="books-row">
+                    ${spinesHtml}
+                    <div class="bookend" aria-hidden="true"></div>
+                  </div>
+                  <div class="wood-plank">
+                    <span class="shelf-brass-tag">${M.escapeHtml(catMeta.dewey)} · ${M.escapeHtml(catMeta.label)}</span>
+                    <span class="shelf-count-tag">${shelfBooks.length} 冊在架</span>
+                  </div>
+                </article>`;
+            })
+            .join("");
+
+          // 綁定書脊 hover 微抽與點擊抽出詳情
+          const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+          els.bookcase.querySelectorAll(".book-spine").forEach((btn) => {
+            const id = btn.getAttribute("data-id");
+
+            if (finePointer) {
+              btn.addEventListener("mouseenter", () => {
+                if (state.selectedId === id) return;
+                if (window.gsap && !S.isReducedMotion()) {
+                  gsap.to(btn, { y: -11, rotate: -1.5, duration: 0.2, ease: "power2.out", overwrite: "auto" });
+                }
+              });
+              btn.addEventListener("mouseleave", () => {
+                if (state.selectedId === id) return;
+                const baseRot = btn.classList.contains("is-leaning") ? -7 : 0;
+                if (window.gsap && !S.isReducedMotion()) {
+                  gsap.to(btn, { y: 0, rotate: baseRot, duration: 0.22, ease: "power2.out", overwrite: "auto" });
+                }
+              });
+            }
+
+            btn.addEventListener("click", () => {
+              state.selectedId = id;
+              const book = bookmarks.find((b) => b.id === id);
+              animateSpineSelection(id);
+              renderDesk(book);
+              openMobileDesk();
+            });
+          });
+
+          const selectedBook = bookmarks.find((b) => b.id === state.selectedId);
+          renderDesk(selectedBook);
+
+          if (window.gsap && !S.isReducedMotion() && animateEntrance) {
+            const spines = els.bookcase.querySelectorAll(".book-spine");
+            gsap.fromTo(
+              spines,
+              { y: 18, opacity: 0 },
+              {
+                y: (i, el) => (el.getAttribute("data-id") === state.selectedId ? -18 : 0),
+                opacity: 1,
+                duration: 0.42,
+                stagger: 0.035,
+                ease: "power2.out",
+              }
+            );
+          } else {
+            animateSpineSelection(state.selectedId);
+          }
+        }
+
+        function resetFilters() {
+          state.category = "all";
+          state.tag = "all";
+          state.query = "";
+          state.sort = "newest";
+          els.searchInput.value = "";
+          els.sortSelect.value = "newest";
+          els.clearSearchBtn.classList.remove("is-visible");
+          renderAll(true);
+        }
+
+        function renderAll(animateEntrance) {
+          renderStats();
+          renderCategories();
+          renderTags();
+          renderShelves(animateEntrance);
+        }
+
+        // 搜尋與排序事件
+        els.searchInput.addEventListener("input", () => {
+          state.query = els.searchInput.value;
+          els.clearSearchBtn.classList.toggle("is-visible", state.query.length > 0);
+          renderShelves(false);
+        });
+
+        els.clearSearchBtn.addEventListener("click", () => {
+          els.searchInput.value = "";
+          state.query = "";
+          els.clearSearchBtn.classList.remove("is-visible");
+          renderShelves(false);
+          els.searchInput.focus();
+        });
+
+        els.sortSelect.addEventListener("change", () => {
+          state.sort = els.sortSelect.value;
+          renderShelves(true);
+        });
+
+        // 綁定共用導覽列（含即時新增假書籤）
+        S.bindCommonNav({
+          searchInput: els.searchInput,
+          onAddBookmark: (item) => {
+            bookmarks.unshift(item);
+            state.selectedId = item.id;
+            renderAll(true);
+          },
+        });
+
+        renderAll(true);
+      })();
+    </script>
+  </body>
+</html>

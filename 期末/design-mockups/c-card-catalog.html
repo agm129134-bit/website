@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Library — 方向 C：目錄卡櫃與索引卡設計稿</title>
+    <script>
+      (function () {
+        var p = new URLSearchParams(location.search).get("theme");
+        if (p === "dark" || p === "light") document.documentElement.setAttribute("data-theme", p);
+      })();
+    </script>
+    <style>
+      /* =====================================================================
+         方向 C：目錄卡櫃型（古典大學圖書館卡片目錄室）
+         結構核心：實木黃銅抽屜牆 × 借閱卡統計 × 橫線打孔 3×5 索書索引卡
+         ===================================================================== */
+      :root {
+        --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", "新細明體", Georgia, serif;
+        --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+        --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+        /* 淺色：蜜糖橡木目錄櫃 × 象牙橫線索引卡 */
+        --room-bg: #E7E0D2;
+        --desk-surface: #F3EDE0;
+        --card-bg: #FBF7EC;
+        --card-manila: #F0E4C8;
+        --card-rule-red: rgba(182, 62, 54, 0.45);
+        --card-rule-blue: rgba(74, 114, 152, 0.22);
+        --ink: #221A13;
+        --ink-soft: #57493B;
+        --ink-muted: #7C6D5D;
+        --border: rgba(88, 66, 44, 0.24);
+        --border-strong: rgba(70, 50, 30, 0.42);
+
+        /* 實木抽屜與黃銅把手 */
+        --wood-outer: #7C5634;
+        --wood-dark: #55381E;
+        --drawer-face: linear-gradient(180deg, #B68858 0%, #9E7044 65%, #895F38 100%);
+        --drawer-face-open: linear-gradient(180deg, #C79968 0%, #AE7E4E 70%, #986B3F 100%);
+        --brass-frame: linear-gradient(135deg, #E2C686 0%, #B48E48 55%, #7D5E26 100%);
+        --brass-pull: linear-gradient(180deg, #DFC281 0%, #A9823C 55%, #6A4D1D 100%);
+        --stamp-red: #B4372B;
+        --stamp-blue: #23527C;
+        --stamp-green: #226649;
+
+        --rod-hole-bg: #CFC4AE;
+        --tray-well: #DDD3C0;
+        --shadow-card: 0 6px 16px rgba(34, 24, 14, 0.11), 0 1px 3px rgba(34, 24, 14, 0.08);
+        --shadow-cabinet: 0 16px 34px rgba(32, 20, 10, 0.2);
+      }
+
+      html[data-theme="dark"] {
+        /* 深色：桃花心木夜間檔案庫 × 暖燈舊紙卡 */
+        --room-bg: #15120F;
+        --desk-surface: #1D1814;
+        --card-bg: #26201A;
+        --card-manila: #31281F;
+        --card-rule-red: rgba(224, 104, 92, 0.42);
+        --card-rule-blue: rgba(132, 168, 204, 0.16);
+        --ink: #EFE6D5;
+        --ink-soft: #C6B79F;
+        --ink-muted: #968773;
+        --border: rgba(218, 190, 145, 0.18);
+        --border-strong: rgba(218, 190, 145, 0.34);
+
+        --wood-outer: #3D281A;
+        --wood-dark: #22150D;
+        --drawer-face: linear-gradient(180deg, #5A3D28 0%, #482F1E 65%, #3A2516 100%);
+        --drawer-face-open: linear-gradient(180deg, #6E4B32 0%, #593B25 70%, #482E1C 100%);
+        --brass-frame: linear-gradient(135deg, #C7A463 0%, #926F34 55%, #5D441B 100%);
+        --brass-pull: linear-gradient(180deg, #CAA765 0%, #8C6A30 55%, #4E3815 100%);
+        --stamp-red: #EC7466;
+        --stamp-blue: #79B1E4;
+        --stamp-green: #64C298;
+
+        --rod-hole-bg: #120E0B;
+        --tray-well: #17130F;
+        --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
+        --shadow-cabinet: 0 20px 44px rgba(0, 0, 0, 0.6);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--font-sans);
+        color: var(--ink);
+        background-color: var(--room-bg);
+        background-image:
+          radial-gradient(circle at 80% 0%, rgba(214, 178, 114, 0.14), transparent 45%),
+          linear-gradient(180deg, rgba(0, 0, 0, 0.03) 0%, transparent 180px);
+        line-height: 1.55;
+        overflow-x: hidden;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--stamp-blue);
+        outline-offset: 2px;
+      }
+
+      /* ---------- 流通櫃檯導覽列 ---------- */
+      .catalog-nav {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        background: var(--desk-surface);
+        border-bottom: 2px solid var(--wood-outer);
+        box-shadow: 0 4px 16px rgba(24, 15, 8, 0.1);
+      }
+
+      .nav-inner {
+        max-width: 1460px;
+        margin: 0 auto;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: inherit;
+        flex-shrink: 0;
+      }
+
+      .brand-brass {
+        padding: 4px 8px;
+        background: var(--brass-frame);
+        color: #1F1507;
+        border: 1px solid var(--wood-dark);
+        border-radius: 2px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .brand-title {
+        font-family: var(--font-serif);
+        font-size: 1.08rem;
+        font-weight: 700;
+      }
+
+      /* 索書檢索單搜尋欄 */
+      .nav-search {
+        flex: 1 1 210px;
+        max-width: 360px;
+        min-width: 150px;
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .nav-search svg {
+        position: absolute;
+        left: 10px;
+        width: 14px;
+        height: 14px;
+        color: var(--ink-muted);
+        pointer-events: none;
+      }
+
+      .nav-search input {
+        width: 100%;
+        height: 35px;
+        padding: 0 30px 0 32px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 2px;
+        font-size: 0.84rem;
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 6px;
+        border: 0;
+        background: transparent;
+        color: var(--ink-muted);
+        cursor: pointer;
+        display: none;
+        padding: 4px;
+      }
+
+      .search-clear.is-visible {
+        display: inline-block;
+      }
+
+      .nav-toggle {
+        display: none;
+        margin-left: auto;
+        height: 35px;
+        padding: 0 10px;
+        border: 1px solid var(--border-strong);
+        background: var(--card-bg);
+        border-radius: 2px;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+
+      .nav-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .cat-nav-btn {
+        height: 33px;
+        padding: 0 10px;
+        border: 1px solid var(--border-strong);
+        border-radius: 2px;
+        background: var(--card-bg);
+        font-size: 0.79rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      .cat-nav-btn:hover {
+        background: var(--card-manila);
+        border-color: var(--wood-outer);
+      }
+
+      .cat-nav-btn--primary {
+        background: var(--wood-dark);
+        color: #FAF3E5;
+        border-color: var(--wood-dark);
+      }
+
+      .cat-nav-btn--primary:hover {
+        background: var(--wood-outer);
+        color: #FAF3E5;
+      }
+
+      .mono-badge {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        padding: 1px 5px;
+        border: 1px solid currentColor;
+        border-radius: 2px;
+        opacity: 0.85;
+      }
+
+      .dropdown {
+        position: relative;
+      }
+
+      .dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 220px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 2px;
+        box-shadow: var(--shadow-cabinet);
+        padding: 6px;
+        display: none;
+        z-index: 80;
+      }
+
+      .dropdown.is-open .dropdown-menu {
+        display: block;
+      }
+
+      .dropdown-head {
+        padding: 5px 8px;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--ink-muted);
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .dropdown-item {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: transparent;
+        padding: 7px 8px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .dropdown-item:hover {
+        background: var(--card-manila);
+      }
+
+      /* ---------- 主頁容器 ---------- */
+      .catalog-main {
+        max-width: 1460px;
+        margin: 0 auto;
+        padding: 20px 20px 56px;
+      }
+
+      /* ---------- 頂部借閱卡統計區 + ACG 視聽特藏通行證 ---------- */
+      .checkout-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(260px, 1.1fr);
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      /* 借閱卡（Date Due Slip 風格） */
+      .borrow-slip {
+        position: relative;
+        background: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 2px;
+        padding: 12px 14px;
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+        background-image: repeating-linear-gradient(
+          180deg,
+          transparent 0 23px,
+          var(--card-rule-blue) 23px 24px
+        );
+      }
+
+      .borrow-slip-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+        border-bottom: 2px solid var(--card-rule-red);
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.08em;
+        color: var(--ink-muted);
+      }
+
+      .borrow-slip-body {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .borrow-slip-label {
+        font-family: var(--font-serif);
+        font-size: 0.88rem;
+        font-weight: 700;
+        display: block;
+        margin-bottom: 2px;
+      }
+
+      .borrow-slip-sub {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--ink-muted);
+      }
+
+      .borrow-slip-num {
+        font-family: var(--font-mono);
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      /* 橡皮章印記 */
+      .rubber-stamp {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        font-family: var(--font-mono);
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        padding: 2px 6px;
+        border: 1.5px solid currentColor;
+        border-radius: 2px;
+        transform: rotate(-7deg);
+        opacity: 0.78;
+        pointer-events: none;
+      }
+
+      .stamp--blue { color: var(--stamp-blue); }
+      .stamp--red { color: var(--stamp-red); }
+      .stamp--green { color: var(--stamp-green); }
+
+      /* ACG 視聽特藏室借閱通行證 */
+      .acg-pass {
+        position: relative;
+        background: var(--wood-dark);
+        color: #F7EEDB;
+        border: 1px solid var(--wood-outer);
+        border-radius: 3px;
+        padding: 13px 16px;
+        text-decoration: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+        box-shadow: var(--shadow-card);
+      }
+
+      .acg-pass::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: -6px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--room-bg);
+        transform: translateY(-50%);
+      }
+
+      .acg-pass-top {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        letter-spacing: 0.12em;
+        color: #E2C07C;
+      }
+
+      .acg-pass h2 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.05rem;
+      }
+
+      .acg-pass p {
+        margin: 0;
+        font-size: 0.76rem;
+        opacity: 0.84;
+      }
+
+      .acg-pass-cta {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: #E2C07C;
+        font-weight: 700;
+      }
+
+      /* ---------- 核心雙欄：左側實木抽屜櫃 × 右側拉出式索引卡盒 ---------- */
+      .catalog-room {
+        display: grid;
+        grid-template-columns: 292px minmax(0, 1fr);
+        gap: 22px;
+        align-items: start;
+      }
+
+      /* 實木卡片目錄櫃 */
+      .cabinet-unit {
+        background: var(--wood-outer);
+        border: 2px solid var(--wood-dark);
+        border-radius: 4px;
+        padding: 12px;
+        box-shadow:
+          inset 0 2px 0 rgba(255, 236, 200, 0.2),
+          var(--shadow-cabinet);
+      }
+
+      .cabinet-crown {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 4px 10px;
+        color: #F6E9D0;
+        font-family: var(--font-serif);
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        border-bottom: 1px solid rgba(255, 240, 210, 0.22);
+        margin-bottom: 10px;
+      }
+
+      .cabinet-crown small {
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        opacity: 0.78;
+      }
+
+      .drawer-bank {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      /* 單個實木抽屜面板 */
+      .catalog-drawer {
+        position: relative;
+        width: 100%;
+        border: 1px solid var(--wood-dark);
+        border-radius: 2px;
+        background: var(--drawer-face);
+        padding: 10px 12px 12px;
+        cursor: pointer;
+        text-align: center;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 240, 210, 0.3),
+          0 4px 8px rgba(18, 10, 4, 0.34);
+        transition: filter 0.16s ease, box-shadow 0.2s ease;
+      }
+
+      .catalog-drawer:hover {
+        filter: brightness(1.06);
+      }
+
+      .catalog-drawer.is-open {
+        background: var(--drawer-face-open);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 245, 220, 0.45),
+          -8px 10px 20px rgba(18, 10, 4, 0.45),
+          0 0 0 2px #E3C381;
+        z-index: 4;
+      }
+
+      /* 黃銅標籤框 + 象牙分類卡紙 */
+      .brass-holder {
+        background: var(--brass-frame);
+        padding: 3px;
+        border-radius: 2px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+        margin-bottom: 9px;
+      }
+
+      .drawer-slip {
+        background: #FAF4E4;
+        color: #211810;
+        padding: 5px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid rgba(72, 50, 26, 0.25);
+      }
+
+      .drawer-dewey {
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        color: #6B533B;
+      }
+
+      .drawer-name {
+        font-family: var(--font-serif);
+        font-size: 0.86rem;
+        font-weight: 700;
+      }
+
+      .drawer-cnt {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #8B3124;
+      }
+
+      /* 黃銅杯形抽屜把手 */
+      .brass-pull {
+        width: 58px;
+        height: 13px;
+        margin: 0 auto;
+        border-radius: 0 0 12px 12px;
+        background: var(--brass-pull);
+        border: 1px solid rgba(40, 26, 8, 0.55);
+        box-shadow: 0 3px 5px rgba(0, 0, 0, 0.42), inset 0 2px 2px rgba(255, 246, 220, 0.38);
+      }
+
+      /* ---------- 右側：開啟中的索引卡盒 ---------- */
+      .open-tray {
+        background: var(--tray-well);
+        border: 2px solid var(--wood-outer);
+        border-radius: 4px;
+        padding: 16px;
+        box-shadow: inset 0 8px 20px rgba(22, 14, 6, 0.16);
+      }
+
+      .tray-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--border-strong);
+      }
+
+      .tray-title-wrap h1 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.15rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .tray-dewey-pill {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        padding: 2px 7px;
+        background: var(--brass-frame);
+        color: #1F1507;
+        border-radius: 2px;
+      }
+
+      .tray-sub {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+        margin-top: 2px;
+      }
+
+      .tray-sort {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+
+      .tray-sort select {
+        padding: 5px 9px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 2px;
+        cursor: pointer;
+        font-size: 0.8rem;
+      }
+
+      /* 馬尼拉凸耳導卡（標籤篩選） */
+      .divider-tabs {
+        display: flex;
+        align-items: flex-end;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid var(--wood-outer);
+      }
+
+      .divider-tab {
+        padding: 5px 11px 4px;
+        border: 1px solid var(--border-strong);
+        border-bottom: 0;
+        border-radius: 5px 5px 0 0;
+        background: var(--card-manila);
+        font-size: 0.75rem;
+        color: var(--ink-soft);
+        cursor: pointer;
+        transition: transform 0.14s ease, background 0.14s ease;
+      }
+
+      .divider-tab:hover {
+        transform: translateY(-2px);
+        color: var(--ink);
+      }
+
+      .divider-tab.is-active {
+        background: var(--card-bg);
+        color: var(--ink);
+        font-weight: 700;
+        box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.08);
+      }
+
+      /* 3×5 索引卡列陣 */
+      .cards-tray-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+        gap: 16px;
+      }
+
+      /* 單張 3×5 橫線打孔索引卡 */
+      .index-card {
+        position: relative;
+        background-color: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 2px;
+        padding: 12px 16px 34px;
+        box-shadow: var(--shadow-card);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background-image:
+          linear-gradient(180deg, transparent 38px, var(--card-rule-red) 38px, var(--card-rule-red) 40px, transparent 40px),
+          repeating-linear-gradient(180deg, transparent 0 25px, var(--card-rule-blue) 25px 26px);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .index-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 26px rgba(26, 18, 10, 0.18);
+      }
+
+      .index-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        height: 24px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+      }
+
+      .card-callno {
+        font-weight: 700;
+        color: var(--stamp-red);
+      }
+
+      .card-cat-code {
+        color: var(--ink-muted);
+      }
+
+      .card-main-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: start;
+        padding-top: 6px;
+      }
+
+      .card-main-row.is-text-only {
+        grid-template-columns: 1fr;
+      }
+
+      .card-title {
+        margin: 0 0 4px;
+        font-family: var(--font-serif);
+        font-size: 0.98rem;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
+      .card-domain {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--stamp-blue);
+        margin-bottom: 6px;
+        word-break: break-all;
+      }
+
+      .card-desc {
+        margin: 0;
+        font-size: 0.81rem;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      /* 貼附式微縮圖版（有封面時顯示） */
+      .card-thumb {
+        width: 84px;
+        padding: 3px;
+        background: var(--card-manila);
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+        transform: rotate(1.5deg);
+      }
+
+      .card-thumb img {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        display: block;
+      }
+
+      .card-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 4px;
+      }
+
+      .card-tag {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        padding: 1px 7px;
+        border: 1px solid var(--border-strong);
+        background: rgba(255, 255, 255, 0.35);
+        cursor: pointer;
+      }
+
+      html[data-theme="dark"] .card-tag {
+        background: rgba(0, 0, 0, 0.25);
+      }
+
+      .card-foot {
+        margin-top: auto;
+        padding-top: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--ink-muted);
+      }
+
+      .card-actions {
+        display: inline-flex;
+        gap: 6px;
+      }
+
+      .card-link-btn {
+        border: 1px solid var(--border-strong);
+        background: var(--card-manila);
+        padding: 3px 9px;
+        border-radius: 2px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-decoration: none;
+        color: var(--ink);
+        cursor: pointer;
+      }
+
+      .card-link-btn:hover {
+        background: var(--wood-dark);
+        color: #FAF3E5;
+        border-color: var(--wood-dark);
+      }
+
+      /* 經典卡片目錄鎖桿圓孔（底部正中央） */
+      .rod-hole {
+        position: absolute;
+        bottom: 9px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--rod-hole-bg);
+        border: 1.5px solid var(--border-strong);
+        box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.32);
+        pointer-events: none;
+      }
+
+      .pin-stamp {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        padding: 0 5px;
+        border: 1px solid var(--stamp-red);
+        color: var(--stamp-red);
+        margin-left: 6px;
+      }
+
+      /* 空狀態卡 */
+      .empty-card {
+        grid-column: 1 / -1;
+        background: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        padding: 44px 20px 48px;
+        text-align: center;
+        position: relative;
+        box-shadow: var(--shadow-card);
+      }
+
+      .empty-card h3 {
+        margin: 8px 0 6px;
+        font-family: var(--font-serif);
+      }
+
+      .empty-card p {
+        margin: 0 0 16px;
+        font-size: 0.85rem;
+        color: var(--ink-muted);
+      }
+
+      .mockup-footer {
+        margin-top: 30px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-strong);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+      }
+
+      .mockup-links {
+        display: flex;
+        gap: 14px;
+      }
+
+      .mockup-links a {
+        color: inherit;
+        text-decoration: none;
+        border-bottom: 1px solid var(--border-strong);
+      }
+
+      /* ---------- 響應式斷點（平板 / 手機 375px） ---------- */
+      @media (max-width: 1080px) {
+        .checkout-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .catalog-room {
+          grid-template-columns: 1fr;
+        }
+        .drawer-bank {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        }
+      }
+
+      @media (max-width: 820px) {
+        .nav-toggle {
+          display: inline-flex;
+          align-items: center;
+        }
+        .nav-actions {
+          display: none;
+          width: 100%;
+          padding-top: 8px;
+          border-top: 1px solid var(--border);
+        }
+        .nav-actions.is-open {
+          display: flex;
+        }
+        .nav-search {
+          order: 3;
+          flex: 1 1 100%;
+          max-width: none;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .nav-inner {
+          padding: 10px 12px;
+        }
+        .catalog-main {
+          padding: 14px 12px 44px;
+        }
+        .checkout-strip {
+          grid-template-columns: 1fr;
+        }
+        .drawer-bank {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 7px;
+        }
+        .catalog-drawer {
+          padding: 7px 8px 9px;
+        }
+        .drawer-slip {
+          padding: 4px 6px;
+        }
+        .drawer-dewey {
+          display: none;
+        }
+        .cards-tray-grid {
+          grid-template-columns: 1fr;
+        }
+        .open-tray {
+          padding: 12px;
+        }
+        .dropdown-menu {
+          left: 0;
+          right: auto;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 流通櫃檯導覽列 -->
+    <header class="catalog-nav">
+      <div class="nav-inner">
+        <a href="c-card-catalog.html" class="brand">
+          <span class="brand-brass">CAT · C</span>
+          <span class="brand-title">Web Library</span>
+        </a>
+
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="navActions">選單</button>
+
+        <div class="nav-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input id="searchInput" type="search" placeholder="查索書號、標題、網域或標籤 (按 /)..." aria-label="搜尋收藏" autocomplete="off" />
+          <button type="button" id="clearSearchBtn" class="search-clear" aria-label="清除搜尋">✕</button>
+        </div>
+
+        <nav class="nav-actions" id="navActions" data-nav-drawer aria-label="導覽操作">
+          <button type="button" class="cat-nav-btn cat-nav-btn--primary" data-mock-action="add">+ 新增收藏</button>
+          <button type="button" class="cat-nav-btn" data-mock-action="history">觀看歷史 <span class="mono-badge">3</span></button>
+          <button type="button" class="cat-nav-btn" data-mock-action="tampermonkey">篡改猴插件</button>
+
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="cat-nav-btn" data-dropdown-trigger aria-expanded="false">Docker <span class="mono-badge">8095</span></button>
+            <div class="dropdown-menu" role="menu">
+              <div class="dropdown-head"><span>CONTAINER</span><span>8095</span></div>
+              <button type="button" class="dropdown-item" data-mock-action="docker-up" data-mock-msg="示意：已送出 docker compose up -d --build">一鍵部署啟動</button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-restart" data-mock-msg="示意：容器重啟完成">重啟容器</button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-stop" data-mock-msg="示意：已停止容器">停止容器</button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-logs" data-mock-msg="示意：目前容器狀態正常">狀態日誌</button>
+            </div>
+          </div>
+
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="cat-nav-btn" data-dropdown-trigger aria-expanded="false">個人選單</button>
+            <div class="dropdown-menu" role="menu">
+              <div class="dropdown-head"><span>READER CARD</span><span>司書訪客</span></div>
+              <button type="button" class="dropdown-item" data-mock-action="profile" data-mock-msg="示意：編輯個人資料與密碼">編輯個人資料</button>
+              <button type="button" class="dropdown-item" data-mock-action="export" data-mock-msg="示意：已匯出書籤 JSON">匯出書籤 (JSON)</button>
+              <button type="button" class="dropdown-item" data-mock-action="import" data-mock-msg="示意：請於正式站匯入 JSON">匯入書籤 (JSON)</button>
+              <button type="button" class="dropdown-item" data-mock-action="logout" data-mock-msg="示意：設計稿不執行實際登出">登出帳號</button>
+            </div>
+          </div>
+
+          <button type="button" class="cat-nav-btn" data-mock-action="about">關於</button>
+          <button type="button" class="cat-nav-btn" data-theme-toggle aria-pressed="false"><span data-theme-label>深色</span></button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="catalog-main">
+      <!-- 三張借閱卡統計 + ACG 視聽特藏借閱證 -->
+      <section class="checkout-strip" aria-label="借閱卡統計與 ACG 通行證">
+        <article class="borrow-slip">
+          <div class="borrow-slip-head"><span>DATE DUE SLIP · A1</span><span>004–091</span></div>
+          <span class="rubber-stamp stamp--blue">IN CATALOG</span>
+          <div class="borrow-slip-body">
+            <div>
+              <span class="borrow-slip-label">開源與一般網頁</span>
+              <span class="borrow-slip-sub">含 Alt+N 筆記條目</span>
+            </div>
+            <strong class="borrow-slip-num" id="statWebCount">00</strong>
+          </div>
+        </article>
+
+        <article class="borrow-slip">
+          <div class="borrow-slip-head"><span>MEDIA SLIP · B2</span><span>791.8</span></div>
+          <span class="rubber-stamp stamp--red">STREAMING</span>
+          <div class="borrow-slip-body">
+            <div>
+              <span class="borrow-slip-label">影片與影音串流</span>
+              <span class="borrow-slip-sub">YouTube / B站典藏</span>
+            </div>
+            <strong class="borrow-slip-num" id="statVideoCount">00</strong>
+          </div>
+        </article>
+
+        <article class="borrow-slip">
+          <div class="borrow-slip-head"><span>ARCHIVE SLIP · C3</span><span>025–808</span></div>
+          <span class="rubber-stamp stamp--green">ARCHIVED</span>
+          <div class="borrow-slip-body">
+            <div>
+              <span class="borrow-slip-label">動畫、漫畫與資源</span>
+              <span class="borrow-slip-sub">番劇 / 書單 / 開放素材</span>
+            </div>
+            <strong class="borrow-slip-num" id="statResCount">00</strong>
+          </div>
+        </article>
+
+        <a href="#acg-pass" class="acg-pass" data-mock-action="acg">
+          <div class="acg-pass-top">
+            <span>READER PASS · 特藏閱覽證</span>
+            <span>NO. 2026-ACG</span>
+          </div>
+          <h2>ACG 影音漫讀專區</h2>
+          <p>持證進入每日新番表、彈幕劇院、條漫與輕小說書房。</p>
+          <span class="acg-pass-cta">驗票進場 →</span>
+        </a>
+      </section>
+
+      <!-- 核心結構：左側實木抽屜櫃 × 右側拉出的索引卡盒 -->
+      <section class="catalog-room" aria-label="目錄卡櫃與索引卡抽屜">
+        <aside class="cabinet-unit" aria-label="分類目錄抽屜牆">
+          <div class="cabinet-crown">
+            <span>實木目錄卡櫃</span>
+            <small>CLICK DRAWER</small>
+          </div>
+          <div class="drawer-bank" id="drawerBank" role="tablist" aria-label="分類抽屜"></div>
+        </aside>
+
+        <div class="open-tray" aria-label="目前開啟的索引卡盒">
+          <div class="tray-header">
+            <div class="tray-title-wrap">
+              <h1>
+                <span class="tray-dewey-pill" id="trayDewey">000–999</span>
+                <span id="trayTitle">全部收藏 抽屜</span>
+              </h1>
+              <div class="tray-sub" id="traySub">已抽開抽屜 · 共 12 張在盒索引卡</div>
+            </div>
+            <label class="tray-sort">
+              <span>排卡順序</span>
+              <select id="sortSelect" aria-label="排序收藏">
+                <option value="newest">最新收藏</option>
+                <option value="clicks">最多跳轉（人氣）</option>
+                <option value="title">標題名稱（A-Z）</option>
+                <option value="pinned">置頂優先</option>
+                <option value="time-asc">建立時間（舊到新）</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="divider-tabs" id="tagDividers" aria-label="馬尼拉導卡標籤篩選"></div>
+
+          <div class="cards-tray-grid" id="cardsTray"></div>
+        </div>
+      </section>
+
+      <footer class="mockup-footer">
+        <span>Web Library 設計稿方向 C（目錄卡櫃型 · 實木黃銅抽屜與 3×5 打孔橫線索引卡）</span>
+        <div class="mockup-links">
+          <a href="a-bookshelf.html">A · 書架型</a>
+          <a href="b-paper-stack.html">B · 紙頁疊放型</a>
+          <a href="c-card-catalog.html"><strong>C · 目錄卡櫃型</strong></a>
+        </div>
+      </footer>
+    </main>
+
+    <script src="../js/vendor/gsap.min.js"></script>
+    <script src="../js/vendor/ScrollTrigger.min.js"></script>
+    <script src="mock-data.js"></script>
+    <script src="shared.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const M = window.WL_MOCK;
+        const S = window.WL_SHARED;
+
+        let bookmarks = M.BOOKMARKS.slice();
+        const state = {
+          category: "all",
+          tag: "all",
+          query: "",
+          sort: "newest",
+        };
+
+        const els = {
+          statWeb: document.getElementById("statWebCount"),
+          statVideo: document.getElementById("statVideoCount"),
+          statRes: document.getElementById("statResCount"),
+          drawerBank: document.getElementById("drawerBank"),
+          trayDewey: document.getElementById("trayDewey"),
+          trayTitle: document.getElementById("trayTitle"),
+          traySub: document.getElementById("traySub"),
+          tagDividers: document.getElementById("tagDividers"),
+          cardsTray: document.getElementById("cardsTray"),
+          sortSelect: document.getElementById("sortSelect"),
+          searchInput: document.getElementById("searchInput"),
+          clearSearchBtn: document.getElementById("clearSearchBtn"),
+        };
+
+        function pad2(n) {
+          return String(n).padStart(2, "0");
+        }
+
+        function renderStats() {
+          const st = M.computeStats(bookmarks);
+          els.statWeb.textContent = pad2(st.statWeb);
+          els.statVideo.textContent = pad2(st.statVideo);
+          els.statRes.textContent = pad2(st.statRes);
+        }
+
+        function renderDrawers(animatePull) {
+          const st = M.computeStats(bookmarks);
+          els.drawerBank.innerHTML = M.CATEGORY_ORDER.map((key) => {
+            const meta = M.CATEGORY_META[key];
+            const isOpen = state.category === key;
+            return `
+              <button
+                type="button"
+                class="catalog-drawer ${isOpen ? "is-open" : ""}"
+                data-drawer="${key}"
+                role="tab"
+                aria-selected="${isOpen}"
+              >
+                <div class="brass-holder">
+                  <div class="drawer-slip">
+                    <span class="drawer-dewey">${M.escapeHtml(meta.dewey)}</span>
+                    <span class="drawer-name">${M.escapeHtml(meta.shortLabel)}</span>
+                    <span class="drawer-cnt">${st.counts[key]}</span>
+                  </div>
+                </div>
+                <div class="brass-pull" aria-hidden="true"></div>
+              </button>`;
+          }).join("");
+
+          const isDesktop = window.matchMedia("(min-width: 1081px)").matches;
+          els.drawerBank.querySelectorAll("[data-drawer]").forEach((btn) => {
+            const key = btn.getAttribute("data-drawer");
+            if (isDesktop && key === state.category) {
+              if (window.gsap && !S.isReducedMotion() && animatePull) {
+                gsap.fromTo(btn, { x: 0 }, { x: 10, duration: 0.28, ease: "back.out(1.8)" });
+              } else {
+                btn.style.transform = "translateX(10px)";
+              }
+            }
+
+            btn.addEventListener("click", () => {
+              state.category = key;
+              renderAll(true);
+            });
+          });
+        }
+
+        function renderTagDividers() {
+          const tags = M.collectTags(bookmarks);
+          els.tagDividers.innerHTML = [
+            `<button type="button" class="divider-tab ${state.tag === "all" ? "is-active" : ""}" data-tag="all">全部導卡</button>`,
+            ...tags.map(
+              ({ tag, count }) =>
+                `<button type="button" class="divider-tab ${state.tag === tag ? "is-active" : ""}" data-tag="${M.escapeHtml(tag)}">${M.escapeHtml(tag)} (${count})</button>`
+            ),
+          ].join("");
+
+          els.tagDividers.querySelectorAll("[data-tag]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const next = btn.getAttribute("data-tag");
+              state.tag = state.tag === next && next !== "all" ? "all" : next;
+              renderTagDividers();
+              renderTray(true);
+            });
+          });
+        }
+
+        function openCardDetailModal(book) {
+          const meta = M.CATEGORY_META[book.category] || M.CATEGORY_META.web;
+          const coverBlock = book.cover
+            ? `<img src="${book.cover}" alt="${M.escapeHtml(book.title)}" style="width:100%;border-radius:3px;border:1px solid rgba(120,95,68,0.3);margin-bottom:12px;display:block" />`
+            : "";
+          S.openDialog(
+            `書目索引詳情 · ${book.callNo}`,
+            `${coverBlock}
+             <p style="margin:0 0 6px;font-family:var(--font-serif);font-size:1.1rem;font-weight:700">${M.escapeHtml(book.title)}</p>
+             <p class="wl-dlg-meta" style="margin:0 0 12px">${M.escapeHtml(meta.label)} · ${M.escapeHtml(book.domain)} · 建檔 ${M.formatDate(book.createdAt)} · 翻閱 ${book.clicks} 次</p>
+             <p style="margin:0 0 14px">${M.escapeHtml(book.desc)}</p>
+             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+               ${(book.tags || []).map((t) => `<span style="font-size:0.74rem;padding:2px 8px;border:1px solid rgba(120,95,68,0.35);border-radius:2px">#${M.escapeHtml(t)}</span>`).join("")}
+             </div>
+             <div class="wl-dlg-actions">
+               <button type="button" class="wl-dlg-btn" onclick="document.getElementById('wlMockDialog').close()">放回卡盒</button>
+               <a href="${M.escapeHtml(book.url)}" target="_blank" rel="noopener noreferrer" class="wl-dlg-btn primary" style="text-decoration:none">前往原網頁 ↗</a>
+             </div>`
+          );
+        }
+
+        function renderTray(animateCards) {
+          const catMeta = M.CATEGORY_META[state.category] || M.CATEGORY_META.all;
+          const filtered = M.filterAndSort(bookmarks, state);
+
+          els.trayDewey.textContent = catMeta.dewey;
+          els.trayTitle.textContent = `${catMeta.label} 抽屜`;
+          els.traySub.textContent = `拉出中 · 顯示 ${filtered.length} / ${bookmarks.length} 張 3×5 索引卡${state.tag !== "all" ? ` · 導卡 #${state.tag}` : ""}`;
+
+          if (filtered.length === 0) {
+            els.cardsTray.innerHTML = `
+              <div class="empty-card">
+                <span class="rubber-stamp stamp--red" style="position:static;display:inline-block;margin-bottom:8px">NO CARDS FILED</span>
+                <h3>此抽屜內查無符合的索引卡</h3>
+                <p>目前關鍵字或導卡條件沒有對應書目，請重設篩選或改開「全部收藏」抽屜。</p>
+                <button type="button" class="cat-nav-btn cat-nav-btn--primary" id="resetFiltersBtn">重設全部篩選條件</button>
+                <span class="rod-hole" aria-hidden="true"></span>
+              </div>`;
+            document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+            return;
+          }
+
+          els.cardsTray.innerHTML = filtered
+            .map((book) => {
+              const meta = M.CATEGORY_META[book.category] || M.CATEGORY_META.web;
+              return `
+                <article class="index-card" data-card-id="${M.escapeHtml(book.id)}">
+                  <div class="index-card-top">
+                    <span class="card-callno">${M.escapeHtml(book.callNo)}${book.pinned ? '<span class="pin-stamp">置頂</span>' : ""}</span>
+                    <span class="card-cat-code">${M.escapeHtml(meta.shortLabel)} · ${book.clicks} 次</span>
+                  </div>
+
+                  <div class="card-main-row ${book.cover ? "" : "is-text-only"}">
+                    <div>
+                      <h2 class="card-title">${M.escapeHtml(book.title)}</h2>
+                      <div class="card-domain">${M.escapeHtml(book.domain)}</div>
+                      <p class="card-desc">${M.escapeHtml(book.desc)}</p>
+                    </div>
+                    ${
+                      book.cover
+                        ? `<div class="card-thumb"><img src="${book.cover}" alt="${M.escapeHtml(book.title)} 縮圖" /></div>`
+                        : ""
+                    }
+                  </div>
+
+                  <div class="card-tags">
+                    ${(book.tags || [])
+                      .map((t) => `<button type="button" class="card-tag" data-card-tag="${M.escapeHtml(t)}">#${M.escapeHtml(t)}</button>`)
+                      .join("")}
+                  </div>
+
+                  <div class="card-foot">
+                    <span>建檔 ${M.formatDate(book.createdAt)}</span>
+                    <div class="card-actions">
+                      <button type="button" class="card-link-btn" data-inspect-id="${M.escapeHtml(book.id)}">抽出詳閱</button>
+                      <a href="${M.escapeHtml(book.url)}" target="_blank" rel="noopener noreferrer" class="card-link-btn" data-visit-id="${M.escapeHtml(book.id)}">借閱 ↗</a>
+                    </div>
+                  </div>
+                  <span class="rod-hole" aria-hidden="true"></span>
+                </article>`;
+            })
+            .join("");
+
+          // 卡片內標籤、抽出詳閱、借閱計數事件
+          els.cardsTray.querySelectorAll("[data-card-tag]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              state.tag = btn.getAttribute("data-card-tag");
+              renderTagDividers();
+              renderTray(true);
+            });
+          });
+
+          els.cardsTray.querySelectorAll("[data-inspect-id]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const item = bookmarks.find((b) => b.id === btn.getAttribute("data-inspect-id"));
+              if (item) openCardDetailModal(item);
+            });
+          });
+
+          els.cardsTray.querySelectorAll("[data-visit-id]").forEach((a) => {
+            a.addEventListener("click", (e) => {
+              const item = bookmarks.find((b) => b.id === a.getAttribute("data-visit-id"));
+              if (item) {
+                if (item.url.startsWith("#")) e.preventDefault();
+                item.clicks += 1;
+                S.showToast(`已登錄借閱《${item.title}》（累計 ${item.clicks} 次）`);
+                renderTray(false);
+              }
+            });
+          });
+
+          // GSAP 索引卡抽屜滑出進場
+          if (window.gsap && !S.isReducedMotion() && animateCards) {
+            const cards = els.cardsTray.querySelectorAll(".index-card");
+            gsap.fromTo(
+              cards,
+              { y: 16, opacity: 0 },
+              { y: 0, opacity: 1, duration: 0.34, stagger: 0.035, ease: "power2.out" }
+            );
+          }
+        }
+
+        function resetFilters() {
+          state.category = "all";
+          state.tag = "all";
+          state.query = "";
+          state.sort = "newest";
+          els.searchInput.value = "";
+          els.sortSelect.value = "newest";
+          els.clearSearchBtn.classList.remove("is-visible");
+          renderAll(true);
+        }
+
+        function renderAll(animate) {
+          renderStats();
+          renderDrawers(animate);
+          renderTagDividers();
+          renderTray(animate);
+        }
+
+        els.searchInput.addEventListener("input", () => {
+          state.query = els.searchInput.value;
+          els.clearSearchBtn.classList.toggle("is-visible", state.query.length > 0);
+          renderTray(false);
+        });
+
+        els.clearSearchBtn.addEventListener("click", () => {
+          els.searchInput.value = "";
+          state.query = "";
+          els.clearSearchBtn.classList.remove("is-visible");
+          renderTray(false);
+          els.searchInput.focus();
+        });
+
+        els.sortSelect.addEventListener("change", () => {
+          state.sort = els.sortSelect.value;
+          renderTray(true);
+        });
+
+        S.bindCommonNav({
+          searchInput: els.searchInput,
+          onAddBookmark: (item) => {
+            bookmarks.unshift(item);
+            renderAll(true);
+          },
+        });
+
+        renderAll(true);
+      })();
+    </script>
+  </body>
+</html>

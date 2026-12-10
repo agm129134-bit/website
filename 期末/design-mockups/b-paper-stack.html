@@ -1,0 +1,1724 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Library — 方向 B：紙頁疊放與印品圖版設計稿</title>
+    <script>
+      (function () {
+        var p = new URLSearchParams(location.search).get("theme");
+        if (p === "dark" || p === "light") document.documentElement.setAttribute("data-theme", p);
+      })();
+    </script>
+    <style>
+      /* =====================================================================
+         方向 B：紙頁疊放型（參考 Obys' Design Books 編輯部印品美學）
+         結構核心：棉紙肌理 × 每分類獨立強調色 × 疊放紙頁點擊「抬起再落下」
+         ===================================================================== */
+      :root {
+        --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", "新細明體", Georgia, serif;
+        --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+        --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+        /* 淺色：美術棉紙工作室 */
+        --desk-bg: #EBE6DC;
+        --paper: #F9F6EE;
+        --paper-alt: #F2EDE2;
+        --paper-edge: rgba(24, 20, 16, 0.16);
+        --ink: #161412;
+        --ink-soft: #4F4A43;
+        --ink-muted: #7C756B;
+        --rule: rgba(22, 20, 18, 0.16);
+        --rule-strong: rgba(22, 20, 18, 0.34);
+
+        /* 動態主題強調色（隨目前分類或頂層紙頁切換） */
+        --active-accent: #161412;
+        --active-tint: #F4EFE3;
+
+        /* 六大分類獨立強調色 */
+        --c-anime: #C83E2B;
+        --c-web: #1A4E8A;
+        --c-video: #BE7513;
+        --c-manga: #643B94;
+        --c-other: #1B6F4F;
+        --c-note: #8E4E2B;
+
+        /* 紙頁柔色底染（淺色） */
+        --t-anime: #FBF1EE;
+        --t-web: #EEF4FA;
+        --t-video: #FBF5E8;
+        --t-manga: #F5F0FA;
+        --t-other: #EEF7F2;
+        --t-note: #F9F2EC;
+
+        --sheet-shadow: 0 14px 34px rgba(20, 16, 10, 0.12), 0 2px 6px rgba(20, 16, 10, 0.08);
+        --sheet-lift-shadow: 0 34px 64px rgba(20, 16, 10, 0.24), 0 8px 18px rgba(20, 16, 10, 0.14);
+      }
+
+      html[data-theme="dark"] {
+        /* 深色：版畫暗房與炭黑厚卡紙 */
+        --desk-bg: #11100E;
+        --paper: #1B1916;
+        --paper-alt: #23201C;
+        --paper-edge: rgba(240, 232, 218, 0.14);
+        --ink: #F1EBE0;
+        --ink-soft: #C4BCAE;
+        --ink-muted: #8E877A;
+        --rule: rgba(241, 235, 224, 0.14);
+        --rule-strong: rgba(241, 235, 224, 0.3);
+
+        --active-accent: #EAE0CE;
+        --active-tint: #221F1B;
+
+        --c-anime: #EE6F5D;
+        --c-web: #6FA8E8;
+        --c-video: #EEAC4D;
+        --c-manga: #B38CE6;
+        --c-other: #58C296;
+        --c-note: #DC946A;
+
+        --t-anime: #251B19;
+        --t-web: #17202B;
+        --t-video: #241F16;
+        --t-manga: #211B29;
+        --t-other: #16231D;
+        --t-note: #241C17;
+
+        --sheet-shadow: 0 16px 38px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.36);
+        --sheet-lift-shadow: 0 36px 72px rgba(0, 0, 0, 0.72), 0 10px 24px rgba(0, 0, 0, 0.45);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--font-sans);
+        color: var(--ink);
+        background-color: var(--desk-bg);
+        line-height: 1.55;
+        overflow-x: hidden;
+        position: relative;
+      }
+
+      /* 純離線 SVG 細紙紋覆蓋層 */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 900;
+        opacity: 0.055;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+
+      html[data-theme="dark"] body::before {
+        opacity: 0.085;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--active-accent);
+        outline-offset: 2px;
+      }
+
+      /* ---------- 頂部編輯部報頭導覽列 ---------- */
+      .editorial-nav {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        background: var(--paper);
+        border-bottom: 1px solid var(--rule-strong);
+      }
+
+      /* 頂端極細分類強調色條 */
+      .accent-hairline {
+        height: 3px;
+        background: var(--active-accent);
+        transition: background-color 0.35s ease;
+      }
+
+      .nav-inner {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 10px;
+        text-decoration: none;
+        color: inherit;
+        flex-shrink: 0;
+      }
+
+      .brand-title {
+        font-family: var(--font-serif);
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .brand-vol {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.12em;
+        color: var(--ink-muted);
+        border: 1px solid var(--rule-strong);
+        padding: 1px 6px;
+      }
+
+      /* 編輯部底線式搜尋 */
+      .nav-search {
+        flex: 1 1 210px;
+        max-width: 340px;
+        min-width: 150px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+
+      .nav-search:focus-within {
+        border-bottom-color: var(--active-accent);
+      }
+
+      .nav-search svg {
+        width: 14px;
+        height: 14px;
+        color: var(--ink-muted);
+        flex-shrink: 0;
+      }
+
+      .nav-search input {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        padding: 6px 26px 6px 8px;
+        font-size: 0.84rem;
+        outline: none;
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 0;
+        border: 0;
+        background: transparent;
+        color: var(--ink-muted);
+        cursor: pointer;
+        display: none;
+        padding: 4px;
+      }
+
+      .search-clear.is-visible {
+        display: inline-block;
+      }
+
+      .nav-toggle {
+        display: none;
+        margin-left: auto;
+        border: 1px solid var(--rule-strong);
+        background: transparent;
+        padding: 5px 10px;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+
+      .nav-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .ed-btn {
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid var(--rule-strong);
+        background: transparent;
+        font-size: 0.78rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+        transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+      }
+
+      .ed-btn:hover {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+
+      .ed-btn--solid {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+
+      .ed-btn--solid:hover {
+        background: var(--active-accent);
+        border-color: var(--active-accent);
+        color: #FAF7F0;
+      }
+
+      html[data-theme="dark"] .ed-btn--solid:hover {
+        color: #141210;
+      }
+
+      .ed-count {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        opacity: 0.78;
+      }
+
+      .dropdown {
+        position: relative;
+      }
+
+      .dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 215px;
+        background: var(--paper);
+        border: 1px solid var(--rule-strong);
+        box-shadow: var(--sheet-shadow);
+        padding: 6px;
+        display: none;
+        z-index: 80;
+      }
+
+      .dropdown.is-open .dropdown-menu {
+        display: block;
+      }
+
+      .dropdown-head {
+        padding: 6px 8px;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.06em;
+        color: var(--ink-muted);
+        border-bottom: 1px solid var(--rule);
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .dropdown-item {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: transparent;
+        padding: 7px 8px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .dropdown-item:hover {
+        background: var(--paper-alt);
+      }
+
+      /* ---------- 主版面 ---------- */
+      .editorial-main {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 26px 24px 64px;
+      }
+
+      /* 扉頁統計條（3 欄鉛印數字帶，完全非圓角卡片） */
+      .folio-masthead {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 0.75fr));
+        border-top: 2px solid var(--ink);
+        border-bottom: 1px solid var(--rule-strong);
+        background: var(--paper);
+        margin-bottom: 24px;
+      }
+
+      .masthead-intro {
+        padding: 20px 22px;
+        border-right: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .masthead-kicker {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.14em;
+        color: var(--active-accent);
+        transition: color 0.3s ease;
+      }
+
+      .masthead-intro h1 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+        font-weight: 700;
+        line-height: 1.22;
+      }
+
+      .masthead-intro p {
+        margin: 0;
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+
+      .folio-stat {
+        padding: 18px 20px;
+        border-right: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .folio-stat:last-child {
+        border-right: 0;
+      }
+
+      .folio-stat-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--ink-muted);
+      }
+
+      .folio-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+
+      .folio-num {
+        font-family: var(--font-serif);
+        font-size: clamp(2rem, 3vw, 2.65rem);
+        font-weight: 700;
+        line-height: 0.95;
+        letter-spacing: -0.03em;
+      }
+
+      .folio-label {
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+
+      /* 篩選與版式切換條 */
+      .editorial-filters {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 24px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+
+      .filter-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .cat-strip {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+
+      .cat-btn {
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        padding: 7px 11px;
+        font-size: 0.84rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--ink-soft);
+        transition: color 0.18s ease, border-color 0.18s ease;
+      }
+
+      .cat-btn:hover {
+        color: var(--ink);
+      }
+
+      .cat-btn.is-active {
+        color: var(--ink);
+        font-weight: 700;
+        border-bottom-color: var(--cat-color, var(--ink));
+      }
+
+      .cat-swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--cat-color, var(--ink));
+      }
+
+      .cat-btn .cnt {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        opacity: 0.65;
+      }
+
+      .filter-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .mode-switch {
+        display: inline-flex;
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+      }
+
+      .mode-btn {
+        border: 0;
+        background: transparent;
+        padding: 5px 10px;
+        font-size: 0.76rem;
+        cursor: pointer;
+        color: var(--ink-soft);
+      }
+
+      .mode-btn.is-active {
+        background: var(--ink);
+        color: var(--paper);
+      }
+
+      .sort-select {
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        padding: 5px 10px;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+
+      .tag-strip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .tag-label {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        color: var(--ink-muted);
+        margin-right: 4px;
+      }
+
+      .tag-stamp {
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        padding: 2px 9px;
+        font-size: 0.74rem;
+        color: var(--ink-soft);
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+
+      .tag-stamp:hover {
+        border-color: var(--ink);
+        color: var(--ink);
+      }
+
+      .tag-stamp.is-active {
+        background: var(--active-accent);
+        border-color: var(--active-accent);
+        color: #FAF6EE;
+      }
+
+      html[data-theme="dark"] .tag-stamp.is-active {
+        color: #141210;
+      }
+
+      /* ---------- 核心雙欄：左側紙頁疊放展台 × 右側圖版索引與 ACG 別冊 ---------- */
+      .studio-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.75fr);
+        gap: 32px;
+        align-items: start;
+      }
+
+      /* 疊放紙頁舞台 */
+      .stack-stage-wrap {
+        position: relative;
+      }
+
+      .stack-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--ink-muted);
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .stack-nav-btns {
+        display: inline-flex;
+        gap: 6px;
+      }
+
+      .paper-deck {
+        position: relative;
+        min-height: 620px;
+        padding-bottom: 24px;
+      }
+
+      /* 單張疊放紙頁 */
+      .paper-sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        background: var(--sheet-bg, var(--paper));
+        border: 1px solid var(--paper-edge);
+        border-top: 4px solid var(--sheet-accent, var(--ink));
+        box-shadow: var(--sheet-shadow);
+        padding: 0;
+        transform-origin: 50% 24%;
+        cursor: pointer;
+        will-change: transform;
+        /* 微小手工裁紙感 */
+        background-image: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.28) 0%,
+          transparent 18%,
+          rgba(0, 0, 0, 0.025) 100%
+        );
+      }
+
+      html[data-theme="dark"] .paper-sheet {
+        background-image: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.04) 0%,
+          transparent 24%,
+          rgba(0, 0, 0, 0.2) 100%
+        );
+      }
+
+      /* 紙頁頂部露出的頁眉帶（就算被蓋在下面也清楚可讀、可點擊抬起！） */
+      .sheet-tab-head {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .sheet-folio-no {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--sheet-accent);
+      }
+
+      .sheet-cat-tag {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.06em;
+        padding: 2px 7px;
+        border: 1px solid var(--sheet-accent);
+        color: var(--sheet-accent);
+        white-space: nowrap;
+      }
+
+      .sheet-peek-title {
+        font-family: var(--font-serif);
+        font-size: 0.94rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sheet-peek-meta {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      /* 紙頁正文內容區 */
+      .sheet-body {
+        padding: 22px 24px 24px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(200px, 0.85fr);
+        gap: 22px;
+        align-items: start;
+      }
+
+      .sheet-body.is-no-cover {
+        grid-template-columns: 1fr;
+      }
+
+      .sheet-title-lg {
+        margin: 0 0 8px;
+        font-family: var(--font-serif);
+        font-size: clamp(1.22rem, 2vw, 1.62rem);
+        font-weight: 700;
+        line-height: 1.32;
+      }
+
+      .sheet-domain-line {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+        margin-bottom: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .sheet-desc {
+        margin: 0 0 18px;
+        font-size: 0.9rem;
+        color: var(--ink-soft);
+        line-height: 1.72;
+      }
+
+      .sheet-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 18px;
+      }
+
+      .sheet-tag {
+        font-size: 0.74rem;
+        padding: 2px 8px;
+        border: 1px solid var(--rule-strong);
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .sheet-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding-top: 14px;
+        border-top: 1px solid var(--rule);
+      }
+
+      .sheet-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        background: var(--sheet-accent);
+        color: #FAF7F0;
+        text-decoration: none;
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      html[data-theme="dark"] .sheet-cta {
+        color: #141210;
+      }
+
+      .sheet-colophon {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+      }
+
+      .sheet-plate {
+        border: 1px solid var(--rule-strong);
+        padding: 8px;
+        background: var(--paper);
+      }
+
+      .sheet-plate img {
+        width: 100%;
+        aspect-ratio: 360 / 250;
+        object-fit: cover;
+        display: block;
+      }
+
+      .sheet-plate-cap {
+        margin-top: 6px;
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        color: var(--ink-muted);
+      }
+
+      /* 展桌平鋪模式（Spread） */
+      .paper-deck.is-spread {
+        position: static;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 20px;
+      }
+
+      .paper-deck.is-spread .paper-sheet {
+        position: relative;
+        transform: rotate(var(--spread-rot, 0deg));
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+      }
+
+      .paper-deck.is-spread .paper-sheet:hover {
+        transform: translateY(-6px) rotate(0deg);
+        box-shadow: var(--sheet-lift-shadow);
+        z-index: 4;
+      }
+
+      .paper-deck.is-spread .sheet-body {
+        grid-template-columns: 1fr;
+        padding: 16px 18px 18px;
+      }
+
+      .paper-deck.is-spread .sheet-title-lg {
+        font-size: 1.08rem;
+      }
+
+      /* ---------- 右側：圖版目錄表 + ACG 別冊夾頁 ---------- */
+      .side-column {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        position: sticky;
+        top: 76px;
+      }
+
+      .index-sheet {
+        background: var(--paper);
+        border: 1px solid var(--rule-strong);
+        box-shadow: var(--sheet-shadow);
+        padding: 16px 18px;
+      }
+
+      .index-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--ink);
+      }
+
+      .index-head h2 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1rem;
+      }
+
+      .index-head span {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--ink-muted);
+      }
+
+      .index-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 390px;
+        overflow-y: auto;
+      }
+
+      .index-row {
+        width: 100%;
+        border: 0;
+        border-bottom: 1px dashed var(--rule);
+        background: transparent;
+        padding: 9px 6px;
+        display: grid;
+        grid-template-columns: 28px 10px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+
+      .index-row:hover {
+        background: var(--paper-alt);
+      }
+
+      .index-row.is-top {
+        background: var(--paper-alt);
+        font-weight: 700;
+      }
+
+      .index-no {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+      }
+
+      .index-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+
+      .index-name {
+        font-size: 0.82rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .index-clicks {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--ink-muted);
+      }
+
+      /* ACG 別冊特刊夾頁 */
+      .acg-insert {
+        position: relative;
+        background: var(--c-anime);
+        color: #FAF6EE;
+        padding: 18px 20px;
+        text-decoration: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: var(--sheet-shadow);
+        transform: rotate(-1deg);
+        transition: transform 0.22s ease;
+      }
+
+      html[data-theme="dark"] .acg-insert {
+        background: #8B2B1E;
+      }
+
+      .acg-insert:hover {
+        transform: rotate(0deg) translateY(-4px);
+      }
+
+      .acg-insert-kicker {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.14em;
+        opacity: 0.85;
+      }
+
+      .acg-insert h3 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.15rem;
+      }
+
+      .acg-insert p {
+        margin: 0;
+        font-size: 0.8rem;
+        opacity: 0.9;
+      }
+
+      .acg-insert-foot {
+        margin-top: 6px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(250, 246, 238, 0.32);
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        font-weight: 700;
+      }
+
+      /* 空狀態：空白樣張 */
+      .empty-proof {
+        background: var(--paper);
+        border: 1px dashed var(--rule-strong);
+        padding: 56px 24px;
+        text-align: center;
+        box-shadow: var(--sheet-shadow);
+      }
+
+      .empty-stamp {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        letter-spacing: 0.16em;
+        padding: 4px 12px;
+        border: 1.5px solid var(--c-anime);
+        color: var(--c-anime);
+        transform: rotate(-3deg);
+        margin-bottom: 12px;
+      }
+
+      .empty-proof h3 {
+        margin: 0 0 8px;
+        font-family: var(--font-serif);
+      }
+
+      .empty-proof p {
+        margin: 0 0 18px;
+        font-size: 0.86rem;
+        color: var(--ink-muted);
+      }
+
+      .mockup-footer {
+        margin-top: 36px;
+        padding-top: 16px;
+        border-top: 1px solid var(--rule-strong);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+      }
+
+      .mockup-links {
+        display: flex;
+        gap: 14px;
+      }
+
+      .mockup-links a {
+        color: inherit;
+        text-decoration: none;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+
+      /* ---------- 響應式（平板 / 375px 手機） ---------- */
+      @media (max-width: 1080px) {
+        .folio-masthead {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .masthead-intro {
+          grid-column: 1 / -1;
+          border-right: 0;
+          border-bottom: 1px solid var(--rule);
+        }
+        .studio-grid {
+          grid-template-columns: 1fr;
+        }
+        .side-column {
+          position: static;
+        }
+      }
+
+      @media (max-width: 820px) {
+        .nav-toggle {
+          display: inline-flex;
+        }
+        .nav-actions {
+          display: none;
+          width: 100%;
+          padding-top: 8px;
+          border-top: 1px solid var(--rule);
+        }
+        .nav-actions.is-open {
+          display: flex;
+        }
+        .nav-search {
+          order: 3;
+          flex: 1 1 100%;
+          max-width: none;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .nav-inner {
+          padding: 10px 14px;
+        }
+        .editorial-main {
+          padding: 16px 14px 48px;
+        }
+        .folio-masthead {
+          grid-template-columns: 1fr;
+        }
+        .folio-stat {
+          border-right: 0;
+          border-bottom: 1px solid var(--rule);
+          flex-direction: row;
+          align-items: center;
+        }
+        .folio-stat:last-child {
+          border-bottom: 0;
+        }
+        .sheet-tab-head {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          padding: 10px 14px;
+          gap: 8px;
+        }
+        .sheet-cat-tag {
+          display: none;
+        }
+        .sheet-body {
+          grid-template-columns: 1fr;
+          padding: 16px 14px 18px;
+        }
+        .dropdown-menu {
+          left: 0;
+          right: auto;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="editorial-nav">
+      <div class="accent-hairline" aria-hidden="true"></div>
+      <div class="nav-inner">
+        <a href="b-paper-stack.html" class="brand">
+          <span class="brand-title">Web Library</span>
+          <span class="brand-vol">PAPER STACK · B</span>
+        </a>
+
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="navActions">選單</button>
+
+        <div class="nav-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input id="searchInput" type="search" placeholder="檢索標題、網域或標籤 (按 /)..." aria-label="搜尋收藏" autocomplete="off" />
+          <button type="button" id="clearSearchBtn" class="search-clear" aria-label="清除搜尋">✕</button>
+        </div>
+
+        <nav class="nav-actions" id="navActions" data-nav-drawer aria-label="導覽操作">
+          <button type="button" class="ed-btn ed-btn--solid" data-mock-action="add">+ 新增收藏</button>
+          <button type="button" class="ed-btn" data-mock-action="history">觀看歷史 <span class="ed-count">03</span></button>
+          <button type="button" class="ed-btn" data-mock-action="tampermonkey">篡改猴插件</button>
+
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="ed-btn" data-dropdown-trigger aria-expanded="false">Docker <span class="ed-count">:8095</span></button>
+            <div class="dropdown-menu" role="menu">
+              <div class="dropdown-head"><span>CONTAINER</span><span>PORT 8095</span></div>
+              <button type="button" class="dropdown-item" data-mock-action="docker-up" data-mock-msg="示意：啟動並建置 Docker 容器">一鍵部署啟動</button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-restart" data-mock-msg="示意：已重啟容器">重啟容器</button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-stop" data-mock-msg="示意：容器已停止">停止容器</button>
+              <button type="button" class="dropdown-item" data-mock-action="docker-logs" data-mock-msg="示意：已開啟容器日誌面板">檢視輸出日誌</button>
+            </div>
+          </div>
+
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="ed-btn" data-dropdown-trigger aria-expanded="false">個人選單</button>
+            <div class="dropdown-menu" role="menu">
+              <div class="dropdown-head"><span>ACCOUNT</span><span>司書訪客</span></div>
+              <button type="button" class="dropdown-item" data-mock-action="profile" data-mock-msg="示意：編輯個人資料與密碼">編輯個人資料</button>
+              <button type="button" class="dropdown-item" data-mock-action="export" data-mock-msg="示意：已匯出書籤備份 JSON">匯出書籤 (JSON)</button>
+              <button type="button" class="dropdown-item" data-mock-action="import" data-mock-msg="示意：選擇本機 JSON 還原">匯入書籤 (JSON)</button>
+              <button type="button" class="dropdown-item" data-mock-action="logout" data-mock-msg="示意：設計稿不執行實際登出">登出帳號</button>
+            </div>
+          </div>
+
+          <button type="button" class="ed-btn" data-mock-action="about">關於</button>
+          <button type="button" class="ed-btn" data-theme-toggle aria-pressed="false"><span data-theme-label>深色</span></button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="editorial-main">
+      <!-- 扉頁統計帶 -->
+      <section class="folio-masthead" aria-label="館藏扉頁統計">
+        <div class="masthead-intro">
+          <span class="masthead-kicker" id="activeCategoryKicker">EDITION 2026 · ALL PLATES</span>
+          <h1>典藏印品與網頁書目</h1>
+          <p>每類收藏配獨立紙染與油墨強調色；點擊任意露出的紙頁邊緣，紙張將抬起落回最上層。</p>
+        </div>
+        <div class="folio-stat">
+          <div class="folio-stat-top"><span>01 / WEB</span><span class="folio-dot" style="background:var(--c-web)"></span></div>
+          <strong class="folio-num" id="statWebCount">00</strong>
+          <span class="folio-label">開源與一般網頁</span>
+        </div>
+        <div class="folio-stat">
+          <div class="folio-stat-top"><span>02 / VIDEO</span><span class="folio-dot" style="background:var(--c-video)"></span></div>
+          <strong class="folio-num" id="statVideoCount">00</strong>
+          <span class="folio-label">影片與影音串流</span>
+        </div>
+        <div class="folio-stat">
+          <div class="folio-stat-top"><span>03 / ACG &amp; RES</span><span class="folio-dot" style="background:var(--c-anime)"></span></div>
+          <strong class="folio-num" id="statResCount">00</strong>
+          <span class="folio-label">動畫、漫畫與資源</span>
+        </div>
+      </section>
+
+      <!-- 分類、模式、排序與標籤 -->
+      <section class="editorial-filters" aria-label="分類與標籤篩選">
+        <div class="filter-top">
+          <div class="cat-strip" id="categoryStrip" role="tablist"></div>
+          <div class="filter-right">
+            <div class="mode-switch" role="group" aria-label="紙頁陳列方式">
+              <button type="button" class="mode-btn is-active" id="modeStackBtn">疊放掀頁</button>
+              <button type="button" class="mode-btn" id="modeSpreadBtn">展桌平鋪</button>
+            </div>
+            <select id="sortSelect" class="sort-select" aria-label="排序收藏">
+              <option value="newest">排序：最新收藏</option>
+              <option value="clicks">排序：最多跳轉（人氣）</option>
+              <option value="title">排序：標題名稱</option>
+              <option value="pinned">排序：置頂優先</option>
+              <option value="time-asc">排序：建立時間（舊到新）</option>
+            </select>
+          </div>
+        </div>
+        <div class="tag-strip" id="tagStrip"></div>
+      </section>
+
+      <!-- 紙頁疊放展台 + 右側目錄與 ACG 別冊 -->
+      <section class="studio-grid" aria-label="疊放紙頁工作區">
+        <div class="stack-stage-wrap">
+          <div class="stack-toolbar">
+            <span id="stackStatus">TOP SHEET 01 / 12 · 點擊下方任意露出的紙頁抬起換頁</span>
+            <div class="stack-nav-btns">
+              <button type="button" class="ed-btn" id="prevSheetBtn">← 上一張</button>
+              <button type="button" class="ed-btn" id="nextSheetBtn">下一張 →</button>
+            </div>
+          </div>
+          <div class="paper-deck" id="paperDeck"></div>
+        </div>
+
+        <aside class="side-column" aria-label="圖版索引與 ACG 別冊">
+          <div class="index-sheet">
+            <div class="index-head">
+              <h2>圖版頁次索引</h2>
+              <span id="indexCountBadge">12 PLATES</span>
+            </div>
+            <ul class="index-list" id="plateIndexList"></ul>
+          </div>
+
+          <a href="#acg-edition" class="acg-insert" data-mock-action="acg">
+            <span class="acg-insert-kicker">SPECIAL INSERT · 別冊附錄</span>
+            <h3>ACG 影音漫讀專區</h3>
+            <p>每日新番時刻表、低延遲彈幕劇院、條漫與輕小說獨立閱讀空間。</p>
+            <div class="acg-insert-foot">
+              <span>ACCOMPANYING EDITION</span>
+              <span>翻開專區 →</span>
+            </div>
+          </a>
+        </aside>
+      </section>
+
+      <footer class="mockup-footer">
+        <span>Web Library 設計稿方向 B（紙頁疊放型 · 致敬 Obys' Design Books 編輯部美學）</span>
+        <div class="mockup-links">
+          <a href="a-bookshelf.html">A · 書架型</a>
+          <a href="b-paper-stack.html"><strong>B · 紙頁疊放型</strong></a>
+          <a href="c-card-catalog.html">C · 目錄卡櫃型</a>
+        </div>
+      </footer>
+    </main>
+
+    <script src="../js/vendor/gsap.min.js"></script>
+    <script src="../js/vendor/ScrollTrigger.min.js"></script>
+    <script src="mock-data.js"></script>
+    <script src="shared.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const M = window.WL_MOCK;
+        const S = window.WL_SHARED;
+
+        let bookmarks = M.BOOKMARKS.slice();
+        const state = {
+          category: "all",
+          tag: "all",
+          query: "",
+          sort: "newest",
+          mode: "stack", // "stack" | "spread"
+          topId: bookmarks[0].id,
+          isAnimating: false,
+        };
+
+        const els = {
+          statWeb: document.getElementById("statWebCount"),
+          statVideo: document.getElementById("statVideoCount"),
+          statRes: document.getElementById("statResCount"),
+          kicker: document.getElementById("activeCategoryKicker"),
+          catStrip: document.getElementById("categoryStrip"),
+          tagStrip: document.getElementById("tagStrip"),
+          sortSelect: document.getElementById("sortSelect"),
+          searchInput: document.getElementById("searchInput"),
+          clearSearchBtn: document.getElementById("clearSearchBtn"),
+          modeStackBtn: document.getElementById("modeStackBtn"),
+          modeSpreadBtn: document.getElementById("modeSpreadBtn"),
+          stackStatus: document.getElementById("stackStatus"),
+          prevBtn: document.getElementById("prevSheetBtn"),
+          nextBtn: document.getElementById("nextSheetBtn"),
+          deck: document.getElementById("paperDeck"),
+          indexList: document.getElementById("plateIndexList"),
+          indexBadge: document.getElementById("indexCountBadge"),
+        };
+
+        function catCssColor(catKey) {
+          if (catKey === "all") return "var(--ink)";
+          return `var(--c-${catKey}, var(--ink))`;
+        }
+
+        function catCssTint(catKey) {
+          return `var(--t-${catKey}, var(--paper))`;
+        }
+
+        function pad2(n) {
+          return String(n).padStart(2, "0");
+        }
+
+        function updateGlobalAccent(catKey) {
+          const root = document.documentElement;
+          const color = catKey && catKey !== "all" ? `var(--c-${catKey})` : "var(--ink)";
+          root.style.setProperty("--active-accent", color);
+          const meta = M.CATEGORY_META[catKey || "all"] || M.CATEGORY_META.all;
+          els.kicker.textContent = `EDITION 2026 · ${meta.dewey} ${meta.label.toUpperCase()}`;
+        }
+
+        function renderStats() {
+          const st = M.computeStats(bookmarks);
+          els.statWeb.textContent = pad2(st.statWeb);
+          els.statVideo.textContent = pad2(st.statVideo);
+          els.statRes.textContent = pad2(st.statRes);
+        }
+
+        function renderCategories() {
+          const st = M.computeStats(bookmarks);
+          els.catStrip.innerHTML = M.CATEGORY_ORDER.map((key) => {
+            const meta = M.CATEGORY_META[key];
+            const active = state.category === key ? "is-active" : "";
+            return `<button type="button" class="cat-btn ${active}" data-cat="${key}" style="--cat-color:${catCssColor(key)}" role="tab" aria-selected="${state.category === key}">
+              <span class="cat-swatch" aria-hidden="true"></span>
+              <span>${M.escapeHtml(meta.shortLabel)}</span>
+              <span class="cnt">${pad2(st.counts[key])}</span>
+            </button>`;
+          }).join("");
+
+          els.catStrip.querySelectorAll("[data-cat]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              state.category = btn.getAttribute("data-cat");
+              renderAll();
+            });
+          });
+        }
+
+        function renderTags() {
+          const tags = M.collectTags(bookmarks);
+          els.tagStrip.innerHTML = [
+            `<span class="tag-label">TAGS /</span>`,
+            `<button type="button" class="tag-stamp ${state.tag === "all" ? "is-active" : ""}" data-tag="all">全部標籤</button>`,
+            ...tags.map(
+              ({ tag, count }) =>
+                `<button type="button" class="tag-stamp ${state.tag === tag ? "is-active" : ""}" data-tag="${M.escapeHtml(tag)}">${M.escapeHtml(tag)} · ${count}</button>`
+            ),
+          ].join("");
+
+          els.tagStrip.querySelectorAll("[data-tag]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const next = btn.getAttribute("data-tag");
+              state.tag = state.tag === next && next !== "all" ? "all" : next;
+              renderAll();
+            });
+          });
+        }
+
+        // 取得目前排序下的紙頁順序，並將 topId 排列為「焦點最上層」
+        function getOrderedPlates() {
+          const filtered = M.filterAndSort(bookmarks, state);
+          if (filtered.length === 0) return [];
+          if (!filtered.some((b) => b.id === state.topId)) {
+            state.topId = filtered[0].id;
+          }
+          return filtered;
+        }
+
+        // 計算堆疊模式中每張紙頁的垂直偏移與微角度：
+        // 被蓋住的紙頁依序露出頂端 50px 頁眉帶，最上層焦點紙頁完整展開在最下方（覆蓋在堆疊前緣），
+        // 這樣所有被疊住的標題列永遠可見且能一鍵點擊「抬起再落下」！
+        function layoutStackPositions(animateTargetId) {
+          const sheets = Array.from(els.deck.querySelectorAll(".paper-sheet"));
+          if (sheets.length === 0 || state.mode !== "stack") {
+            els.deck.style.minHeight = "";
+            return;
+          }
+
+          const isNarrow = window.matchMedia("(max-width: 600px)").matches;
+          const peekStep = isNarrow ? 46 : 50;
+          const topIdx = Math.max(
+            0,
+            sheets.findIndex((el) => el.getAttribute("data-id") === state.topId)
+          );
+
+          // 把其他紙頁依序排在上方露出頁眉，把 topIdx 放到最前面（最後一層 zIndex）
+          const ordered = [];
+          sheets.forEach((el, i) => {
+            if (i !== topIdx) ordered.push(el);
+          });
+          ordered.push(sheets[topIdx]);
+
+          const topSheet = sheets[topIdx];
+          const topHeight = topSheet.offsetHeight || 420;
+          const totalHeight = (ordered.length - 1) * peekStep + topHeight + 26;
+          els.deck.style.minHeight = totalHeight + "px";
+
+          ordered.forEach((el, stackPos) => {
+            const isTop = stackPos === ordered.length - 1;
+            const yPos = stackPos * peekStep;
+            const microRot = isTop ? 0 : ((stackPos % 2 === 0 ? -1 : 1) * (0.45 + (stackPos % 3) * 0.25));
+            const scaleVal = isTop ? 1 : Math.max(0.955, 0.992 - (ordered.length - 1 - stackPos) * 0.004);
+            const zVal = stackPos + 2;
+
+            el.classList.toggle("is-top", isTop);
+            el.setAttribute("aria-current", isTop ? "true" : "false");
+
+            if (animateTargetId && el.getAttribute("data-id") === animateTargetId && window.gsap && !S.isReducedMotion()) {
+              // 經典「抬起再落下」物理動效：先高高抬起偏轉，再穩穩落回最上層紙疊
+              state.isAnimating = true;
+              const rootStyle = getComputedStyle(document.documentElement);
+              const liftShadow = rootStyle.getPropertyValue("--sheet-lift-shadow").trim();
+              const restShadow = rootStyle.getPropertyValue("--sheet-shadow").trim();
+              const tl = gsap.timeline({
+                onComplete: () => {
+                  state.isAnimating = false;
+                },
+              });
+              tl.to(el, {
+                y: Math.max(-24, yPos - 72),
+                x: isNarrow ? 8 : 26,
+                rotation: isNarrow ? 1.8 : 3.4,
+                scale: 1.03,
+                boxShadow: liftShadow,
+                duration: 0.24,
+                ease: "power2.out",
+              })
+                .set(el, { zIndex: zVal + 20 })
+                .to(el, {
+                  y: yPos,
+                  x: 0,
+                  rotation: 0,
+                  scale: 1,
+                  boxShadow: restShadow,
+                  duration: 0.42,
+                  ease: "power3.out",
+                  onComplete: () => {
+                    el.style.zIndex = String(zVal);
+                    el.style.boxShadow = "";
+                  },
+                });
+            } else if (window.gsap && !S.isReducedMotion()) {
+              el.style.zIndex = String(zVal);
+              gsap.to(el, {
+                y: yPos,
+                x: 0,
+                rotation: microRot,
+                scale: scaleVal,
+                duration: 0.36,
+                ease: "power2.out",
+                overwrite: "auto",
+              });
+            } else {
+              el.style.zIndex = String(zVal);
+              el.style.transform = `translate3d(0, ${yPos}px, 0) rotate(${microRot}deg) scale(${scaleVal})`;
+            }
+          });
+        }
+
+        function selectPlate(id, withLiftAnimation) {
+          const plates = getOrderedPlates();
+          const target = plates.find((p) => p.id === id);
+          if (!target) return;
+          const changed = state.topId !== id;
+          state.topId = id;
+          updateGlobalAccent(state.category === "all" ? target.category : state.category);
+
+          const pos = plates.findIndex((p) => p.id === id) + 1;
+          els.stackStatus.textContent = `PLATE ${pad2(pos)} / ${pad2(plates.length)} · ${M.CATEGORY_META[target.category].label} · 點擊任意紙頁抬起落至頂層`;
+
+          els.indexList.querySelectorAll(".index-row").forEach((row) => {
+            row.classList.toggle("is-top", row.getAttribute("data-id") === id);
+          });
+
+          if (state.mode === "stack") {
+            layoutStackPositions(withLiftAnimation && changed ? id : null);
+          } else {
+            const card = els.deck.querySelector(`.paper-sheet[data-id="${CSS.escape(id)}"]`);
+            if (card) {
+              card.scrollIntoView({ behavior: S.isReducedMotion() ? "auto" : "smooth", block: "center" });
+              if (window.gsap && !S.isReducedMotion()) {
+                gsap.fromTo(
+                  card,
+                  { y: -18, rotation: 2.5, scale: 1.03 },
+                  { y: 0, rotation: 0, scale: 1, duration: 0.45, ease: "power3.out" }
+                );
+              }
+            }
+          }
+        }
+
+        function renderDeck() {
+          const plates = getOrderedPlates();
+          els.indexBadge.textContent = `${pad2(plates.length)} PLATES`;
+          els.deck.classList.toggle("is-spread", state.mode === "spread");
+
+          if (plates.length === 0) {
+            els.deck.style.minHeight = "";
+            els.stackStatus.textContent = "PLATE 00 / 00 · 查無符合條件的紙頁";
+            els.deck.innerHTML = `
+              <div class="empty-proof">
+                <div class="empty-stamp">BLANK PROOF · 00</div>
+                <h3>紙疊中找不到符合的收藏頁</h3>
+                <p>沒有與目前關鍵字、分類或標籤相符的印品書目。</p>
+                <button type="button" class="ed-btn ed-btn--solid" id="resetFiltersBtn">重設所有篩選條件</button>
+              </div>`;
+            els.indexList.innerHTML = `<li style="padding:16px 4px;font-size:0.82rem;color:var(--ink-muted)">目前無可列印索引。</li>`;
+            document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+            updateGlobalAccent(state.category);
+            return;
+          }
+
+          els.deck.innerHTML = plates
+            .map((book, idx) => {
+              const catMeta = M.CATEGORY_META[book.category] || M.CATEGORY_META.web;
+              const accent = catCssColor(book.category);
+              const tint = catCssTint(book.category);
+              const rot = ((idx % 2 === 0 ? -1 : 1) * (0.6 + (idx % 3) * 0.45)).toFixed(2);
+              return `
+                <article
+                  class="paper-sheet"
+                  data-id="${M.escapeHtml(book.id)}"
+                  style="--sheet-accent:${accent}; --sheet-bg:${tint}; --spread-rot:${rot}deg;"
+                  tabindex="0"
+                >
+                  <header class="sheet-tab-head">
+                    <span class="sheet-folio-no">NO.${pad2(idx + 1)}</span>
+                    <span class="sheet-cat-tag">${M.escapeHtml(catMeta.shortLabel)}</span>
+                    <span class="sheet-peek-title">${M.escapeHtml(book.title)}</span>
+                    <span class="sheet-peek-meta">${book.clicks} 次翻閱</span>
+                  </header>
+                  <div class="sheet-body ${book.cover ? "" : "is-no-cover"}">
+                    <div>
+                      <h2 class="sheet-title-lg">${M.escapeHtml(book.title)}</h2>
+                      <div class="sheet-domain-line">
+                        <span>${M.escapeHtml(book.domain)}</span>
+                        <span>·</span>
+                        <span>索書號 ${M.escapeHtml(book.callNo)}</span>
+                        <span>·</span>
+                        <span>${M.formatDate(book.createdAt)}</span>
+                      </div>
+                      <p class="sheet-desc">${M.escapeHtml(book.desc)}</p>
+                      <div class="sheet-tags">
+                        ${(book.tags || [])
+                          .map((t) => `<button type="button" class="sheet-tag" data-sheet-tag="${M.escapeHtml(t)}">#${M.escapeHtml(t)}</button>`)
+                          .join("")}
+                      </div>
+                      <div class="sheet-footer">
+                        <a href="${M.escapeHtml(book.url)}" target="_blank" rel="noopener noreferrer" class="sheet-cta" data-visit-id="${M.escapeHtml(book.id)}">前往閱讀來源 ↗</a>
+                        <span class="sheet-colophon">${book.pinned ? "★ 編輯置頂 · " : ""}${book.pages || 240}P · ${M.escapeHtml(catMeta.dewey)}</span>
+                      </div>
+                    </div>
+                    ${
+                      book.cover
+                        ? `<figure class="sheet-plate" style="margin:0">
+                             <img src="${book.cover}" alt="${M.escapeHtml(book.title)} 封面圖版" />
+                             <figcaption class="sheet-plate-cap"><span>FIG.${pad2(idx + 1)}</span><span>${M.escapeHtml(catMeta.label)}</span></figcaption>
+                           </figure>`
+                        : ""
+                    }
+                  </div>
+                </article>`;
+            })
+            .join("");
+
+          // 右側圖版頁次索引表
+          els.indexList.innerHTML = plates
+            .map((book, idx) => {
+              const isTop = book.id === state.topId;
+              return `<li>
+                <button type="button" class="index-row ${isTop ? "is-top" : ""}" data-id="${M.escapeHtml(book.id)}">
+                  <span class="index-no">${pad2(idx + 1)}</span>
+                  <span class="index-dot" style="background:${catCssColor(book.category)}"></span>
+                  <span class="index-name">${M.escapeHtml(book.title)}</span>
+                  <span class="index-clicks">${book.clicks}</span>
+                </button>
+              </li>`;
+            })
+            .join("");
+
+          // 綁定點擊紙頁：抬起再落至頂層
+          els.deck.querySelectorAll(".paper-sheet").forEach((sheet) => {
+            const id = sheet.getAttribute("data-id");
+            sheet.addEventListener("click", (e) => {
+              if (e.target.closest("a, button")) return;
+              if (state.mode === "stack") {
+                if (state.topId === id && plates.length > 1) {
+                  // 若點的是已在最上層的紙頁，輕微掀翻輪轉到下一張，手感更像翻書！
+                  const curIdx = plates.findIndex((p) => p.id === id);
+                  const next = plates[(curIdx + 1) % plates.length];
+                  selectPlate(next.id, true);
+                } else {
+                  selectPlate(id, true);
+                }
+              } else {
+                selectPlate(id, true);
+              }
+            });
+            sheet.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                selectPlate(id, true);
+              }
+            });
+          });
+
+          // 紙頁內標籤與連結事件
+          els.deck.querySelectorAll("[data-sheet-tag]").forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              state.tag = btn.getAttribute("data-sheet-tag");
+              renderAll();
+            });
+          });
+
+          els.deck.querySelectorAll("[data-visit-id]").forEach((a) => {
+            a.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const id = a.getAttribute("data-visit-id");
+              const item = bookmarks.find((b) => b.id === id);
+              if (item) {
+                if (item.url.startsWith("#")) e.preventDefault();
+                item.clicks += 1;
+                S.showToast(`已記錄翻閱《${item.title}》（累計 ${item.clicks} 次）`);
+                renderDeck();
+              }
+            });
+          });
+
+          // 索引表點擊抬頁
+          els.indexList.querySelectorAll(".index-row").forEach((row) => {
+            row.addEventListener("click", () => {
+              selectPlate(row.getAttribute("data-id"), true);
+            });
+          });
+
+          const topItem = plates.find((p) => p.id === state.topId) || plates[0];
+          updateGlobalAccent(state.category === "all" ? topItem.category : state.category);
+          const pos = plates.findIndex((p) => p.id === topItem.id) + 1;
+          els.stackStatus.textContent =
+            state.mode === "stack"
+              ? `PLATE ${pad2(pos)} / ${pad2(plates.length)} · ${M.CATEGORY_META[topItem.category].label} · 點擊任意紙頁抬起落至頂層`
+              : `SPREAD VIEW · 共平鋪 ${pad2(plates.length)} 張紙頁`;
+
+          if (state.mode === "stack") {
+            requestAnimationFrame(() => layoutStackPositions(null));
+          }
+        }
+
+        function stepSheet(delta) {
+          const plates = getOrderedPlates();
+          if (plates.length < 2) return;
+          const idx = plates.findIndex((p) => p.id === state.topId);
+          const next = plates[(idx + delta + plates.length) % plates.length];
+          selectPlate(next.id, true);
+        }
+
+        function resetFilters() {
+          state.category = "all";
+          state.tag = "all";
+          state.query = "";
+          state.sort = "newest";
+          els.searchInput.value = "";
+          els.sortSelect.value = "newest";
+          els.clearSearchBtn.classList.remove("is-visible");
+          renderAll();
+        }
+
+        function renderAll() {
+          renderStats();
+          renderCategories();
+          renderTags();
+          renderDeck();
+        }
+
+        els.prevBtn.addEventListener("click", () => stepSheet(-1));
+        els.nextBtn.addEventListener("click", () => stepSheet(1));
+
+        els.modeStackBtn.addEventListener("click", () => {
+          state.mode = "stack";
+          els.modeStackBtn.classList.add("is-active");
+          els.modeSpreadBtn.classList.remove("is-active");
+          renderDeck();
+        });
+
+        els.modeSpreadBtn.addEventListener("click", () => {
+          state.mode = "spread";
+          els.modeSpreadBtn.classList.add("is-active");
+          els.modeStackBtn.classList.remove("is-active");
+          renderDeck();
+        });
+
+        els.searchInput.addEventListener("input", () => {
+          state.query = els.searchInput.value;
+          els.clearSearchBtn.classList.toggle("is-visible", state.query.length > 0);
+          renderDeck();
+        });
+
+        els.clearSearchBtn.addEventListener("click", () => {
+          els.searchInput.value = "";
+          state.query = "";
+          els.clearSearchBtn.classList.remove("is-visible");
+          renderDeck();
+          els.searchInput.focus();
+        });
+
+        els.sortSelect.addEventListener("change", () => {
+          state.sort = els.sortSelect.value;
+          renderDeck();
+        });
+
+        window.addEventListener("resize", () => {
+          if (state.mode === "stack") layoutStackPositions(null);
+        });
+
+        S.bindCommonNav({
+          searchInput: els.searchInput,
+          onAddBookmark: (item) => {
+            bookmarks.unshift(item);
+            state.topId = item.id;
+            renderAll();
+          },
+        });
+
+        renderAll();
+      })();
+    </script>
+  </body>
+</html>
