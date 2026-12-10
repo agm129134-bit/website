@@ -1033,7 +1033,7 @@
     row2.appendChild(colSubmit);
     form.appendChild(row2);
 
-    // 書架快速帶入列（僅漫畫 / 小說時顯示）
+    // 書架快速帶入列（所有類型都可從現有館藏書籤或漫畫／小說書架一鍵帶入）
     const quickPickRow = el("div", "mt-2 d-flex align-items-center gap-2 flex-wrap");
     form.appendChild(quickPickRow);
 
@@ -1048,6 +1048,7 @@
         colSource.hidden = true;
         colSourceId.hidden = true;
         colUrl.className = "col-12 col-md-10";
+        populateBookmarkQuickPick("website", quickPickRow, titleInput, urlInput, sourceSelect, sourceIdInput);
       } else if (t === "anime") {
         urlInput.placeholder = "Bangumi 網址（https://bgm.tv/subject/12345）或動畫詳情頁網址";
         urlInput.required = false;
@@ -1061,6 +1062,7 @@
           sourceSelect.appendChild(o);
         });
         sourceIdInput.placeholder = "Bangumi ID（選填）";
+        populateBookmarkQuickPick("anime", quickPickRow, titleInput, urlInput, sourceSelect, sourceIdInput);
       } else if (t === "manga") {
         urlInput.placeholder = "作品網址（選填）";
         urlInput.required = false;
@@ -1075,6 +1077,7 @@
         });
         sourceIdInput.placeholder = "漫畫作品 ID";
         populateBookshelfQuickPick("manga", quickPickRow, titleInput, sourceSelect, sourceIdInput);
+        populateBookmarkQuickPick("manga", quickPickRow, titleInput, urlInput, sourceSelect, sourceIdInput);
       } else if (t === "novel") {
         urlInput.placeholder = "作品網址（選填）";
         urlInput.required = false;
@@ -1089,6 +1092,7 @@
         });
         sourceIdInput.placeholder = "小說作品 ID（如 n1234ab）";
         populateBookshelfQuickPick("novel", quickPickRow, titleInput, sourceSelect, sourceIdInput);
+        populateBookmarkQuickPick("novel", quickPickRow, titleInput, urlInput, sourceSelect, sourceIdInput);
       }
     }
 
@@ -1131,6 +1135,147 @@
     });
 
     return form;
+  }
+
+  function inferSubFromBookmark(bm) {
+    const url = String((bm && bm.url) || "").trim();
+    const title = String((bm && bm.title) || "").trim();
+    const cat = String((bm && bm.category) || "").toLowerCase();
+    const tags = Array.isArray(bm && bm.tags) ? bm.tags : [];
+
+    const bgmMatch = url.match(/(?:bgm\.tv|bangumi\.tv|chii\.in)\/subject\/(\d{1,10})/i);
+    if (bgmMatch) {
+      return { type: "anime", source: "bangumi", sourceId: bgmMatch[1], url, title };
+    }
+    const syoMatch = url.match(/ncode\.syosetu\.com\/([a-z0-9]+)/i);
+    if (syoMatch) {
+      return { type: "novel", source: "syosetu", sourceId: syoMatch[1].toLowerCase(), url, title };
+    }
+    const kakuMatch = url.match(/kakuyomu\.jp\/works\/(\d{6,20})/i);
+    if (kakuMatch) {
+      return { type: "novel", source: "kakuyomu", sourceId: kakuMatch[1], url, title };
+    }
+    const baoziMatch = url.match(/(?:baozimh|webmota)\.[^/]+\/comic\/([^/?#]+)/i);
+    if (baoziMatch) {
+      return { type: "manga", source: "baozimh", sourceId: baoziMatch[1], url, title };
+    }
+    const isAnime = cat === "anime" || tags.some((t) => /動畫|番劇|Bangumi/.test(t));
+    if (isAnime && url) {
+      return { type: "anime", source: "kazumi", sourceId: "", url, title };
+    }
+    return { type: "website", source: "web", sourceId: "", url, title };
+  }
+
+  function getLibraryBookmarks() {
+    if (typeof window.state !== "undefined" && Array.isArray(window.state.bookmarks)) {
+      return window.state.bookmarks;
+    }
+    try {
+      const raw = JSON.parse(sessionStorage.getItem("web_library_bookmarks") || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function populateBookmarkQuickPick(targetType, container, titleInput, urlInput, sourceSelect, sourceIdInput) {
+    const all = getLibraryBookmarks().filter((bm) => bm && bm.url && /^https?:\/\//i.test(bm.url));
+    if (!all.length) return;
+    const filtered = all.filter((bm) => {
+      const inferred = inferSubFromBookmark(bm);
+      if (targetType === "website") return inferred.type === "website" || true;
+      return inferred.type === targetType;
+    });
+    const list = filtered.length ? filtered : all;
+
+    container.appendChild(el("span", "small text-muted", "從現有館藏帶入："));
+    const sel = el("select", "form-select form-select-sm w-auto");
+    sel.style.maxWidth = "260px";
+    const def = el("option", "", `選擇書架項目（${list.length}）…`);
+    def.value = "";
+    sel.appendChild(def);
+    list.slice(0, 120).forEach((bm, idx) => {
+      const o = el("option", "", bm.title || bm.url);
+      o.value = String(idx);
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", () => {
+      const idx = Number(sel.value);
+      if (!Number.isFinite(idx) || !list[idx]) return;
+      const inferred = inferSubFromBookmark(list[idx]);
+      titleInput.value = inferred.title || "";
+      urlInput.value = inferred.url || "";
+      if (inferred.source && Array.from(sourceSelect.options).some((o) => o.value === inferred.source)) {
+        sourceSelect.value = inferred.source;
+      }
+      if (inferred.sourceId) sourceIdInput.value = inferred.sourceId;
+    });
+    container.appendChild(sel);
+  }
+
+  async function subscribeBookmarkToArrivals(bookmarkId, triggerBtn) {
+    if (!isLoggedIn()) {
+      toast("請先登入帳號後再加入「新書到館」追蹤", "bi-person-lock text-warning");
+      return;
+    }
+    const all = getLibraryBookmarks();
+    const bm = all.find((x) => String(x.id) === String(bookmarkId));
+    if (!bm) {
+      toast("找不到該書籤資料", "bi-exclamation-triangle text-warning");
+      return;
+    }
+    const inferred = inferSubFromBookmark(bm);
+    if (!inferred.url && !inferred.sourceId) {
+      toast("此項目沒有可追蹤的網址或來源 ID", "bi-exclamation-triangle text-warning");
+      return;
+    }
+    if (!state.loadedSubs) await loadSubscriptions();
+    const exists = state.items.some((it) => {
+      if (inferred.sourceId && it.sourceId && it.type === inferred.type && it.source === inferred.source && it.sourceId === inferred.sourceId) return true;
+      if (inferred.url && it.url && it.url.replace(/\/+$/, "") === inferred.url.replace(/\/+$/, "")) return true;
+      return false;
+    });
+    if (exists) {
+      toast(`「${inferred.title || bm.url}」已經在訂閱清單中`, "bi-bell-fill text-info");
+      if (triggerBtn) {
+        triggerBtn.textContent = "";
+        triggerBtn.appendChild(el("i", "bi bi-bell-fill"));
+        triggerBtn.appendChild(document.createTextNode(" 已追更"));
+      }
+      return;
+    }
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const { res, data } = await apiFetch("/api/subscriptions/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: inferred.type,
+          title: inferred.title,
+          url: inferred.url,
+          source: inferred.source,
+          sourceId: inferred.sourceId,
+          checkIntervalMin: 360,
+        }),
+      });
+      if (!res.ok || !data || !data.ok) {
+        toast((data && data.error) || "加入訂閱失敗", "bi-exclamation-triangle text-danger");
+        return;
+      }
+      state.items = Array.isArray(data.items) ? data.items : state.items;
+      renderArrivalsSection();
+      renderModalContent();
+      toast(`已加入「新書到館」追蹤：${inferred.title || inferred.url}`, "bi-bell-fill text-success");
+      if (triggerBtn) {
+        triggerBtn.textContent = "";
+        triggerBtn.appendChild(el("i", "bi bi-bell-fill"));
+        triggerBtn.appendChild(document.createTextNode(" 已追更"));
+      }
+    } catch (err) {
+      toast("加入訂閱時發生網路錯誤", "bi-wifi-off text-danger");
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
   }
 
   function populateBookshelfQuickPick(kind, container, titleInput, sourceSelect, sourceIdInput) {
@@ -1344,9 +1489,11 @@
     openModal,
     closePopover,
     scrollToArrivals,
+    subscribeBookmark: subscribeBookmarkToArrivals,
     getUnreadCount: () => state.unreadCount,
   };
   window.openSubscriptionsModal = openModal;
+  window.subscribeBookmarkToArrivals = subscribeBookmarkToArrivals;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

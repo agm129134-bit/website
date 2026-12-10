@@ -1495,6 +1495,9 @@ function buildBookmarkActionsHtml(item) {
                             <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="openBookmarkInSite(${jsArg(item.id)}, this)" title="在本站裡開啟（可嵌入就直接顯示，不行就用閱讀模式）">
                                 <i class="bi bi-window"></i> 站內開啟
                             </button>
+                            <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="window.subscribeBookmarkToArrivals && subscribeBookmarkToArrivals(${jsArg(item.id)}, this)" title="加入「新書到館」訂閱追蹤">
+                                <i class="bi bi-bell-plus"></i> 追更
+                            </button>
                             ${
                               isAnimeItem(item)
                                 ? `
