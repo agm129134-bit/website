@@ -247,3 +247,4 @@
   6. （2026-12-10）**「匯入書籤」視窗的「確認匯入」按鈕文字看不到**：在 oak 淺色主題下，匯入書籤預覽視窗右下角的「確認匯入」（開始匯入）按鈕背景與白字幾乎融合，文字看不清楚（`js/bookmark-import.js`／`css/style.css` 需檢查四色系 × 淺深色的按鈕配色對比）。
   7. （2026-12-10）**主頁新增「自習室（番茄鐘）」獨立入口按鈕**：目前自習室（番茄鐘）收在個人選單裡（`index.html` `#userMenuBtn` 下拉選單）與 `Ctrl+K`，要在主頁上加一個獨立直接好點的入口按鈕（需注意 375px 窄螢幕 RWD 不重疊）。
   8. （2026-12-10）**KazumiRules 倉庫新增「更新現有規則」功能**：階段 1 已在「自訂來源規則」視窗（`js/custom-rules.js`）加入「從 KazumiRules 匯入」（`/api/rules/catalog`），但目前只能手動重勾並確認覆蓋；需補上比對已安裝規則的 `version`／`lastUpdate`，標示「有新版本」並提供單條更新與「一鍵更新全部可更新規則」功能（`api/rules-catalog.js`、`js/custom-rules.js`）。
+  9. （2026-12-10）**移除 3 個預設內建動畫規則，改由新手導覽引導從 KazumiRules 倉庫加回**：目前內建的 3 個規則（`rules/AGE.json`、`rules/7sefun.json`、`api/kazumi.js` 的 `Girigirilove`）與 KazumiRules 倉庫重複；階段 6 時改為預設不內建這 3 個規則（改由使用者自行匯入），並在「新手導覽」介紹自訂來源規則／KazumiRules 倉庫功能時，一步一步教使用者怎麼從倉庫把這三個規則加回來（需確認 `KazumiRules` 倉庫裡這三個名稱與可用性，若其中有需要自訂或特殊 API 處理的要在實作前先核對）。
