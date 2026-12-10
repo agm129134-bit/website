@@ -31,6 +31,7 @@ const { handleDockerRoute } = require('./api/docker');
 const { handleReaderRoute } = require('./api/reader');
 const { handleRulesRoute } = require('./api/rules-catalog');
 const { handleSubscriptionsRoute, startSubscriptionScheduler } = require('./api/subscriptions');
+const { handlePacksRoute, syncSystemPacks } = require('./api/packs');
 
 // PORT 優先吃環境變數（Docker / 雲端平台會設定），沒有就用 8090。
 // 期末專案使用 8090 端口（避開 8000、3000 與課堂的 8080，避免端口衝突）
@@ -100,6 +101,7 @@ const API_ROUTES = [
     [['/api/reader'], handleReaderRoute], // 站內開啟檢查與純文字閱讀模式（A1/A2）
     [['/api/rules'], handleRulesRoute],   // KazumiRules 規則目錄與一鍵匯入（A4）
     [['/api/subscriptions', '/api/notifications'], handleSubscriptionsRoute], // 訂閱資料夾與新書到館通知（階段 2）
+    [['/api/packs'], handlePacksRoute],   // 內容包、系統預設包與分享匯入匯出（階段 3A）
     [['/api/docker'], handleDockerRoute]  // 容器管理與一鍵部署
 ];
 
@@ -266,6 +268,11 @@ server.on('error', (err) => {
     } else {
         console.error('伺服器發生異常:', err);
     }
+});
+
+// 啟動時同步系統預設內容包至 data/packs.db（依 api/pack-defaults.js 版本覆寫）
+syncSystemPacks().catch((err) => {
+    console.error('[Packs Sync Error]:', err && err.message ? err.message : err);
 });
 
 // 程式真正的起點：從 currentPort 開始啟動。

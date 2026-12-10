@@ -2,7 +2,7 @@
 // 用 NeDB（純 JavaScript 的嵌入式 NoSQL，資料存成 data/ 底下的 .db 文字檔，不用另外裝資料庫軟體）。
 // 其他檔案（主要是 api/sync.js）require 這支檔案來取得各集合 (collection) 並讀寫資料。
 // 這裡提供：
-//  1. 五個集合：accounts（帳號）、bookmarks（書籤）、bookshelf（書架）、music（音樂庫）、games（遊戲專區）
+//  1. 八個集合：accounts（帳號）、bookmarks（書籤）、bookshelf（書架）、music（音樂庫）、games（遊戲專區）、subscriptions（訂閱）、notifications（通知）、packs（內容包）
 //  2. 密碼雜湊 hashPassword / 驗證 verifyPassword（密碼不會明文存）
 //  3. autoMigrate：第一次啟動時，把舊的 JSON 檔自動匯入資料庫、並建立預設帳號
 // 資料夾位置：專案根目錄/data（Docker 內是 /app/data，用 volume 保存）。
@@ -33,6 +33,9 @@ if (!fs.existsSync(DATA_DIR)) {
 //               - 使用者：{ type: 'user', user, custom: [], hidden: [], updatedAt }，每個帳號一筆。
 //  - subscriptions : user(唯一)、folders[]、items[]、lastManualCheckAt、updatedAt（階段 2 訂閱資料夾）
 //  - notifications : user(唯一)、items[]（每人上限 100 筆）、updatedAt（階段 2 站內通知／新書到館）
+//  - packs         : 混合集合，以 type 區分兩種文件（階段 3A 內容包與系統預設包）：
+//                    - 內容包：{ type: 'pack', id(唯一), owner, name, description, visibility, system, items[], shareCode(唯一+sparse), origin, version, createdAt, updatedAt }
+//                    - 偏好  ：{ type: 'prefs', owner, enabledSystem[], updatedAt }
 // 建立獨立的 NoSQL 集合
 const accountsDb = Datastore.create({ filename: path.join(DATA_DIR, 'accounts.db'), autoload: true });
 const bookmarksDb = Datastore.create({ filename: path.join(DATA_DIR, 'bookmarks.db'), autoload: true });
@@ -41,6 +44,7 @@ const musicDb = Datastore.create({ filename: path.join(DATA_DIR, 'music.db'), au
 const gamesDb = Datastore.create({ filename: path.join(DATA_DIR, 'games.db'), autoload: true });
 const subscriptionsDb = Datastore.create({ filename: path.join(DATA_DIR, 'subscriptions.db'), autoload: true });
 const notificationsDb = Datastore.create({ filename: path.join(DATA_DIR, 'notifications.db'), autoload: true });
+const packsDb = Datastore.create({ filename: path.join(DATA_DIR, 'packs.db'), autoload: true });
 
 // ensureIndex + unique:true：同一個 username / user 不能有兩筆，等於資料庫層的「不可重複」限制，
 // 同時加快用這個欄位查詢。.catch(() => {}) 是索引已存在或建立失敗時不要讓程式崩潰。
@@ -51,6 +55,10 @@ bookshelfDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 musicDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 subscriptionsDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 notificationsDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
+// packsDb 索引：id 唯一（sparse 避開 type:'prefs' 無 id 文件）、owner 一般索引、shareCode 唯一＋sparse（僅公開包寫入）
+packsDb.ensureIndex({ fieldName: 'id', unique: true, sparse: true }).catch(() => {});
+packsDb.ensureIndex({ fieldName: 'owner' }).catch(() => {});
+packsDb.ensureIndex({ fieldName: 'shareCode', unique: true, sparse: true }).catch(() => {});
 
 // 下面兩個函式處理密碼安全：資料庫裡絕對不存明文密碼。
 // ==========================================
@@ -256,7 +264,7 @@ async function autoMigrate() {
 // 立即觸發一次自檢與遷移
 autoMigrate();
 
-// 對外匯出：七個集合與密碼、遷移相關函式，給 api/sync.js、api/subscriptions.js 等模組使用。
+// 對外匯出：八個集合與密碼、遷移相關函式，給 api/sync.js、api/subscriptions.js、api/packs.js 等模組使用。
 module.exports = {
     accountsDb,
     bookmarksDb,
@@ -265,6 +273,7 @@ module.exports = {
     gamesDb,
     subscriptionsDb,
     notificationsDb,
+    packsDb,
     hashPassword,
     verifyPassword,
     autoMigrate
