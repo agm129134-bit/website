@@ -7913,3 +7913,52 @@ html[data-palette]:not([data-palette="classic"]) [data-section-id="stats"] {
     max-height: calc(100vh - var(--mh-nav-h, 64px) - 32px);
   }
 }
+
+/* =========================================================
+   階段 1 B1：Bangumi 狀態橫幅與輪播空狀態
+   顏色全部吃主題變數，四色系 × 淺深色都能讀。
+   ========================================================= */
+.bgm-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+.bgm-banner[hidden] { display: none; }
+.bgm-banner.is-down { border-left-color: #c2410c; }
+.bgm-banner .bgm-banner-icon { color: var(--accent); font-size: 1.1rem; }
+.bgm-banner.is-down .bgm-banner-icon { color: #c2410c; }
+html[data-bs-theme="dark"] .bgm-banner.is-down { border-left-color: #fb923c; }
+html[data-bs-theme="dark"] .bgm-banner.is-down .bgm-banner-icon { color: #fb923c; }
+.bgm-banner > span { flex: 1 1 14rem; }
+.bgm-banner .bgm-banner-retry {
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 0.15rem 0.8rem;
+}
+.bgm-banner .bgm-banner-retry:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+.acg-carousel-container .acg-carousel-empty {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 220px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 2rem 1rem;
+}
+.acg-carousel-container .acg-carousel-empty i { font-size: 2.2rem; }
+.acg-carousel-container .acg-carousel-empty p { margin: 0; }

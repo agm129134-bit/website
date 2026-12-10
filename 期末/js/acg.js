@@ -12,29 +12,6 @@
     let currentCarouselLimit = 0;
     let todayAiringAnimeList = [];
 
-    // 備案資料：第一次造訪又沒網路時，輪播至少還有東西可以顯示（資料寫死在程式裡）
-    // 首次造訪且完全離線時的最後備案 (只用到 renderCarouselItems 讀的欄位；網址由 id 組出)
-    const FALLBACK_BANGUMI_ITEMS = [
-        { id: 466827, name: "ダンダダン", name_cn: "膽大黨 (超自然武裝當噠當)", rating: { score: 8.4 },
-          images: { large: "https://lain.bgm.tv/pic/cover/l/d3/99/622288_nmbC3.jpg" },
-          summary: "高中女生綾瀨桃因相信幽靈但否認外星人，與相信外星人但否認幽靈的高中男生高倉健相遇，兩人為證明各自所信，展開驚心動魄又爆笑的超自然戰鬥！" },
-        { id: 397211, name: "葬送のフリーレン", name_cn: "葬送的芙莉蓮", rating: { score: 8.9 },
-          images: { large: "https://lain.bgm.tv/pic/cover/l/5a/36/397211_8lD6P.jpg" },
-          summary: "身為精靈族的魔法使芙莉蓮，在勇者一行人打倒魔王之後，開始踏上探索生命意義與人間情感的漫長旅途。" },
-        { id: 438180, name: "アオのハコ", name_cn: "青之箱", rating: { score: 7.9 },
-          images: { large: "https://lain.bgm.tv/pic/cover/l/40/14/297094_4TUt8.jpg" },
-          summary: "男子羽毛球部成員豬俁大喜，暗戀著女子籃球部的學姐鹿野千夏。因為家庭變故，兩人竟然開始了同住一個屋簷下的同居生活！" },
-        { id: 443423, name: "【推しの子】第2期", name_cn: "【我推的孩子】第二季", rating: { score: 8.2 },
-          images: { large: "https://lain.bgm.tv/pic/cover/l/44/ed/634210_O7aNK.jpg" },
-          summary: "深入演藝圈舞台劇《東京BLADE》的排練現場，阿奎亞與黑川茜、有馬加奈等人展開演技與內心創傷的交鋒。" },
-        { id: 364450, name: "ぼっち・ざ・ろっく！", name_cn: "孤獨搖滾！", rating: { score: 8.8 },
-          images: { large: "https://lain.bgm.tv/pic/cover/l/b6/e8/590553_Xz5PO.jpg" },
-          summary: "極度怕生又喜愛吉他的孤獨少女後藤一里，在某天被伊地知虹夏邀請加入「結束樂隊」，展開了從未體驗過的樂團青春生活。" },
-        { id: 393962, name: "ダンジョン飯", name_cn: "迷宮飯", rating: { score: 8.3 },
-          images: { large: "https://lain.bgm.tv/pic/cover/l/c7/ab/688838_jAPXY.jpg" },
-          summary: "在迷宮深處被炎龍吞食妹妹的萊歐斯隊伍，為了盡快救回妹妹，展開了以魔物為食材自給自足的奇妙迷宮美食冒險！" }
-    ];
-
     /**
      * 切換輪播顯示數量，由頁面上「全部 / 10 / 5」按鈕的 onclick 呼叫
      * @param {number} limit 要顯示的數量，0 代表全部
@@ -56,9 +33,11 @@
     };
 
     // ---- Bangumi 放送時間表（動畫每週播出表）----
-    // 為什麼要寫這麼多層備援？因為外部 API 可能連不上，網頁不能因此變空白。
-    // 順序：記憶體 -> 24 小時快取 -> 官方 API -> CORS 代理 -> 過期快取 -> 寫死的精選清單
-    // 多通道 Bangumi 時間表請求：24h 快取 -> 官方直連 -> CORS 代理 -> 過期快取 -> 精選離線清單
+    // 外部 API 可能連不上，所以依序嘗試多個來源，並「誠實告訴使用者」現在看到的是哪種資料：
+    // 記憶體 -> 24 小時快取 -> 官方 API 直連 -> 本站後端 /api/bangumi/calendar（伺服器快取，可能是舊資料）
+    // -> 本分頁過期快取 -> 完全失效。不再用第三方 CORS 代理，也不再默默顯示寫死的精選清單（階段 1 決議）。
+    // 目前狀態記在 window.bangumiCalendarState = { state: 'ok'｜'cached'｜'down', dataTime: 資料時間毫秒或 null }，
+    // 由 renderBangumiBanner() 畫成頁面上的提示橫幅。
     const BGM_CALENDAR_URL = "https://api.bgm.tv/calendar";
     const CAL_CACHE_KEY = "web_library_bgm_calendar_cache";
     const CAL_CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -94,49 +73,127 @@
     }
 
     /**
-     * 把選定的資料存成全域資料，讓別的檔案（例如日曆切換）也能讀取
-     * @param {Array} data 時間表資料
-     * @param {boolean} isFallback 是否為備援資料（true 時輪播會顯示「點此重試」）
-     * @returns {Array} 原樣回傳 data，方便呼叫端直接 return
+     * 把選定的資料存成全域資料，並記下資料狀態、更新提示橫幅
+     * @param {Array|null} data 時間表資料；完全失效時是 null
+     * @param {'ok'|'cached'|'down'} state 正常／顯示舊資料／完全失效
+     * @param {number|null} dataTime 舊資料的取得時間（毫秒），state 為 cached 時顯示給使用者看
+     * @returns {Array|null} 原樣回傳 data，方便呼叫端直接 return
      */
-    function useCalendar(data, isFallback) {
+    function useCalendar(data, state, dataTime = null) {
         window.bangumiCalendarData = data;
-        window._isUsingFallbackBangumi = isFallback;
+        window.bangumiCalendarState = { state, dataTime, checkedAt: Date.now() };
+        renderBangumiBanner();
         return data;
     }
 
     /**
-     * 取得時間表的主要函式：依序嘗試多個來源，保證一定回傳資料
-     * @param {boolean} force 是否強制重新連線（忽略記憶體與快取），「點此重試」會傳 true
-     * @returns {Promise<Array>} 以星期分組的放送資料
+     * 向本站後端要伺服器快取的時間表（後端 /api/bangumi/calendar）
+     * @returns {Promise<{data:Array, stale:boolean, time:number}|null>} 拿不到就回傳 null
+     * 後端在 Bangumi 掛掉時會回最後一份成功的資料並標 stale:true；從來沒成功過回 503。
+     */
+    async function fetchServerCalendar() {
+        try {
+            const res = await fetch("/api/bangumi/calendar", { signal: AbortSignal.timeout(6000) });
+            const json = res.ok ? await res.json() : null;
+            if (!json || !Array.isArray(json.data) || !json.data.length) return null;
+            const time = Date.parse(json.cachedAt) || Date.now();
+            return { data: json.data, stale: !!json.stale, time };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
+     * 取得時間表的主要函式：依序嘗試多個來源；全部失敗時回傳 null（不會 throw）
+     * @param {boolean} force 是否強制重新連線（忽略記憶體與快取），「重試」會傳 true
+     * @returns {Promise<Array|null>} 以星期分組的放送資料；完全失效時為 null
      */
     async function fetchCalendarDataWithFallback(force = false) {
         // 已經載入過而且不是強制重抓，就直接用記憶體裡的資料
         if (!force && window.bangumiCalendarData?.length) return window.bangumiCalendarData;
+        // 剛剛（10 秒內）才確認過完全失效：輪播與時間表會各自呼叫一次，不要重複連線
+        const st = window.bangumiCalendarState;
+        if (!force && st && st.state === "down" && Date.now() - (st.checkedAt || 0) < 10000) return null;
 
         // 24 小時內的快取還新鮮，直接用，省得每次進頁面都打 API
         const cache = readCalendarCache();
-        if (!force && cache && Date.now() - cache.ts < CAL_CACHE_TTL) return useCalendar(cache.data, false);
+        if (!force && cache && Date.now() - cache.ts < CAL_CACHE_TTL) return useCalendar(cache.data, "ok");
 
-        // 先打官方 API，失敗再透過 allorigins 這個 CORS 代理（有些網路環境直連會被擋）；|| 代表前一個回傳 null 才試下一個
-        const live = await fetchCalendarJson(BGM_CALENDAR_URL)
-            || await fetchCalendarJson("https://api.allorigins.win/raw?url=" + encodeURIComponent(BGM_CALENDAR_URL));
-        // 抓成功：存進快取（存不下就忽略），並回傳最新資料
+        // 1. 官方 API 直連
+        const live = await fetchCalendarJson(BGM_CALENDAR_URL);
         if (live) {
             try { sessionStorage.setItem(CAL_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: live })); } catch (e) { }
-            return useCalendar(live, false);
+            return useCalendar(live, "ok");
         }
 
-        // 全部通道都失敗的最後手段（見下面註解）
-        // 連不上時：上次成功的資料 (即使過期) 比寫死的清單準；都沒有才只在今天那欄放精選清單
-        if (cache) return useCalendar(cache.data, true);
-        // getDay() 週日是 0，這裡轉成 7，對應 Bangumi 的 weekday.id（1=週一 ... 7=週日）
-        const today = new Date().getDay() || 7;
-        return useCalendar([1, 2, 3, 4, 5, 6, 7].map(id => ({
-            weekday: { id },
-            items: id === today ? FALLBACK_BANGUMI_ITEMS : []
-        })), true);
+        // 2. 本站後端（伺服器在 Bangumi 正常時存的快取）；stale 代表後端也連不上，給的是舊資料
+        const server = await fetchServerCalendar();
+        if (server && !server.stale) {
+            try { sessionStorage.setItem(CAL_CACHE_KEY, JSON.stringify({ ts: server.time, data: server.data })); } catch (e) { }
+            return useCalendar(server.data, "ok");
+        }
+
+        // 3. 舊資料：後端的 stale 資料與本分頁過期快取，取比較新的那份，並標示資料時間
+        const olds = [server && { data: server.data, ts: server.time }, cache].filter(Boolean).sort((x, y) => y.ts - x.ts);
+        if (olds.length) return useCalendar(olds[0].data, "cached", olds[0].ts);
+
+        // 4. 完全失效：不放任何假資料，由畫面顯示失效訊息
+        return useCalendar(null, "down");
     }
+
+    /**
+     * 把時間表狀態畫成提示橫幅。頁面上所有 [data-bgm-banner] 容器都會更新
+     * （ACG 頁輪播上方一個、主頁「每日新番時刻表」視窗裡一個）。
+     * 正常時清空；舊資料時寫出資料時間；完全失效時寫出決議的那句話。兩種異常都附「重試」。
+     */
+    function renderBangumiBanner() {
+        const info = window.bangumiCalendarState || { state: "ok" };
+        document.querySelectorAll("[data-bgm-banner]").forEach((box) => {
+            box.replaceChildren();
+            box.hidden = info.state === "ok";
+            if (info.state === "ok") return;
+
+            const msg = document.createElement("span");
+            if (info.state === "cached") {
+                const d = new Date(info.dataTime || Date.now());
+                const pad = (n) => String(n).padStart(2, "0");
+                msg.textContent = `Bangumi 暫時連不上，以下是 ${d.getMonth() + 1} 月 ${d.getDate()} 日 ${pad(d.getHours())}:${pad(d.getMinutes())} 的資料`;
+            } else {
+                msg.textContent = "Bangumi 目前無法連線，所以這裡暫時顯示不了內容";
+            }
+            const icon = document.createElement("i");
+            icon.className = "bi " + (info.state === "cached" ? "bi-clock-history" : "bi-cloud-slash") + " bgm-banner-icon";
+            icon.setAttribute("aria-hidden", "true");
+
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn btn-sm bgm-banner-retry";
+            retry.innerHTML = '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i> 重試';
+            retry.addEventListener("click", () => window.retryBangumiCalendar());
+
+            box.className = "bgm-banner is-" + info.state;
+            box.append(icon, msg, retry);
+        });
+    }
+    window.renderBangumiBanner = renderBangumiBanner;
+
+    /**
+     * 「重試」：強制重新連線，再把輪播與時間表都重畫
+     * 按鈕在抓取期間停用並顯示轉圈，避免連點。
+     */
+    window.retryBangumiCalendar = async function () {
+        document.querySelectorAll(".bgm-banner-retry").forEach((b) => {
+            b.disabled = true;
+            b.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> 重新連線中…';
+        });
+        await fetchCalendarDataWithFallback(true);
+        if (document.getElementById("carouselInner")) await initAcgPageCarousel(false);
+        const today = new Date().getDay() || 7;
+        if (typeof window.switchCalendarWeekday === "function" && document.getElementById("bangumiAnimeGrid")) {
+            window.switchCalendarWeekday(window.currentCalendarDayId || today);
+        }
+    };
+
     // 掛到 window，讓其他 script（如 acg.html 內嵌的日曆程式）可以呼叫
     window.fetchCalendarDataWithFallback = fetchCalendarDataWithFallback;
 
@@ -155,25 +212,23 @@
             // 從整週資料中找出「今天」那一天的資料
             const dayData = (data && Array.isArray(data)) ? data.find(d => d.weekday && d.weekday.id === today) : null;
             const weekdayNames = { 1: '星期一', 2: '星期二', 3: '星期三', 4: '星期四', 5: '星期五', 6: '星期六', 7: '星期日' };
-            // 今天沒資料就用備案清單，避免輪播空白
-            todayAiringAnimeList = dayData && dayData.items ? dayData.items : FALLBACK_BANGUMI_ITEMS;
+            todayAiringAnimeList = dayData && Array.isArray(dayData.items) ? dayData.items : [];
 
             const totalCount = todayAiringAnimeList.length;
-            // 更新輪播上方的日期說明文字；備援模式時多放一顆可點擊的重試徽章（onclick 呼叫下面掛到 window 的函式）
+            const state = (window.bangumiCalendarState || {}).state;
+            // 更新輪播上方的日期說明文字（異常狀態的說明由提示橫幅負責，這裡只寫簡短狀態）
             if (dateTextEl) {
-                if (window._isUsingFallbackBangumi) {
-                    dateTextEl.innerHTML = `今天是 ${weekdayNames[today]} · 熱播精選推薦 (${totalCount} 部) <span class="badge bg-secondary-subtle text-white-50 ms-2" role="button" onclick="initAcgPageCarousel(true)" title="點擊重新連線 Bangumi"><i class="bi bi-arrow-clockwise"></i> 點此重試連線</span>`;
-                } else {
-                    dateTextEl.textContent = `今天是 ${weekdayNames[today]} · 本日共播出 ${totalCount} 部新番`;
-                }
+                dateTextEl.textContent = state === "down"
+                    ? `今天是 ${weekdayNames[today]} · 暫時無法取得放送資料`
+                    : `今天是 ${weekdayNames[today]} · 本日共播出 ${totalCount} 部新番`;
             }
 
-            // 資料就緒，把動畫卡片畫成輪播投影片
+            // 資料就緒，把動畫卡片畫成輪播投影片（沒有資料時畫空狀態）
             renderCarouselItems();
-        // 任何一步出錯都改用備案清單，確保輪播不會壞掉
+        // 任何一步出錯都改成空狀態，確保輪播不會壞掉
         } catch (e) {
-            console.error("載入輪播失敗，啟用離線精選新番", e);
-            todayAiringAnimeList = FALLBACK_BANGUMI_ITEMS;
+            console.error("載入輪播失敗", e);
+            todayAiringAnimeList = [];
             renderCarouselItems();
         }
     }
@@ -185,7 +240,10 @@
      * 沒有參數、沒有回傳值；每次切換數量或重新載入都會整個重畫
      */
     function renderCarouselItems() {
-        if (!todayAiringAnimeList || todayAiringAnimeList.length === 0) return;
+        if (!todayAiringAnimeList || todayAiringAnimeList.length === 0) {
+            renderCarouselEmpty();
+            return;
+        }
 
         // 限制數量（slice 取前 N 筆）；limit 為 0 時全部顯示
         const displayItems = currentCarouselLimit > 0 ? todayAiringAnimeList.slice(0, currentCarouselLimit) : todayAiringAnimeList;
@@ -284,6 +342,29 @@
     window.renderCarouselItems = renderCarouselItems;
 
     /**
+     * 輪播的空狀態：Bangumi 失效或今天沒有新番時，用一塊說明取代投影片，不留白框也不放假資料
+     */
+    function renderCarouselEmpty() {
+        const inner = document.getElementById("carouselInner");
+        const indicators = document.getElementById("carouselIndicators");
+        if (!inner) return;
+        if (indicators) indicators.replaceChildren();
+        const carouselEl = document.getElementById("acgTodayCarousel");
+        const inst = carouselEl && window.bootstrap?.Carousel?.getInstance(carouselEl);
+        if (inst) inst.dispose();
+        const down = (window.bangumiCalendarState || {}).state === "down";
+        const item = document.createElement("div");
+        item.className = "carousel-item active acg-carousel-empty";
+        const icon = document.createElement("i");
+        icon.className = "bi " + (down ? "bi-cloud-slash" : "bi-calendar-x");
+        icon.setAttribute("aria-hidden", "true");
+        const text = document.createElement("p");
+        text.textContent = down ? "Bangumi 目前無法連線，所以這裡暫時顯示不了內容" : "今天沒有新番放送";
+        item.append(icon, text);
+        inner.replaceChildren(item);
+    }
+
+    /**
      * 載入下方的「每週放送日曆」
      * @param {boolean} force 是否強制重新連線
      * 先確保資料已抓到，再呼叫 switchCalendarWeekday（定義在 acg.html）切到今天那一天
@@ -293,6 +374,8 @@
         const today = new Date().getDay() || 7;
         try {
             await fetchCalendarDataWithFallback(force);
+            // 頁面剛換進來時橫幅容器才出現，補畫一次
+            renderBangumiBanner();
             // switchCalendarWeekday 由 acg.html 另一段 script 提供，有可能還沒載入，所以先檢查
             if (typeof window.switchCalendarWeekday === 'function') {
                 window.switchCalendarWeekday(today);

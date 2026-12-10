@@ -63,7 +63,7 @@
     <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <!-- 專案自己的全站樣式；下方 <style> 是只給 ACG 頁面用的樣式 -->
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="css/style.css?v=20261209_p0shelf2">
+    <link rel="stylesheet" href="css/style.css?v=20261210_p1">
     <!-- JSZip：用來解析使用者上傳的 EPUB 電子書（EPUB 本質上是壓縮檔） -->
     <!-- JSZip for EPUB Ebook Parsing -->
     <script src="js/vendor/jszip.min.js"></script>
@@ -772,6 +772,8 @@
         <!-- #carouselDateText 是日期說明文字；#carouselIndicators（小圓點）與 #carouselInner（投影片）一開始是空的，載入後由 acg.js 的 renderCarouselItems() 填入；資料來自 Bangumi 的 calendar API。 -->
         <!-- 1. Bootstrap 5 Carousel 輪播圖 (本日放送新番動態展示) -->
         <section class="mb-4">
+            <!-- Bangumi 狀態橫幅：正常時隱藏；顯示舊資料或完全失效時由 acg.js 的 renderBangumiBanner() 填入說明與「重試」 -->
+            <div data-bgm-banner role="status" hidden></div>
             <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
                     <span class="badge bg-warning text-dark"><i class="bi bi-stars"></i> 今日放送</span>
@@ -2072,10 +2074,10 @@
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
     <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
     <!-- App Logic JS -->
-    <script src="js/app.js?v=20261209_p0shelf2"></script>
+    <script src="js/app.js?v=20261210_p1"></script>
     <script src="js/appearance.js?v=20261209_p0b4"></script>
     <!-- ACG Dedicated Module JS -->
-    <script src="js/acg.js"></script>
+    <script src="js/acg.js?v=20261210_p1"></script>
     <!-- 使用者自訂來源規則 (動畫 Kazumi 規則 / 漫畫 XPath 規則 / 搜尋跳轉) -->
     <script src="js/custom-rules.js"></script>
 

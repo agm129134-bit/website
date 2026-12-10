@@ -11429,17 +11429,12 @@ window.openBangumiCalendar = async function () {
 
     if (grid) grid.innerHTML = "";
 
-    // 共用 acg.js 的多通道 fallback (快取 / 代理 / 離線清單)，不會 throw
+    // 共用 acg.js 的多來源載入（快取 / 官方 / 本站後端 / 舊資料），不會 throw；
+    // 異常狀態由視窗頂端的 [data-bgm-banner] 橫幅說明，不再另外跳通知
     await window.fetchCalendarDataWithFallback();
     if (loadingEl) loadingEl.classList.add("d-none");
-
-    if (window._isUsingFallbackBangumi) {
-      showToast(
-        "連線 Bangumi API 失敗，目前顯示離線資料",
-        "bi-exclamation-triangle-fill text-danger",
-      );
-    }
   }
+  if (typeof window.renderBangumiBanner === "function") window.renderBangumiBanner();
 
   // 啟動當天標籤與渲染
   const targetTab = document.querySelector(
@@ -11452,6 +11447,7 @@ window.openBangumiCalendar = async function () {
 // 切換星期分頁：dayId 為 1~7（週一~週日），btn 是被點的按鈕，用來標示 active 外觀。
 window.switchCalendarWeekday = function (dayId, btn) {
   currentCalendarDay = dayId;
+  window.currentCalendarDayId = dayId; // 給 acg.js 的「重試」用：重抓後停在同一天
 
   document
     .querySelectorAll("#bangumiWeekdayTabs .nav-link")
@@ -11480,7 +11476,8 @@ function renderCalendarDayAnime(dayId) {
   const calData = window.bangumiCalendarData;
 
   if (!calData) {
-    grid.innerHTML = `<div class="col-12 text-center text-muted py-4">暫無放送數據</div>`;
+    // 完全失效：說明文字與重試按鈕在上方橫幅，這裡只放空狀態
+    grid.innerHTML = `<div class="col-12 text-center text-muted py-4"><i class="bi bi-cloud-slash d-block fs-2 mb-2" aria-hidden="true"></i>Bangumi 目前無法連線，所以這裡暫時顯示不了內容</div>`;
 
     return;
   }
@@ -11491,9 +11488,7 @@ function renderCalendarDayAnime(dayId) {
   );
 
   if (!dayData || !dayData.items || dayData.items.length === 0) {
-    grid.innerHTML = window._isUsingFallbackBangumi
-      ? `<div class="col-12 text-center text-muted py-4">無法連線 Bangumi，<a href="javascript:void(0)" onclick="loadAcgPageCalendar(true)">點此重試</a></div>`
-      : `<div class="col-12 text-center text-muted py-4">本日暫無新番放送數據</div>`;
+    grid.innerHTML = `<div class="col-12 text-center text-muted py-4">本日暫無新番放送數據</div>`;
 
     return;
   }
@@ -16270,3 +16265,65 @@ if (document.readyState === "loading") {
     update();
   }
 })();
+
+// ================================================================
+// 階段 1 B1：Bangumi 同步視窗打開時先檢查 Bangumi 狀態
+// 問後端 /api/bangumi/status（伺服器快取 60 秒，不會狂打 Bangumi）。
+// 回報 down 時：視窗頂端顯示失效提示，並停用兩顆「開始同步」按鈕，避免使用者按了只得到一堆錯誤。
+// 用 document 層級的事件委派（Bootstrap 的 show.bs.modal 會冒泡），SPA 換頁、視窗被重建都照樣有效。
+// 後端還沒有這支 API（404）或查詢本身失敗時，一律當作「不知道」，不擋使用者。
+// ================================================================
+document.addEventListener("show.bs.modal", async (e) => {
+  const modal = e.target;
+  if (!modal || modal.id !== "bangumiSyncModal") return;
+  const body = modal.querySelector(".modal-body");
+  if (!body) return;
+
+  let box = modal.querySelector("#bgmSyncStatusBanner");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "bgmSyncStatusBanner";
+    box.setAttribute("role", "status");
+    box.hidden = true;
+    body.prepend(box);
+  }
+  const btns = ["startBgmImportOnlyBtn", "startBgmTwoWaySyncBtn"]
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+  // 先恢復成可用（只恢復自己停用過的按鈕，不動其他程式設定的狀態）
+  const resetUi = () => {
+    box.hidden = true;
+    box.replaceChildren();
+    btns.forEach((b) => {
+      if (b.dataset.bgmDownDisabled) {
+        b.disabled = false;
+        delete b.dataset.bgmDownDisabled;
+      }
+    });
+  };
+  resetUi();
+
+  let info = null;
+  try {
+    const res = await fetch("/api/bangumi/status", { signal: AbortSignal.timeout(6000) });
+    info = res.ok ? await res.json() : null;
+  } catch (err) {
+    info = null;
+  }
+  if (!info || info.state !== "down") return;
+
+  const icon = document.createElement("i");
+  icon.className = "bi bi-cloud-slash bgm-banner-icon";
+  icon.setAttribute("aria-hidden", "true");
+  const msg = document.createElement("span");
+  msg.textContent = "Bangumi 目前無法連線，所以暫時不能同步。請稍後再試。";
+  box.className = "bgm-banner is-down";
+  box.append(icon, msg);
+  box.hidden = false;
+  btns.forEach((b) => {
+    if (!b.disabled) {
+      b.disabled = true;
+      b.dataset.bgmDownDisabled = "1";
+    }
+  });
+});
