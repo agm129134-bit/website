@@ -37,6 +37,64 @@ function str(v, max = 2000) {
 //  回傳：乾淨的規則物件；缺少必要欄位時丟 Error（呼叫端會轉成錯誤訊息給前端）。
 //  目的：前端傳來的資料不可信，只取已知欄位並限制長度，避免奇怪輸入。
 // 只取需要的欄位並限制長度，避免奇怪的輸入
+// ---------- API 模式規則（階段 6 第 21 項）----------
+// sanitizeApiConfig：只取已知欄位並限制長度（前端／倉庫傳來的資料不可信）
+function sanitizeApiConfig(cfg) {
+    const c = cfg && typeof cfg === 'object' ? cfg : {};
+    const req = c.request && typeof c.request === 'object' ? c.request : {};
+    const query = {};
+    if (req.query && typeof req.query === 'object') {
+        for (const [k, v] of Object.entries(req.query).slice(0, 20)) query[str(k, 60)] = str(v, 200);
+    }
+    const page = c.episodePage && typeof c.episodePage === 'object' ? c.episodePage : null;
+    const pageQuery = {};
+    if (page && page.query && typeof page.query === 'object') {
+        for (const [k, v] of Object.entries(page.query).slice(0, 20)) pageQuery[str(k, 60)] = str(v, 200);
+    }
+    const out = {
+        request: { method: String(req.method || 'GET').toUpperCase() === 'POST' ? 'POST' : 'GET', url: str(req.url, 500), query },
+        format: str(c.format, 30)
+    };
+    for (const k of ['listPath', 'namePath', 'sourcePath', 'coverPath', 'sourceTemplate', 'roadNamesPath', 'roadEpisodesPath']) out[k] = str(c[k], 200);
+    for (const k of ['roadSeparator', 'episodeSeparator', 'fieldSeparator']) out[k] = str(c[k], 10);
+    if (page) out.episodePage = { url: str(page.url, 500), query: pageQuery };
+    return out;
+}
+
+// buildApiUrl：把 query 裡的 @keyword／@source／@episodeUrl 換成實際值，組成網址
+function buildApiUrl(base, query, vars) {
+    const u = new URL(base);
+    for (const [k, v] of Object.entries(query || {})) {
+        u.searchParams.set(k, String(v).replace(/@(keyword|source|episodeUrl)/g, (m, name) => (vars[name] != null ? String(vars[name]) : '')));
+    }
+    return u.toString();
+}
+
+// jsonPath：只支援 KazumiRules 用到的子集：$、.key、[*]、[數字]；回傳所有符合的值
+function jsonPath(data, path) {
+    let cur = [data];
+    const tokens = String(path || '').replace(/^\$/, '').match(/\.[^.[\]]+|\[\*\]|\[\d+\]/g) || [];
+    for (const t of tokens) {
+        const next = [];
+        for (const v of cur) {
+            if (v == null) continue;
+            if (t === '[*]') { if (Array.isArray(v)) next.push(...v); else if (typeof v === 'object') next.push(...Object.values(v)); }
+            else if (t[0] === '[') { const i = Number(t.slice(1, -1)); if (Array.isArray(v) && v[i] !== undefined) next.push(v[i]); }
+            else { const key = t.slice(1); if (typeof v === 'object' && key in v) next.push(v[key]); }
+        }
+        cur = next;
+    }
+    return cur;
+}
+
+async function fetchJsonApi(url, rule) {
+    const res = await safeFetchText(url, { headers: { ...requestHeaders(rule), Accept: 'application/json' }, timeoutMs: 10000, maxBytes: 3 * 1024 * 1024 });
+    if (res.status >= 400) throw new Error(`對方回應 HTTP ${res.status}`);
+    try { return JSON.parse(res.text); } catch (e) { throw new Error('對方回應的不是 JSON'); }
+}
+
+const ROAD_LABELS = { cht: '繁中', chs: '簡中' };
+
 function normalizeRule(raw, kind) {
     if (!raw || typeof raw !== 'object') throw new Error('缺少規則內容');
     const rule = {
@@ -49,6 +107,23 @@ function normalizeRule(raw, kind) {
     };
     const fields = kind === 'manga' ? MANGA_FIELDS : kind === 'novel' ? NOVEL_FIELDS : ANIME_FIELDS;
     for (const f of fields) rule[f] = str(raw[f]);
+    // 階段 6 第 21 項：KazumiRules 新版「API 模式」規則（searchMode: "api"，例如 giriGiriLove）
+    // 不用網頁＋XPath，改用 searchApiConfig／chapterApiConfig 描述 JSON API，所以沒有 searchURL
+    // 原始規則叫 searchApiConfig／chapterApiConfig；經過本模組正規化（例如倉庫匯入 API 回傳的）叫 searchApi／chapterApi，兩種都收
+    const searchCfg = raw.searchApiConfig || raw.searchApi;
+    const chapterCfg = raw.chapterApiConfig || raw.chapterApi;
+    if (kind === 'anime' && raw.searchMode === 'api' && searchCfg) {
+        rule.searchMode = 'api';
+        rule.searchApi = sanitizeApiConfig(searchCfg);
+        if (!rule.searchApi.request.url || !rule.searchApi.listPath || !rule.searchApi.namePath || !rule.searchApi.sourcePath) {
+            throw new Error('API 模式規則缺少 searchApiConfig 的 url／listPath／namePath／sourcePath');
+        }
+        if (raw.chapterMode === 'api' && chapterCfg) {
+            rule.chapterMode = 'api';
+            rule.chapterApi = sanitizeApiConfig(chapterCfg);
+        }
+        return rule;
+    }
     if (!rule.searchURL) throw new Error('規則缺少 searchURL');
     if (!rule.searchList || !rule.searchName || !rule.searchResult) throw new Error('規則缺少 searchList / searchName / searchResult');
     return rule;
@@ -130,6 +205,27 @@ function imageFrom(node) {
 //  用 Set (seen) 依詳情網址去重，標題或連結缺少的略過。
 async function animeSearch(rawRule, keyword) {
     const rule = normalizeRule(rawRule, 'anime');
+    if (rule.searchMode === 'api') {
+        const cfg = rule.searchApi;
+        const data = await fetchJsonApi(buildApiUrl(cfg.request.url, cfg.request.query, { keyword }), rule);
+        const items = jsonPath(data, cfg.listPath).slice(0, MAX_RESULTS);
+        const results = [];
+        const seen = new Set();
+        for (const item of items) {
+            const title = String(jsonPath(item, cfg.namePath)[0] || '').trim();
+            const src = String(jsonPath(item, cfg.sourcePath)[0] || '').trim();
+            if (!title || !src) continue;
+            // 詳情網址：有 sourceTemplate 用它；否則直接組出 chapterApiConfig 的請求網址（之後取集數用）
+            let detailUrl = '';
+            if (cfg.sourceTemplate) detailUrl = absUrl(cfg.sourceTemplate.replace(/@source/g, encodeURIComponent(src)), rule.baseURL);
+            else if (rule.chapterApi && rule.chapterApi.request.url) detailUrl = buildApiUrl(rule.chapterApi.request.url, rule.chapterApi.request.query, { source: src });
+            if (!detailUrl || seen.has(detailUrl)) continue;
+            seen.add(detailUrl);
+            const coverRaw = cfg.coverPath ? jsonPath(item, cfg.coverPath)[0] : (item.vod_pic || item.pic || item.cover || '');
+            results.push({ title, detailUrl, cover: absUrl(String(coverRaw || ''), rule.baseURL), source: rule.name });
+        }
+        return { results, matched: items.length };
+    }
     const { doc, url } = await fetchSearchDoc(rule, keyword);
     const base = rule.baseURL || url;
     const items = select(doc, rule.searchList).filter(n => n.type === 'el').slice(0, MAX_RESULTS);
@@ -151,6 +247,33 @@ async function animeSearch(rawRule, keyword) {
 //  每條線路內再用 chapterResult 取各集連結。只有一條線路時直接回傳；多條時標題前加 [線路N] 區分。
 async function animeEpisodes(rawRule, detailUrl) {
     const rule = normalizeRule(rawRule, 'anime');
+    if (rule.chapterMode === 'api' && rule.chapterApi) {
+        const cfg = rule.chapterApi;
+        if (cfg.format && cfg.format !== 'delimited') throw new Error(`尚未支援的 chapterApiConfig 格式：${cfg.format}`);
+        const data = await fetchJsonApi(detailUrl, rule);
+        const roadSep = cfg.roadSeparator || '$$$';
+        const epSep = cfg.episodeSeparator || '#';
+        const fieldSep = cfg.fieldSeparator || '$';
+        const names = String(jsonPath(data, cfg.roadNamesPath)[0] || '').split(roadSep);
+        const groups = String(jsonPath(data, cfg.roadEpisodesPath)[0] || '').split(roadSep);
+        const out = [];
+        groups.forEach((group, g) => {
+            const rawName = (names[g] || `線路${g + 1}`).trim();
+            const label = ROAD_LABELS[rawName.toLowerCase()] || rawName;
+            group.split(epSep).filter(Boolean).forEach((ep, i) => {
+                const parts = ep.split(fieldSep);
+                const name = parts.length > 1 ? parts[0].trim() : `第 ${i + 1} 集`;
+                const url = (parts.length > 1 ? parts.slice(1).join(fieldSep) : parts[0]).trim();
+                if (!url) return;
+                // 本身就是影片直連就直接播；否則套 episodePage（Kazumi 用 WebView 開的播放頁）
+                let playUrl = /^https?:\/\//i.test(url) && /\.(m3u8|mp4)(\?|$)/i.test(url) ? url : '';
+                if (!playUrl && cfg.episodePage && cfg.episodePage.url) playUrl = buildApiUrl(cfg.episodePage.url, cfg.episodePage.query, { episodeUrl: url });
+                if (!playUrl) playUrl = absUrl(url, rule.baseURL);
+                if (playUrl && out.length < MAX_EPISODES) out.push({ title: groups.length > 1 ? `[${label}] ${name}` : name, playUrl, line: groups.length > 1 ? label : '1', epIndex: i + 1 });
+            });
+        });
+        return out;
+    }
     if (!rule.chapterRoads || !rule.chapterResult) throw new Error('規則缺少 chapterRoads / chapterResult');
     const { doc, url } = await fetchDoc(detailUrl, rule);
     const roads = select(doc, rule.chapterRoads).filter(n => n.type === 'el');
@@ -198,6 +321,9 @@ function pickMedia(text) {
 // Kazumi 本身是用 WebView 嗅探影片；這裡只能盡量從原始碼找直連，找不到就讓前端改用外開
 async function animePlay(rawRule, playUrl) {
     const rule = normalizeRule(rawRule, 'anime');
+    if (/^https?:\/\//i.test(playUrl) && /\.(m3u8|mp4)(\?|$)/i.test(playUrl)) {
+        return { playerUrl: playUrl, isDirectStream: true };
+    }
     let html = '';
     let pageUrl = playUrl;
     try {

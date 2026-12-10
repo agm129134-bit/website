@@ -305,7 +305,22 @@
   // ==================== 規則驗證 / 匯入匯出 ====================
   // validateRule(rule)：檢查規則填得對不對。回傳錯誤訊息字串，沒問題回傳空字串 ""。
   // 檢查：必填欄位、搜尋網址是 http/https 且含 @keyword、首頁網址格式、圖示格式（bi-xxx 或 1~2 個 emoji）。
+  // 階段 6 第 21 項：KazumiRules 新版「API 模式」動畫規則（searchMode: "api"，例如 giriGiriLove）沒有 searchURL，
+  // 改用 searchApiConfig 描述 JSON API；這裡只檢查必要欄位，詳細驗證由伺服器 api/custom-rules.js 的 sanitizeApiConfig 做
+  function isApiModeRule(rule) {
+    const cfg = rule && (rule.searchApiConfig || rule.searchApi);
+    return rule && rule.kind === "anime" && rule.searchMode === "api" && cfg && typeof cfg === "object";
+  }
+
   function validateRule(rule) {
+    if (isApiModeRule(rule)) {
+      const cfg = rule.searchApiConfig || rule.searchApi;
+      const req = cfg.request || {};
+      if (!isHttpUrl(String(req.url || ""))) return "API 模式規則的搜尋網址必須是 http:// 或 https:// 開頭";
+      if (!cfg.listPath || !cfg.namePath || !cfg.sourcePath) return "API 模式規則缺少 listPath／namePath／sourcePath";
+      if (rule.baseURL && !isHttpUrl(rule.baseURL)) return "網站首頁必須是 http:// 或 https:// 開頭";
+      return "";
+    }
     const def = FIELDS[rule.mode === "jump" ? "jump" : `${rule.kind}:xpath`];
     for (const [key, label, required] of def) {
       if (required && !BOOL_FIELDS.has(key) && !String(rule[key] || "").trim()) return `請填寫「${label}」`;
@@ -330,6 +345,11 @@
       if (META_KEYS.includes(k)) continue;
       if (typeof v === "string") rule[k] = v.slice(0, 4000);
       else if (typeof v === "boolean" || typeof v === "number") rule[k] = v;
+      // API 模式的設定是物件：深拷貝並限制大小（伺服器會再逐欄過濾）
+      else if (["searchApiConfig", "chapterApiConfig", "searchApi", "chapterApi"].includes(k) && v && typeof v === "object" && !Array.isArray(v)) {
+        const json = JSON.stringify(v);
+        if (json.length <= 8000) rule[k] = JSON.parse(json);
+      }
     }
     Object.assign(rule, { kind, mode, enabled: true });
     const err = validateRule(rule);
