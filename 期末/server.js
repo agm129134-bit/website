@@ -34,6 +34,7 @@ const { handleSubscriptionsRoute, startSubscriptionScheduler } = require('./api/
 const { handlePacksRoute, syncSystemPacks } = require('./api/packs');
 const { handlePublicShelfRoute } = require('./api/public-shelf');
 const { handleAiRoute } = require('./api/ai');
+const { handlePushRoute } = require('./api/push');
 
 // PORT 優先吃環境變數（Docker / 雲端平台會設定），沒有就用 8090。
 // 期末專案使用 8090 端口（避開 8000、3000 與課堂的 8080，避免端口衝突）
@@ -106,6 +107,7 @@ const API_ROUTES = [
     [['/api/packs'], handlePacksRoute],   // 內容包、系統預設包與分享匯入匯出（階段 3A）
     [['/api/public-shelf'], handlePublicShelfRoute], // 公開書架唯讀頁資料（免登入、限流；階段 3A）
     [['/api/ai'], handleAiRoute],         // AI 摘要：使用者自帶 key、供應商設定與產生摘要（階段 3B）
+    [['/api/push'], handlePushRoute],     // Web Push：裝置訂閱、測試推播、推播設定（階段 4）
     [['/api/docker'], handleDockerRoute]  // 容器管理與一鍵部署
 ];
 
@@ -118,6 +120,8 @@ const API_ROUTES = [
 const PUBLIC_DIRS = ['css', 'js', 'images', 'tampermonkey'];
 function isPublicFile(rel) {
     const parts = rel.split('/');
+    // sw.js（Service Worker，階段 4）必須放根目錄，scope 才能涵蓋整站，所以單獨放行這一個檔案
+    if (rel === 'sw.js') return true;
     return parts.length === 1 ? /\.(html|ico|svg)$/i.test(rel) : PUBLIC_DIRS.includes(parts[0]);
 }
 
@@ -223,10 +227,16 @@ const server = http.createServer((req, res) => {
         const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
         // 回 200 並加上 CORS 標頭（允許其他來源的網頁讀取，例如篡改猴腳本）。
-        res.writeHead(200, {
+        const headers = {
             'Content-Type': contentType,
             'Access-Control-Allow-Origin': '*'
-        });
+        };
+        // Service Worker 每次都要向伺服器確認有沒有新版，不能被快取住
+        if (relPath === 'sw.js') {
+            headers['Cache-Control'] = 'no-cache';
+            delete headers['Access-Control-Allow-Origin'];
+        }
+        res.writeHead(200, headers);
 
         // 用串流 (stream) 邊讀邊送，不會把整個大檔（如 mp4）一次塞進記憶體。
         fs.createReadStream(filePath).pipe(res);

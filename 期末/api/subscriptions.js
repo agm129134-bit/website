@@ -23,6 +23,7 @@ const { subscriptionsDb, notificationsDb } = require('./db');
 const { getSessionUser } = require('./auth');
 const { assertUrlShape, readJsonBody, UnsafeUrlError } = require('./safe-fetch');
 const { checkSubscription, cleanText } = require('./subscriptions-checker');
+const { sendArrivalPush } = require('./push');
 
 const MAX_FOLDERS = 20;
 const MAX_SUBSCRIPTIONS = 100;
@@ -125,7 +126,7 @@ function countUnread(items) {
 /**
  * 將新偵測到的更新寫入使用者的站內通知（依 subId + itemKey 去重，總數上限 100 筆）
  */
-async function appendNotifications(user, subItem, newEntries) {
+async function appendNotifications(user, subItem, newEntries, collector = null) {
     if (!Array.isArray(newEntries) || !newEntries.length) return 0;
     const notifDoc = await getNotifDoc(user);
     const existingKeys = new Set(notifDoc.items.map((n) => `${n.subId}::${n.itemKey}`));
@@ -157,6 +158,7 @@ async function appendNotifications(user, subItem, newEntries) {
     if (!toPrepend.length) return 0;
     notifDoc.items = [...toPrepend, ...notifDoc.items].slice(0, MAX_NOTIFICATIONS);
     await saveNotifDoc(notifDoc);
+    if (Array.isArray(collector)) collector.push(...toPrepend);
     return toPrepend.length;
 }
 
@@ -278,7 +280,7 @@ async function saveCheckResults(user, checked) {
 /**
  * 對單筆訂閱執行檢查並更新其狀態與通知
  */
-async function runSingleCheck(user, subDoc, subItem) {
+async function runSingleCheck(user, subDoc, subItem, collector = null) {
     const result = await checkSubscription(subItem);
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
@@ -292,7 +294,7 @@ async function runSingleCheck(user, subDoc, subItem) {
 
     let added = 0;
     if (result.ok && Array.isArray(result.newEntries) && result.newEntries.length) {
-        added = await appendNotifications(user, subItem, result.newEntries);
+        added = await appendNotifications(user, subItem, result.newEntries, collector);
     }
     return {
         ok: result.ok,
@@ -317,13 +319,14 @@ async function runScheduledScan() {
         for (const rawDoc of docs) {
             if (!rawDoc || !rawDoc.user || !Array.isArray(rawDoc.items) || !rawDoc.items.length) continue;
             const checked = [];
+            const added = []; // 這一輪新增的站內通知，掃完後合併成一則推播（階段 4 Q3、Q4）
             for (const item of rawDoc.items) {
                 if (!item.enabled) continue;
                 const dueMs = item.nextCheckAt ? Date.parse(item.nextCheckAt) : 0;
                 if (Number.isFinite(dueMs) && dueMs > nowMs) continue;
                 const prevUpdatedAt = item.updatedAt;
                 try {
-                    await runSingleCheck(rawDoc.user, rawDoc, item);
+                    await runSingleCheck(rawDoc.user, rawDoc, item, added);
                 } catch (e) {
                     item.lastError = cleanText(e.message || '排程檢查異常', 160);
                     item.lastCheckedAt = new Date().toISOString();
@@ -333,6 +336,10 @@ async function runScheduledScan() {
             }
             if (checked.length) {
                 await saveCheckResults(rawDoc.user, checked);
+            }
+            if (added.length) {
+                // 推播失敗不影響站內通知（已經寫入）
+                await sendArrivalPush(rawDoc.user, added).catch((e) => console.warn('[推播] 送出新書到館失敗：', e.message));
             }
         }
     } catch (err) {
