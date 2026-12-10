@@ -1,0 +1,365 @@
+/* ============================================================
+   reading-desk.css — 階段 3B「閱覽檯改版」（內容摘要＋最近閱覽）
+   規範：
+   - 選擇器一律以 .reading-desk 開頭，不影響其他區塊。
+   - 僅使用既有的主題 CSS 變數（--bg-*、--text-*、--border、--accent、--accent-contrast），
+     確保四色系（oak / walnut / birch / classic）× 淺深色皆有清楚對比。
+   - 尊重 prefers-reduced-motion：減少動態時不做過場或脈動動畫。
+   ============================================================ */
+
+/* ---------- A. 內容摘要區塊（#deskSummary） ---------- */
+
+.reading-desk .desk-summary {
+  margin: 0.8rem 0 0.85rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
+
+.reading-desk .desk-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.reading-desk .desk-summary-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.reading-desk .desk-summary-title .bi {
+  color: var(--accent);
+}
+
+.reading-desk .desk-summary-badge {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.08rem 0.5rem;
+  white-space: nowrap;
+}
+
+.reading-desk .desk-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.reading-desk .desk-summary-status {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.reading-desk .desk-summary-status[hidden] {
+  display: none;
+}
+
+.reading-desk .desk-summary-status.is-error {
+  color: var(--text-primary);
+}
+
+/* 載入中骨架線條 */
+.reading-desk .desk-summary-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.reading-desk .desk-summary-skel-line {
+  display: block;
+  height: 0.72rem;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.reading-desk .desk-summary-skel-line.is-short {
+  width: 68%;
+}
+
+/* 摘要內文與重點清單 */
+.reading-desk .desk-summary-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.reading-desk .desk-summary-text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.reading-desk .desk-summary-points {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.reading-desk .desk-summary-points li + li {
+  margin-top: 0.28rem;
+}
+
+.reading-desk .desk-summary-points li::marker {
+  color: var(--accent);
+}
+
+/* 錯誤狀態重試按鈕（id="deskSummaryRetry"） */
+.reading-desk .desk-summary-error-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reading-desk .desk-summary-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.24rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.reading-desk .desk-summary-retry:hover {
+  background: var(--bg-surface);
+  color: var(--accent);
+}
+
+.reading-desk .desk-summary-retry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Claude 的 AI 摘要插槽：尚未掛載時不佔多餘分隔線 */
+.reading-desk .desk-ai-slot {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--border);
+}
+
+.reading-desk .desk-ai-slot:empty {
+  display: none;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ---------- B. 最近閱覽清單（#deskRecent） ---------- */
+
+.reading-desk .desk-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.reading-desk .desk-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.reading-desk .desk-recent-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.reading-desk .desk-recent-title .bi {
+  color: var(--accent);
+}
+
+.reading-desk .desk-recent-count {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.reading-desk .desk-recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.reading-desk .desk-recent-row {
+  margin: 0;
+  padding: 0;
+}
+
+.reading-desk .desk-recent-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.55rem;
+  text-align: left;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.reading-desk .desk-recent-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+}
+
+.reading-desk .desk-recent-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+}
+
+.reading-desk .desk-recent-cover {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 50px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  font-size: 1.05rem;
+}
+
+.reading-desk .desk-recent-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reading-desk .desk-recent-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.reading-desk .desk-recent-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.reading-desk .desk-recent-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.18rem 0.42rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.reading-desk .desk-recent-kind {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reading-desk .desk-recent-progress {
+  max-width: 9.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-desk .desk-recent-time {
+  margin-left: auto;
+  color: var(--text-tertiary, var(--text-secondary));
+  white-space: nowrap;
+}
+
+.reading-desk .desk-recent-hint {
+  margin: 0.1rem 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* ---------- 動態與減少動態（prefers-reduced-motion） ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .reading-desk .desk-summary-retry,
+  .reading-desk .desk-recent-item {
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .reading-desk .desk-summary-skel-line {
+    animation: deskSummaryPulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes deskSummaryPulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-desk .desk-summary-retry,
+  .reading-desk .desk-recent-item {
+    transition: none;
+  }
+
+  .reading-desk .desk-summary-skel-line {
+    animation: none;
+  }
+}
