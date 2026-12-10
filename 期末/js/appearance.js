@@ -25,6 +25,7 @@
     { id: "stats", name: "統計卡", icon: "bi-bar-chart-line" },
     { id: "acg-entry", name: "ACG 專區入口", icon: "bi-collection-play" },
     { id: "toolbar", name: "分類與工具列", icon: "bi-funnel" },
+    { id: "continue", name: "繼續閱讀", icon: "bi-clock-history" },
     { id: "bookmarks", name: "書籤清單", icon: "bi-bookmarks" },
     { id: "search", name: "導覽列搜尋列", icon: "bi-search", fixed: true },
   ];
@@ -55,7 +56,14 @@
     };
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const order = list(src.order).filter((id) => ORDERABLE.includes(id));
-    ORDERABLE.forEach((id) => { if (!order.includes(id)) order.push(id); });
+    // 舊設定沒有的區塊（例如階段 1 新增的「繼續閱讀」）補在「預設位置」：
+    // 插在預設順序裡排在它後面、而且已在清單中的第一個區塊前面；都沒有才放最後。
+    ORDERABLE.forEach((id, i) => {
+      if (order.includes(id)) return;
+      const next = ORDERABLE.slice(i + 1).find((x) => order.includes(x));
+      if (next) order.splice(order.indexOf(next), 0, id);
+      else order.push(id);
+    });
     let hidden = list(src.hidden).filter((id) => KNOWN.has(id));
     // 防呆：舊資料若把書籤清單與搜尋列都藏了，就把書籤清單放出來
     if (ESSENTIAL.every((id) => hidden.includes(id))) hidden = hidden.filter((id) => id !== "bookmarks");

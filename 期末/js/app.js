@@ -2051,6 +2051,7 @@ if (!window._mastheadBound) {
 // skipAnimation：true 時不播進場動畫。沒有資料時改顯示「空狀態」提示。
 // 重要：所有來自使用者的文字都先用 escapeHtml() 處理再放進 HTML，防止 XSS。
 function renderBookmarks(skipAnimation = false) {
+  if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
   // 自動連動更新頂部統計計數與分類標籤數字，杜絕統計歸零
   if (typeof updateStats === "function") updateStats();
   applyViewModeClasses();
@@ -8276,11 +8277,13 @@ window.syncBookshelfFromServer = async function(username) {
       // 小說閱讀紀錄：同漫畫，伺服器是權威來源
       if (Array.isArray(data.novelHistory)) {
         sessionStorage.setItem(NOVEL_HISTORY_KEY, JSON.stringify(data.novelHistory));
+    if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
         if (typeof window.renderNovelHistoryStandby === "function") window.renderNovelHistoryStandby();
       }
       // 漫畫閱讀歷史：伺服器是權威來源 (只寫快取，不回傳伺服器)
       if (Array.isArray(data.mangaHistory)) {
         sessionStorage.setItem("web_library_manga_history", JSON.stringify(data.mangaHistory));
+    if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
         if (typeof window.renderMangaHistoryStandby === "function") {
           window.renderMangaHistoryStandby();
         }
@@ -13194,6 +13197,7 @@ window.writeWatchHistoryStore = function (list, sync = true) {
   list = Array.isArray(list) ? list : [];
   sessionStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(list));
   if (window._watchHistoryStore) window._watchHistoryStore.list = list;
+  if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
   if (!sync) return;
   const user = resolveBookshelfUser();
   if (!user) return;
@@ -13911,6 +13915,7 @@ function getMangaHistory() {
 // /api/user/bookshelf（防抖 debounce：短時間連續呼叫只會送最後一次，省流量）。
 function setMangaHistory(history) {
   sessionStorage.setItem(MANGA_HISTORY_KEY, JSON.stringify(history));
+  if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
   const user = resolveBookshelfUser();
   if (!user) return;
   // 獨立計時器，不與書架同步共用 (共用會互相取消)
@@ -14094,6 +14099,7 @@ function getNovelHistory() {
 
 function setNovelHistory(history) {
   sessionStorage.setItem(NOVEL_HISTORY_KEY, JSON.stringify(history));
+  if (window.ContinueReading) window.ContinueReading.renderSoon(); // 階段 1：繼續閱讀卡片跟著更新
   const user = resolveBookshelfUser();
   if (!user) return;
   clearTimeout(_novelHistorySyncTimer);

@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1b" />
+    <link rel="stylesheet" href="css/style.css?v=20261210_p1c" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -1088,6 +1088,15 @@
       <!-- 【收藏清單】bookmarkContainer 是卡片的容器，app.js 的渲染函式會依篩選/排序結果把每筆收藏畫成卡片(或清單列)放進來；
            沒有資料時會顯示下面的空狀態(emptyState)，可按 resetFiltersBtn 重設篩選。 -->
       <!-- 收藏卡片展示區 (Cards Grid) -->
+
+      <!-- 【繼續閱讀】階段 1：最近開過的書籤、漫畫、小說、動畫（最多 6 筆），點了直接續看。
+           內容由 js/continue-reading.js 依現有的閱覽紀錄產生；沒有任何紀錄時整個區塊帶 is-empty class 不顯示。 -->
+      <section class="continue-reading is-empty" data-section-id="continue" aria-labelledby="continueReadingTitle">
+        <div class="continue-head">
+          <h2 class="continue-title" id="continueReadingTitle"><i class="bi bi-clock-history" aria-hidden="true"></i> 繼續閱讀</h2>
+        </div>
+        <ul class="continue-list" id="continueReadingList"></ul>
+      </section>
 
       <section aria-label="收藏列表" data-section-id="bookmarks">
         <!-- 【書架版面】shelfLayout 只在書架檢視(oak / walnut / birch)時變成「書架＋右側閱覽檯」兩欄；
@@ -5324,8 +5333,10 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261210_p1b"></script>
-    <script src="js/appearance.js?v=20261209_p0b4"></script>
+    <script src="js/app.js?v=20261210_p1c"></script>
+    <script src="js/appearance.js?v=20261210_p1"></script>
+    <!-- 階段 1：繼續閱讀卡片 -->
+    <script src="js/continue-reading.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
     <script src="js/site-viewer.js?v=20261210_p1"></script>
     <script src="js/acg.js?v=20261210_p1"></script>

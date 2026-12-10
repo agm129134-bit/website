@@ -8083,3 +8083,93 @@ html[data-bs-theme="dark"] .site-viewer-close { filter: invert(1) grayscale(1); 
 .sv-summary-badge { font-size: 0.75em; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 0 0.6em; }
 .sv-summary p { margin: 0; }
 .sv-reader-foot { margin-top: 2.5rem; font-size: 0.75em; color: var(--text-tertiary, var(--text-secondary)); }
+
+/* =========================================================
+   階段 1 B3：繼續閱讀（js/continue-reading.js）
+   classic：簡約卡片；書架色系：像攤在書桌上的書（左側一條書頁邊＋紙張底色）。
+   ========================================================= */
+.continue-reading.is-empty { display: none !important; }
+.continue-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+.continue-title { font-size: 1.05rem; font-weight: 700; margin: 0; color: var(--text-primary); }
+.continue-title .bi { color: var(--accent); margin-right: 0.25rem; }
+.continue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 0.75rem;
+}
+.continue-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.continue-card:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08); }
+.continue-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .continue-card:hover { transform: translateY(-2px); }
+}
+.continue-cover {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 62px;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg-subtle);
+  color: var(--accent);
+  font-size: 1.3rem;
+}
+.continue-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.continue-body { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.continue-name {
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.continue-meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; font-size: 0.78rem; color: var(--text-secondary); }
+.continue-kind { color: var(--accent); font-weight: 600; }
+.continue-progress { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 書架色系：書桌上攤開的書 —— 卡片像一本翻開的書，左邊有書頁邊與裝訂陰影 */
+html[data-palette]:not([data-palette="classic"]) .continue-card {
+  border-radius: 4px 10px 10px 4px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.08), transparent 10px) left / 14px 100% no-repeat,
+    var(--bg-surface);
+  border-left: 5px double var(--border-strong, var(--border));
+  box-shadow: 0 2px 0 var(--bg-subtle), 0 3px 0 var(--border);
+}
+html[data-palette]:not([data-palette="classic"]) .continue-card:hover {
+  border-left-color: var(--accent);
+  box-shadow: 0 2px 0 var(--bg-subtle), 0 3px 0 var(--border), 0 8px 18px rgba(0, 0, 0, 0.12);
+}
+html[data-palette]:not([data-palette="classic"]) .continue-title {
+  font-family: var(--font-display, inherit);
+  letter-spacing: 0.04em;
+}
+
+/* ≥1200px 三欄版面：繼續閱讀和書架一樣放在右邊兩欄；左側目錄側欄跨兩列，才不會被擠到另一列 */
+@media (min-width: 1200px) {
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="continue"] {
+    grid-column: 2 / -1;
+  }
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"] {
+    grid-row: span 2;
+  }
+}
