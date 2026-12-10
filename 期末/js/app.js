@@ -1567,6 +1567,9 @@ function buildBookmarkActionsHtml(item) {
                             }
                         </div>
                         <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary" onclick="toggleReadLaterBookmark(${jsArg(item.id)})" title="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-label="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-pressed="${item.readLater ? "true" : "false"}">
+                                <i class="bi bi-clock${item.readLater ? "-fill text-info" : "-history"}"></i>
+                            </button>
                             <button class="btn btn-outline-secondary" onclick="togglePinBookmark(${jsArg(item.id)})" title="${item.pinned ? "取消置頂" : "設為置頂"}">
                                 <i class="bi bi-pin-angle${item.pinned ? "-fill text-warning" : ""}"></i>
                             </button>
@@ -2726,6 +2729,25 @@ window.togglePinBookmark = function (id) {
   );
 };
 
+// 稍後閱讀切換（階段 3A）：第一次按＝加入稍後閱讀（記下時間），再按一次＝「讀完了」清掉標記。
+// 點開閱讀不會自動取消，一定要手動按「讀完了」。訪客一樣只存在 sessionStorage（saveToStorage 照舊處理）。
+window.toggleReadLaterBookmark = function (id) {
+  const item = state.bookmarks.find((b) => b.id === id);
+
+  if (!item) return;
+  item.readLater = !item.readLater;
+  item.readLaterAt = item.readLater ? new Date().toISOString() : null;
+
+  saveToStorage();
+
+  renderBookmarks();
+
+  showToast(
+    item.readLater ? "已加入稍後閱讀" : "讀完了，已移出稍後閱讀",
+    item.readLater ? "bi-clock-fill text-info" : "bi-check2-circle text-success",
+  );
+};
+
 // 編輯開啟 Modal
 // 依 id 找到書籤，把資料填回表單欄位（標籤陣列用逗號串回字串），再顯示 Bootstrap 彈窗。
 // 隱藏欄位 editBookmarkId 有值代表「編輯模式」，saveBookmarkFromForm 會據此決定是更新還是新增。
@@ -3051,7 +3073,7 @@ async function exportFullBackup() {
   }
   showToast("正在打包完整帳號備份…", "bi-hourglass-split text-info");
   try {
-    const [profile, bookmarks, shelf, rules, games, music, subs] = await Promise.all([
+    const [profile, bookmarks, shelf, rules, games, music, subs, packs] = await Promise.all([
       fetchJsonOrThrow("/api/user/profile", "個人資料"),
       fetchJsonOrThrow("/api/user/bookmarks", "書籤"),
       fetchJsonOrThrow("/api/user/bookshelf", "書架"),
@@ -3059,6 +3081,7 @@ async function exportFullBackup() {
       fetchJsonOrThrow("/api/user/games", "遊戲專區"),
       fetchJsonOrThrow("/api/user/music", "音樂庫"),
       fetch("/api/subscriptions").then((r) => r.json().catch(() => null)).catch(() => null),
+      fetch("/api/packs").then((r) => r.json().catch(() => null)).catch(() => null),
     ]);
     const p = profile.profile || {};
     const backup = {
@@ -3075,6 +3098,9 @@ async function exportFullBackup() {
         palette: p.palette, layoutPref: p.layoutPref,
         // 新手導覽看過的版本、自習室設定（階段 1 新增；舊備份沒有也不影響還原）
         tourSeen: p.tourSeen, studyPref: p.studyPref,
+        // 主題書架與公開書架設定（階段 3A；公開代碼不備份，還原後若有開啟會產生新代碼）
+        themeShelves: p.themeShelves,
+        publicShelf: p.publicShelf ? { enabled: !!p.publicShelf.enabled, categories: p.publicShelf.categories || {} } : undefined,
       },
       bookmarks: bookmarks.bookmarks || [],
       bookshelf: {
@@ -3089,6 +3115,10 @@ async function exportFullBackup() {
       music: music.tracks || [],
       // 階段 2：訂閱資料夾與訂閱清單（不含暫態通知；舊備份沒有此欄不影響還原）
       subscriptions: subs && subs.ok ? { folders: subs.folders || [], items: subs.items || [] } : { folders: [], items: [] },
+      // 階段 3A：自己的內容包（只存名稱、說明與項目；還原時逐包匯入成新的私人包；舊備份沒有此欄不影響還原）
+      packs: packs && packs.ok && Array.isArray(packs.mine)
+        ? packs.mine.map((pk) => ({ name: pk.name, description: pk.description || "", items: pk.items || [] }))
+        : [],
     };
 
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -3101,7 +3131,7 @@ async function exportFullBackup() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 
     showToast(
-      `完整備份已下載：書籤 ${backup.bookmarks.length}、書架 ${backup.bookshelf.manga.length + backup.bookshelf.novel.length}、音樂 ${backup.music.length} 首`,
+      `完整備份已下載：書籤 ${backup.bookmarks.length}、書架 ${backup.bookshelf.manga.length + backup.bookshelf.novel.length}、音樂 ${backup.music.length} 首、內容包 ${backup.packs.length} 個`,
       "bi-cloud-arrow-down-fill text-success",
     );
   } catch (err) {
@@ -3146,7 +3176,8 @@ window.handleImportFullBackup = function (event) {
       const ok = confirm(
         `確定要用這份備份覆蓋帳號「${state.currentUser}」目前的所有資料嗎？${from}\n\n` +
           `書籤 ${arr(b.bookmarks).length} 筆、漫畫書架 ${arr(shelf.manga).length}、小說書架 ${arr(shelf.novel).length}、` +
-          `自訂規則 ${arr(b.customRules).length}、遊戲自訂卡 ${arr(games.custom).length}、音樂 ${arr(b.music).length} 首\n\n` +
+          `自訂規則 ${arr(b.customRules).length}、遊戲自訂卡 ${arr(games.custom).length}、音樂 ${arr(b.music).length} 首、` +
+          `內容包 ${arr(b.packs).length} 個（內容包會另外新增，不會取代現有的包）\n\n` +
           `目前的資料會被取代，無法復原。建議先做一次完整備份。`,
       );
       if (!ok) return;
@@ -3177,6 +3208,20 @@ window.handleImportFullBackup = function (event) {
         if (["off", "white", "pink", "brown"].includes(prof.studyPref.noise)) sp.noise = prof.studyPref.noise;
         if (Object.keys(sp).length) profileBody.studyPref = sp;
       }
+      // 階段 3A：主題書架與公開書架設定（格式由後端驗證；舊備份沒有就不送）
+      if (Array.isArray(prof.themeShelves)) profileBody.themeShelves = prof.themeShelves;
+      if (prof.publicShelf && typeof prof.publicShelf === "object") {
+        const ps = {};
+        if (typeof prof.publicShelf.enabled === "boolean") ps.enabled = prof.publicShelf.enabled;
+        const cats = prof.publicShelf.categories;
+        if (cats && typeof cats === "object") {
+          ps.categories = {};
+          ["web", "video", "anime", "manga", "other"].forEach((k) => {
+            if (typeof cats[k] === "boolean") ps.categories[k] = cats[k];
+          });
+        }
+        profileBody.publicShelf = ps;
+      }
 
       await Promise.all([
         step(() => postJsonOrThrow("/api/user/profile", profileBody, "個人資料")),
@@ -3206,6 +3251,22 @@ window.handleImportFullBackup = function (event) {
             })]
           : []),
       ]);
+
+      // 階段 3A：內容包逐包匯入（一次一包，避免同時寫入超過 50 包上限的判斷出錯）
+      for (const pk of arr(b.packs)) {
+        if (!pk || typeof pk !== "object") continue;
+        await step(async () => {
+          const r = await fetch("/api/packs/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              json: { format: "web-library-pack", version: 1, pack: { name: pk.name, description: pk.description || "", items: arr(pk.items) } },
+            }),
+          });
+          const d = await r.json().catch(() => null);
+          if (!r.ok || !d || !d.ok) throw new Error(`內容包「${pk.name || "未命名"}」：${(d && d.error) || "HTTP " + r.status}`);
+        });
+      }
 
       // 清掉本分頁的偏好快取，重新載入後從伺服器拿還原後的版本
       sessionStorage.removeItem("web_library_bookmarks");

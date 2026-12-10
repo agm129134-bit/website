@@ -20,6 +20,9 @@ const MAX_IMPORT_ITEMS = 3000;                    // 單次最多匯入 3,000 �
 const MAX_TOTAL_BOOKMARKS = 10000;                // 帳號書籤總數上限 10,000 筆
 const MAX_SKIPPED_REASONS = 50;                   // 回傳的略過原因最多 50 筆
 const MAX_TAGS_PER_BOOKMARK = 50;                 // 單筆書籤最多 50 個標籤
+const MAX_SHELVES_PER_BOOKMARK = 10;              // 單筆書籤最多屬於 10 個主題書架（階段 3A）
+const SHELF_ID_RE = /^shf_[a-z0-9]{6,20}$/;       // 主題書架 id 格式（與 api/sync.js 的 themeShelves 一致）
+const VALID_PUBLIC_OVERRIDES = new Set(['show', 'hide']); // 公開書架單項覆寫；其他值一律存成 null
 
 // 前端實際使用的 6 個書籤分類 id 白名單（與 js/app.js 一致）
 const VALID_CATEGORIES = new Set(['anime', 'manga', 'video', 'web', 'other', 'note']);
@@ -96,6 +99,20 @@ function cleanTags(rawTags) {
         seen.add(t);
         out.push(t);
         if (out.length >= MAX_TAGS_PER_BOOKMARK) break;
+    }
+    return out;
+}
+
+/**
+ * cleanShelfIds(raw)：主題書架 id 清單，只收 shf_ 開頭＋6～20 個小寫英數的字串，去重、最多 10 個。
+ */
+function cleanShelfIds(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const v of raw) {
+        if (typeof v !== 'string' || !SHELF_ID_RE.test(v) || out.includes(v)) continue;
+        out.push(v);
+        if (out.length >= MAX_SHELVES_PER_BOOKMARK) break;
     }
     return out;
 }
@@ -191,8 +208,40 @@ function sanitizeBookmarkItem(raw, idx = 0, options = {}) {
         clicks: Math.max(0, parseInt(b.clicks, 10) || 0),
         createdAt: sanitizeIsoTimestamp(b.createdAt) || (typeof b.createdAt === 'string' && b.createdAt.trim() ? b.createdAt.trim() : nowIso),
         lastVisited: sanitizeIsoTimestamp(b.lastVisited),
-        updatedAt: sanitizeIsoTimestamp(b.updatedAt)
+        updatedAt: sanitizeIsoTimestamp(b.updatedAt),
+        // 階段 3A：稍後閱讀、主題書架、公開書架單項覆寫
+        readLater: b.readLater === true,
+        readLaterAt: b.readLater === true ? (sanitizeIsoTimestamp(b.readLaterAt) || nowIso) : null,
+        shelves: cleanShelfIds(b.shelves),
+        publicOverride: VALID_PUBLIC_OVERRIDES.has(b.publicOverride) ? b.publicOverride : null
     };
+}
+
+// 階段 3A 新增的書籤欄位：單筆模式（篡改猴快速收藏）更新同網址時，請求沒帶的欄位要保留原值。
+// readLaterAt 跟著 readLater 走（兩者視為一組），所以只列 readLater。
+const PHASE3_BOOKMARK_FIELDS = ['readLater', 'shelves', 'publicOverride'];
+
+/**
+ * mergeSingleBookmarkUpdate(prev, raw, cleaned)：單筆模式更新已存在的網址時合併新舊資料。
+ *  - cleaned 是 sanitizeBookmarkItem(raw) 的結果，沒帶的欄位已被填成預設值，
+ *    所以 PHASE3_BOOKMARK_FIELDS 只有 raw 真的有帶（!== undefined）才覆蓋，否則保留 prev 的值；
+ *  - lastVisited 沒帶時保留原本的上次閱覽紀錄（沿用原本行為）。
+ */
+function mergeSingleBookmarkUpdate(prev, raw, cleaned) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const old = prev && typeof prev === 'object' ? prev : {};
+    const merged = { ...old, ...cleaned };
+    for (const key of PHASE3_BOOKMARK_FIELDS) {
+        if (src[key] !== undefined) continue;
+        if (key === 'readLater') {
+            merged.readLater = old.readLater === true;
+            merged.readLaterAt = merged.readLater ? (old.readLaterAt || null) : null;
+        } else if (old[key] !== undefined) {
+            merged[key] = old[key];
+        }
+    }
+    merged.lastVisited = cleaned.lastVisited || old.lastVisited || null;
+    return merged;
 }
 
 // ==========================================
@@ -583,6 +632,7 @@ module.exports = {
     assertImportUrl,
     sanitizeIsoTimestamp,
     sanitizeBookmarkItem,
+    mergeSingleBookmarkUpdate,
     normalizeBookmarkUrl,
     inferCategoryFromUrl,
     normalizeImportCategory,

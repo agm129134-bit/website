@@ -12,7 +12,7 @@
  *   開頭的請求，都會交給本檔匯出的 handleSyncRoute。
  *
  * 主要 API 路由：
- *   /api/user/login | register | delete | clear | reset-password | profile
+ *   /api/user/login | register | delete | clear | reset-password | profile | public-shelf（公開書架設定，階段 3A）
  *   /api/user/bookshelf（或 /api/bookshelf）、/api/user/custom-rules、/api/user/games
  *   /api/user/music（或 /api/music）、/api/music/search
  *   /api/bookmarks（或 /api/user/bookmarks）、/api/bookmarks/import、/api/bookmarks/screenshot[/檔名]
@@ -40,7 +40,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { safeFetchText } = require('./safe-fetch');
 // 書籤匯入解析與共用欄位清理工具（階段 1：A3、A6）
-const { sanitizeBookmarkItem, processBookmarkImport } = require('./bookmarks-import');
+const { sanitizeBookmarkItem, mergeSingleBookmarkUpdate, processBookmarkImport } = require('./bookmarks-import');
 // 從 db.js 取得五個資料表（accountsDb 等）與密碼雜湊 / 驗證工具。
 const {
     accountsDb,
@@ -362,6 +362,118 @@ function validateStudyPref(raw) {
     return { ok: true, value: out };
 }
 
+// 主題書架（themeShelves）與公開書架設定（publicShelf）常數與驗證工具（階段 3A）：
+//  - themeShelves：[{ id: 'shf_xxx', name 1～30 字, icon（白名單）, order }]，最多 30 個；書籤用 shelves: [id] 指向這裡
+//  - publicShelf：{ enabled, code, categories: { web, video, anime, manga, other } }，皆預設 false；note 類永遠不公開。
+//    code 只由伺服器產生（第一次開啟或要求重新產生時），個人資料 API 不接受前端指定。
+const THEME_SHELF_ID_RE = /^shf_[a-z0-9]{6,20}$/;
+const THEME_SHELF_MAX = 30;
+const THEME_SHELF_NAME_MAX = 30;
+const THEME_SHELF_ICONS = new Set([
+    'bi-bookshelf', 'bi-bookmark-star', 'bi-book', 'bi-journal-text', 'bi-stars', 'bi-heart',
+    'bi-lightning', 'bi-collection-play', 'bi-tv', 'bi-globe2', 'bi-code-slash', 'bi-music-note-beamed',
+    'bi-controller', 'bi-palette', 'bi-mortarboard', 'bi-folder2'
+]);
+const DEFAULT_THEME_SHELF_ICON = 'bi-bookshelf';
+const PUBLIC_SHELF_CATEGORIES = ['web', 'video', 'anime', 'manga', 'other'];
+const PUBLIC_SHELF_CODE_RE = /^[A-Za-z0-9_-]{24}$/;
+
+function stripControlChars(str) {
+    return String(str).replace(/[\u0000-\u001f\u007f]/g, '');
+}
+
+// normalizeThemeShelves：讀取帳號時整理成乾淨陣列（舊帳號沒有此欄回 []），依 order 排序
+function normalizeThemeShelves(val) {
+    if (!Array.isArray(val)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const s of val) {
+        if (!s || typeof s !== 'object' || !THEME_SHELF_ID_RE.test(s.id) || seen.has(s.id)) continue;
+        const name = stripControlChars(s.name || '').trim().slice(0, THEME_SHELF_NAME_MAX);
+        if (!name) continue;
+        seen.add(s.id);
+        out.push({
+            id: s.id,
+            name,
+            icon: THEME_SHELF_ICONS.has(s.icon) ? s.icon : DEFAULT_THEME_SHELF_ICON,
+            order: Number.isInteger(s.order) ? s.order : out.length
+        });
+        if (out.length >= THEME_SHELF_MAX) break;
+    }
+    return out.sort((a, b) => a.order - b.order);
+}
+
+// validateThemeShelves：驗證 POST /api/user/profile 傳入的 themeShelves（整份覆蓋；格式不對回 400）
+function validateThemeShelves(raw) {
+    if (!Array.isArray(raw)) return { ok: false, error: '主題書架（themeShelves）必須為陣列' };
+    if (raw.length > THEME_SHELF_MAX) return { ok: false, error: `主題書架最多 ${THEME_SHELF_MAX} 個` };
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+        const s = raw[i];
+        if (!s || typeof s !== 'object' || Array.isArray(s)) return { ok: false, error: '主題書架項目格式無效' };
+        if (typeof s.id !== 'string' || !THEME_SHELF_ID_RE.test(s.id)) {
+            return { ok: false, error: '主題書架 id 格式無效（須為 shf_ 加 6～20 個小寫英數字）' };
+        }
+        if (seen.has(s.id)) return { ok: false, error: '主題書架 id 重複' };
+        seen.add(s.id);
+        const name = typeof s.name === 'string' ? stripControlChars(s.name).trim() : '';
+        if (!name || name.length > THEME_SHELF_NAME_MAX) {
+            return { ok: false, error: `主題書架名稱須為 1～${THEME_SHELF_NAME_MAX} 字` };
+        }
+        if (s.icon !== undefined && !THEME_SHELF_ICONS.has(s.icon)) return { ok: false, error: '主題書架圖示不在允許清單內' };
+        if (s.order !== undefined && (!Number.isInteger(s.order) || s.order < 0 || s.order > 1000)) {
+            return { ok: false, error: '主題書架排序（order）須為 0～1000 的整數' };
+        }
+        out.push({ id: s.id, name, icon: s.icon || DEFAULT_THEME_SHELF_ICON, order: s.order !== undefined ? s.order : i });
+    }
+    return { ok: true, value: out.sort((a, b) => a.order - b.order) };
+}
+
+// normalizePublicShelf：讀取帳號時補預設值（舊帳號沒有此欄 → 全關、沒有代碼）
+function normalizePublicShelf(val) {
+    const v = val && typeof val === 'object' && !Array.isArray(val) ? val : {};
+    const cats = v.categories && typeof v.categories === 'object' ? v.categories : {};
+    const categories = {};
+    for (const c of PUBLIC_SHELF_CATEGORIES) categories[c] = cats[c] === true;
+    const code = typeof v.code === 'string' && PUBLIC_SHELF_CODE_RE.test(v.code) ? v.code : null;
+    return { enabled: v.enabled === true && !!code, code, categories };
+}
+
+// validatePublicShelfInput：驗證 { enabled?, categories? }（個人資料 API 與 /api/user/public-shelf 共用）
+function validatePublicShelfInput(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: '公開書架設定必須為物件' };
+    const out = {};
+    if (raw.enabled !== undefined) {
+        if (typeof raw.enabled !== 'boolean') return { ok: false, error: '公開書架開關（enabled）必須為 true 或 false' };
+        out.enabled = raw.enabled;
+    }
+    if (raw.categories !== undefined) {
+        if (!raw.categories || typeof raw.categories !== 'object' || Array.isArray(raw.categories)) {
+            return { ok: false, error: '公開書架分類（categories）必須為物件' };
+        }
+        out.categories = {};
+        for (const [k, v] of Object.entries(raw.categories)) {
+            if (!PUBLIC_SHELF_CATEGORIES.includes(k)) return { ok: false, error: `不支援的公開分類：${k}（筆記類永遠不公開）` };
+            if (typeof v !== 'boolean') return { ok: false, error: '公開書架分類開關必須為 true 或 false' };
+            out.categories[k] = v;
+        }
+    }
+    return { ok: true, value: out };
+}
+
+// applyPublicShelfChange：把已驗證的變更套到目前設定上；第一次開啟或 regenerate 時產生新代碼（舊碼立即失效）
+function applyPublicShelfChange(current, change, regenerate = false) {
+    const cur = normalizePublicShelf(current);
+    const next = {
+        enabled: change.enabled !== undefined ? change.enabled : cur.enabled,
+        code: cur.code,
+        categories: { ...cur.categories, ...(change.categories || {}) }
+    };
+    if (regenerate || (next.enabled && !next.code)) next.code = crypto.randomBytes(18).toString('base64url');
+    return next;
+}
+
 // publicUser：登入 / 註冊回應給前端的帳號資料（不含密碼雜湊）
 function publicUser(acc) {
     return {
@@ -375,7 +487,9 @@ function publicUser(acc) {
         palette: normalizePalette(acc.palette),
         layoutPref: normalizeLayoutPref(acc.layoutPref),
         tourSeen: normalizeTourSeen(acc.tourSeen),
-        studyPref: normalizeStudyPref(acc.studyPref)
+        studyPref: normalizeStudyPref(acc.studyPref),
+        themeShelves: normalizeThemeShelves(acc.themeShelves),
+        publicShelf: normalizePublicShelf(acc.publicShelf)
     };
 }
 
@@ -811,6 +925,8 @@ async function handleSyncRoute(req, res) {
                         layoutPref: normalizeLayoutPref(acc.layoutPref),
                         tourSeen: normalizeTourSeen(acc.tourSeen),
                         studyPref: normalizeStudyPref(acc.studyPref),
+                        themeShelves: normalizeThemeShelves(acc.themeShelves),
+                        publicShelf: normalizePublicShelf(acc.publicShelf),
                         defaultSort: acc.defaultSort || null,
                         defaultCategory: acc.defaultCategory || null,
                         spotlightPref: typeof acc.spotlightPref === 'boolean' ? acc.spotlightPref : null
@@ -892,6 +1008,17 @@ async function handleSyncRoute(req, res) {
                     if (!checkedStudy.ok) return sendJson(res, 400, { success: false, error: checkedStudy.error });
                     updates.studyPref = checkedStudy.value;
                 }
+                // 階段 3A：主題書架（整份覆蓋）與公開書架設定（只收 enabled、categories；代碼由伺服器產生）
+                if (body.themeShelves !== undefined) {
+                    const checkedShelves = validateThemeShelves(body.themeShelves);
+                    if (!checkedShelves.ok) return sendJson(res, 400, { success: false, error: checkedShelves.error });
+                    updates.themeShelves = checkedShelves.value;
+                }
+                if (body.publicShelf !== undefined) {
+                    const checkedPublic = validatePublicShelfInput(body.publicShelf);
+                    if (!checkedPublic.ok) return sendJson(res, 400, { success: false, error: checkedPublic.error });
+                    updates.publicShelf = applyPublicShelfChange(acc.publicShelf, checkedPublic.value);
+                }
                 // 首頁偏好 (預設排序 / 預設分類 / Spotlight 特效)，跨分頁與重新登入都要保留
                 if (body.defaultSort !== undefined) updates.defaultSort = String(body.defaultSort).trim();
                 if (body.defaultCategory !== undefined) updates.defaultCategory = String(body.defaultCategory).trim();
@@ -915,12 +1042,34 @@ async function handleSyncRoute(req, res) {
                         layoutPref: normalizeLayoutPref(updatedAcc.layoutPref),
                         tourSeen: normalizeTourSeen(updatedAcc.tourSeen),
                         studyPref: normalizeStudyPref(updatedAcc.studyPref),
+                        themeShelves: normalizeThemeShelves(updatedAcc.themeShelves),
+                        publicShelf: normalizePublicShelf(updatedAcc.publicShelf),
                         defaultSort: updatedAcc.defaultSort || null,
                         defaultCategory: updatedAcc.defaultCategory || null,
                         spotlightPref: typeof updatedAcc.spotlightPref === 'boolean' ? updatedAcc.spotlightPref : null
                     }
                 });
             }
+        }
+
+        // ==========================================
+        // 0.8 公開書架設定 /api/user/public-shelf（階段 3A）
+        // ==========================================
+        // POST { enabled?, categories?, regenerate? }：第一次開啟或 regenerate 時產生 24 字元隨機碼，舊碼立即失效。
+        // 讀取公開內容的 GET /api/public-shelf/:code 在 api/public-shelf.js（免登入）。
+        if (pathname === '/api/user/public-shelf' && req.method === 'POST') {
+            const username = await requireUser(req, res);
+            if (!username) return;
+            const body = await parseRequestBody(req);
+            const checked = validatePublicShelfInput({ enabled: body.enabled, categories: body.categories });
+            if (!checked.ok) return sendJson(res, 400, { success: false, error: checked.error });
+            if (body.regenerate !== undefined && typeof body.regenerate !== 'boolean') {
+                return sendJson(res, 400, { success: false, error: '重新產生（regenerate）必須為 true 或 false' });
+            }
+            const acc = await accountsDb.findOne({ username });
+            const publicShelf = applyPublicShelfChange(acc.publicShelf, checked.value, body.regenerate === true);
+            await accountsDb.update({ username }, { $set: { publicShelf, updatedAt: new Date().toISOString() } });
+            return sendJson(res, 200, { success: true, publicShelf: normalizePublicShelf(publicShelf) });
         }
 
         // ==========================================
@@ -1525,13 +1674,8 @@ async function handleSyncRoute(req, res) {
 
                     const existIdx = bookmarksList.findIndex(b => b.url === newBm.url);
                     if (existIdx >= 0) {
-                        const prev = bookmarksList[existIdx];
-                        bookmarksList[existIdx] = {
-                            ...prev,
-                            ...newBm,
-                            // 單筆更新若未帶 lastVisited，保留原本的上次閱覽紀錄
-                            lastVisited: newBm.lastVisited || prev.lastVisited || null
-                        };
+                        // 沒帶的 lastVisited 與階段 3A 新欄位（稍後閱讀、主題書架、公開覆寫）保留原值，不被蓋回預設
+                        bookmarksList[existIdx] = mergeSingleBookmarkUpdate(bookmarksList[existIdx], bm, newBm);
                     } else {
                         bookmarksList.unshift(newBm);
                     }
