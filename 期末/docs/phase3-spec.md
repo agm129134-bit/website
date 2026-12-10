@@ -281,3 +281,81 @@ window.openShelfBook(id);    // 把那本書放上閱覽檯（現有的 openShel
 | Q17 | AI 摘要的輸入抓不到正文時（影片頁、需要登入的頁、純圖片頁）怎麼辦？ | 不呼叫 AI，直接顯示「這頁抓不到正文，無法產生 AI 摘要」（不浪費使用者的額度）；`note` 類用備註文字（≥ 50 字才可產生） | 退而用標題＋備註＋標籤＋網頁描述請 AI 推測（結果容易空泛） |
 | Q18 | AI 設定介面怎麼設計？ | 每個開放的供應商一列：key 輸入（存後只顯示末四碼）、模型下拉＋「自訂」輸入、「測試連線」「刪除 key」；最上面選「預設供應商」；閱覽檯的 AI 按鈕一律用預設供應商（旁邊小字顯示用哪個模型），想換就去設定改。入口：個人選單「AI 摘要設定」＋閱覽檯「設定 AI 金鑰」 | 閱覽檯 AI 按鈕旁多一個下拉，每次產生時臨時選供應商／模型 |
 | Q19 | `AI_PROVIDERS` 沒設定時的預設、以及每人的使用限制 | 沒設定＝四個雲端供應商全開（`gemini,openai,claude,opencode-go`；真正的總開關是 `AI_KEY_SECRET`）；Ollama 一定要明寫。限流：同帳號同時 1 筆、`summarize` 每分鐘 5 次、`test` 每分鐘 3 次 | 沒設定＝全部關閉，要明寫才開；不限流（反正是使用者自己的 key） |
+
+---
+
+## 6. 3C 實作規格：three.js（抽書開書、積讀書塔、動畫 BD／DVD 盒）
+
+> 狀態：**第 6.6 節 Q20～Q25 已決議（2026-12-10，使用者：「都照建議做」），全部採「建議」欄的做法**。
+> 分支：`agy/phase3c-three`（從 `main` 切出；與另一對話的階段 4 Web Push 分支並行）。
+> 依據：第 1 節（積讀書塔、動畫盒、抽書開書、three.js 共同要求）、第 2 節 Q9～Q11、phase0-spec 第一、六輪。
+> 3C 不做：Vue 學習站（`learn.html`）、主題書架／公開書架頁（`shelf.html`）、預設包後台（3D）；Web Push（階段 4）。
+
+### 6.1 共用架構與 three.js 本地檔案
+
+1. **three.js 本地固定版本**：從 npm 打包固定版本，放進 `js/vendor/`（若該版本 `three.module.min.js` 內部匯入 `./three.core.min.js` 則一併放入），更新 `js/vendor/README.md` 與 `js/vendor/LICENSES/three.txt`。**絕不使用 CDN**，且不在頁面初始載入，直到第一次觸發 3D 功能才透過動態 `import()` 載入。
+2. **共用核心 `js/three-stage.js`**（掛載 `window.ThreeStage`）：
+   - `loadThree()`：單例動態載入 `js/vendor/three.module.min.js`，失敗時快取失敗狀態並自動切 2D 備援。
+   - `canUse3D()`：檢查 WebGL 可用性＋`prefers-reduced-motion: reduce`＋載入是否失敗。
+   - `createStage(container, opts)`：建立 `WebGLRenderer`（`antialias: true`、`alpha: true`、`pixelRatio` 上限 2）、`PerspectiveCamera`、`Scene`、`ResizeObserver`、`visibilitychange` 分頁隱藏自動暫停渲染，以及 `dispose()` 徹底釋放幾何體、材質、貼圖與 WebGL context。**同一時間只開一個 WebGL canvas，面板關閉立即 `dispose()`**。
+   - `makeTextTexture(lines, opts)`：Canvas 2D 文字貼圖工具（支援繁中／簡中／日文、自動換行與截斷、色系配色與快取），供書脊、書皮、BD／DVD 盒封面共用。
+   - 樣式檔 `css/three-3d.css`：全部使用現有 CSS 主題變數（`--bg-*`、`--text-*`、`--border`、`--accent`、`--accent-contrast`），確保四色系（oak／walnut／birch／classic）× 淺深色皆清晰可讀，375／768／1440／1920 寬度不重疊。
+
+### 6.2 抽書開書（`js/three-book.js`）
+
+- **觸發條件**：主頁書架檢視（oak／walnut／birch；classic 無書架檢視不受影響）點書脊、Enter／空白鍵，或從最近閱覽點擊書籤時呼叫 `window.ThreeBook.open(item, originEl)`。
+- **3D 動畫（約 900ms）**：
+  1. 讀取書脊元素 `getBoundingClientRect()` 與書皮配色（背景色／書脊色），全螢幕覆蓋層建立 3D 書本（封面、書脊、封底、紙頁塊），起點對齊書脊位置。
+  2. 抽出（~250ms）→ 移至中央並轉成封面朝前（~300ms）→ 封面繞左緣翻開 170° 展開成雙頁（~350ms）。
+  3. 翻開完成後，以淡入疊上真正的 HTML 雙頁（左頁：封面預覽、索書號、分類與置頂徽章、標題、網域、統計、標籤；右頁：備註、完整操作按鈕 `buildBookmarkActionsHtml(item)`、以及 3B 的摘要與 AI 摘要區塊），按鈕可點、文字可選、螢幕閱讀器可讀。
+  4. **與右側閱覽檯聯動（Q20）**：點書脊時同步呼叫 `renderReadingDesk(item)`（桌機右側保留 3B 摘要顯示）；手機（<992px）直接呈現全螢幕開書面板，不重複彈底部抽屜。
+  5. **關閉與焦點還原**：Esc、× 按鈕、或點書本外側關閉——3D 模式播放快速闔上放回動畫（~320ms）後 `dispose()`，清除選中並切回最近閱覽，焦點回到原本的書脊元素。
+- **2D 備援**：無 WebGL、使用者開啟「減少動態」、或 three.js 載入失敗時，略過 3D 動畫，直接顯示同一份 HTML 雙頁面板，操作與鍵盤行為完全一致。
+
+### 6.3 積讀書塔（`js/three-tower.js`）
+
+- **入口區塊**：主頁新增版面區塊 `data-section-id="read-later-tower"`（納入 `js/appearance.js` 預設區塊清單，可拖曳排序與隱藏），顯示目前稍後閱讀本數、前幾本書名預覽與「開啟積讀書塔」按鈕（以及「2D 清單」快捷按鈕）。
+- **資料來源**：書籤清單中 `readLater === true` 的項目，依 `readLaterAt` 由舊到新由下往上堆疊（最新加入在塔頂），3D 書塔最多疊 **30 本**；超過 30 本時在面板提示「還有 N 本未堆入塔中」並可一鍵切換 2D 完整清單。
+- **3D 視覺與互動（Q22）**：
+  - 每本書寬度／厚度依標題長度微調，水平角度 ±12° 隨機交錯，書皮沿用書架書脊配色，書脊與書皮用 Canvas 貼圖印中日文書名。
+  - 指標拖曳水平旋轉視角、滾輪縮放、方向鍵（↑／↓）上下挑書，螢幕下方即時顯示選中書名。
+  - 點擊或按 Enter：選中書本從書塔橫向抽出，右側／下方浮出書本詳情卡，提供「開啟連結」「站內開啟」「讀完了（移出稍後閱讀，並即時重排書塔、讓上方書本落下）」按鈕。
+  - 右上角提供「切換 2D 清單」鈕（2D 備援模式預設開啟清單，含所有稍後閱讀項目與相同操作）。
+
+### 6.4 動畫 BD／DVD 盒（`js/three-anime-box.js` ＋ `api/sync.js`）
+
+- **後端 API（`api/sync.js`）**：
+  - 新增 `GET /api/bangumi/wish`（登入限定；`js/app.js` 的 `AUTH_PREFIXES` 確認涵蓋 `/api/bangumi/wish`）。
+  - 從帳號讀取已綁定的 Bangumi token，經 `forwardToBangumi`（底層走 `safeFetchText`）呼叫 Bangumi `/v0/users/{username}/collections?subject_type=2&type=1&limit=50&offset=...`，自動分頁最多撈 200 筆。
+  - 依 `user` 記憶體快取 **1 小時**（`?refresh=1` 可強制重抓）。
+  - 回傳 `{ ok, linked, stale, fetchedAt, groups: [{ year, boxType: 'bd'|'dvd', items: [{ id, name, nameCn, date, image, score }] }] }`：播出年份 ≥ 2010 為 `bd`、< 2010 或無年份（「年份未定」）為 `dvd`，年份**由新到舊**排序（「年份未定」排最後）。
+  - 未綁定 token 回 `{ ok: true, linked: false, groups: [] }`；Bangumi 連線失敗若有舊快取回 `stale: true`＋`fetchedAt`，否則回 503 繁中錯誤。
+- **ACG 頁整合（`acg.html`、`js/acg.js`）**：
+  - 主內容區頂部新增切換分頁：「每週放送表（預設）」與「動畫盒（想看）」。
+  - 切到「動畫盒」才呼叫 `/api/bangumi/wish` 並懶載入 three.js。
+  - 狀態處理：未登入提示登入；未綁定顯示「先到 ACG 專區連結 Bangumi」＋按鈕開啟 `#bangumiSyncModal`；Bangumi 掛掉顯示失效提示（有舊快取標示資料時間）。
+- **3D 視覺與互動（Q23）**：
+  - BD 盒採藍光盒比例＋半透明藍色頂條「Blu-ray」、DVD 盒採較高深色盒＋「DVD」；封面用 Canvas 印年份大字與「共 N 部」徽章。
+  - 盒子由新到舊水平排成一列，支援滑鼠拖曳、底部滑桿、左右方向鍵捲動，Enter 或點擊開盒。
+  - 點擊盒子時盒蓋向左掀開約 110°，旁邊滑出 HTML 作品清單面板（封面縮圖、中文／原名、播出日），點作品直接呼叫既有 ACG 搜尋；右上角提供「切換 2D 清單」與「重新整理」。
+
+### 6.5 驗收項目
+
+- `node --check` 所有修改與新增的 `.js` 檔。
+- 暫存複本啟動驗證（不共用 8090 `data/`）：
+  - `/api/bangumi/wish` 訪客回 401、已登入未綁定回 `linked: false`、快取與錯誤處理正確。
+  - 主頁抽書開書（3D＋2D 減少動態備援）、Esc／×／點外面關閉與焦點還原、右側閱覽檯同步、classic 色系不受影響。
+  - 積讀書塔入口區塊可於外觀與版面抽屜排序／隱藏、3D 旋轉與抽書、點「讀完了」即時更新書塔與書籤、2D 清單切換。
+  - ACG 頁「動畫盒」分頁切換、SPA 往返主頁↔ACG 不報錯且正確釋放 WebGL context、四色系 × 淺深色與 375／768／1440／1920 寬度檢查。
+
+### 6.6 已決議問題（2026-12-10：Q20～Q25 全採「建議」）
+
+| # | 問題 | 建議（已採納） | 另一個選項 |
+|---|---|---|---|
+| Q20 | 抽書開書與右側閱覽檯（`#readingDesk`）的關係 | 點書脊播 3D 抽出翻開，中央雙頁 HTML 顯示完整書目（含 3B 摘要與 AI 摘要），桌機右側 `#readingDesk` 同步顯示摘要；闔上時焦點回書脊並切回最近閱覽。手機（<992px）直接開全螢幕書頁，不再多彈底部抽屜 | 右側 `#readingDesk` 永遠只顯示「最近閱覽」，書目與摘要只在中央開書面板看 |
+| Q21 | 三個 3D 功能的共用架構與顯存管理 | 抽共用核心 `js/three-stage.js`，三個功能各自獨立檔案；每次開啟面板才建 WebGL renderer，關閉立即 `dispose()` 釋放顯存 | 共用一個常駐隱藏的 WebGL canvas 切換場景 |
+| Q22 | 積讀書塔的入口位置、外觀與點擊互動 | 主頁新增版面區塊 `data-section-id="read-later-tower"`（可排序／隱藏）；書本由下往上依時間堆疊、±12° 交錯、沿用書脊配色；拖曳旋轉＋縮放＋方向鍵選書；點書橫向抽出並顯示資訊卡（開啟／站內開啟／讀完了）；常駐 2D 清單切換鈕 | 把按鈕放工具列；點書直接開 2D 資訊卡不做抽出動畫 |
+| Q23 | 動畫 BD／DVD 盒的分頁位置、外觀與開盒互動 | `acg.html` 主區頂部加「每週放送表／動畫盒（想看）」分頁；BD（藍色頂條）與 DVD（較高深色盒）封面印年份與部數；由新到舊水平排列（拖曳／滑桿／方向鍵捲動）；點盒子掀蓋 110° 並在側邊滑出 HTML 作品清單（點作品觸發 ACG 搜尋）；附 2D 清單切換鈕 | 年份由舊到新；作品名直接印在 3D 內頁貼圖 |
+| Q24 | 動畫盒的 Bangumi「想看」後端 API 與未登入／無年份處理 | `api/sync.js` 新增 `GET /api/bangumi/wish`（登入限定，加入 `AUTH_PREFIXES`），用已綁定 token 撈想看清單（上限 200 筆）並依帳號快取 1 小時；無年份歸入「年份未定」DVD 盒；未登入／未綁定／掛掉各自顯示對應提示 | 不限登入，讓訪客輸入 Bangumi 帳號名稱查公開想看清單 |
+| Q25 | three.js 本地 vendor 打包方式 | 下載固定穩定版 `three.module.min.js`（單檔放入 `js/vendor/`，版本與 MIT 授權寫入 `js/vendor/LICENSES`），拖曳旋轉、縮放與補間自己寫輕量版 | 一併放入 `OrbitControls.js` 並改寫內部匯入路徑 |
+

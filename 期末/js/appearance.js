@@ -27,6 +27,7 @@
     { id: "toolbar", name: "分類與工具列", icon: "bi-funnel" },
     { id: "continue", name: "繼續閱讀", icon: "bi-clock-history" },
     { id: "arrivals", name: "新書到館", icon: "bi-stars" },
+    { id: "read-later-tower", name: "積讀書塔", icon: "bi-stack" },
     { id: "bookmarks", name: "書籤清單", icon: "bi-bookmarks" },
     { id: "search", name: "導覽列搜尋列", icon: "bi-search", fixed: true },
   ];
