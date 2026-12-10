@@ -33,6 +33,7 @@ const { handleRulesRoute } = require('./api/rules-catalog');
 const { handleSubscriptionsRoute, startSubscriptionScheduler } = require('./api/subscriptions');
 const { handlePacksRoute, syncSystemPacks } = require('./api/packs');
 const { handlePublicShelfRoute } = require('./api/public-shelf');
+const { handleAiRoute } = require('./api/ai');
 
 // PORT 優先吃環境變數（Docker / 雲端平台會設定），沒有就用 8090。
 // 期末專案使用 8090 端口（避開 8000、3000 與課堂的 8080，避免端口衝突）
@@ -104,6 +105,7 @@ const API_ROUTES = [
     [['/api/subscriptions', '/api/notifications'], handleSubscriptionsRoute], // 訂閱資料夾與新書到館通知（階段 2）
     [['/api/packs'], handlePacksRoute],   // 內容包、系統預設包與分享匯入匯出（階段 3A）
     [['/api/public-shelf'], handlePublicShelfRoute], // 公開書架唯讀頁資料（免登入、限流；階段 3A）
+    [['/api/ai'], handleAiRoute],         // AI 摘要：使用者自帶 key、供應商設定與產生摘要（階段 3B）
     [['/api/docker'], handleDockerRoute]  // 容器管理與一鍵部署
 ];
 

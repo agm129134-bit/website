@@ -57,6 +57,7 @@ const {
 const { createSession, getSessionUser, revokeRequestSession, revokeUserSessions } = require('./auth');
 // 刪除帳號時一併清掉該帳號的內容包與預設包開關（階段 3A）
 const { deleteUserPacks } = require('./packs');
+const { deleteUserAi } = require('./ai');
 
 // sendJson：統一的 JSON 回應函式。參數：res 回應物件、statusCode 狀態碼、payload 要回傳的物件。
 // 加上 CORS 標頭（允許跨網域呼叫，Tampermonkey 腳本從別的網站呼叫時需要）。writableEnded 檢查避免重複回應。
@@ -802,6 +803,7 @@ async function handleSyncRoute(req, res) {
             await subscriptionsDb.remove({ user: cleanUser }, { multi: true }); // 訂閱資料夾一併刪除
             await notificationsDb.remove({ user: cleanUser }, { multi: true }); // 站內通知一併刪除
             await deleteUserPacks(cleanUser); // 自己的內容包與預設包開關一併刪除（階段 3A）
+            await deleteUserAi(cleanUser); // AI 金鑰與偏好一併刪除（階段 3B）
             await revokeUserSessions(cleanUser); // 所有裝置（含 Tampermonkey）的登入憑證一併作廢
 
             return sendJson(res, 200, {

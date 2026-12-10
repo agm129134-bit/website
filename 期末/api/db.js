@@ -2,7 +2,7 @@
 // 用 NeDB（純 JavaScript 的嵌入式 NoSQL，資料存成 data/ 底下的 .db 文字檔，不用另外裝資料庫軟體）。
 // 其他檔案（主要是 api/sync.js）require 這支檔案來取得各集合 (collection) 並讀寫資料。
 // 這裡提供：
-//  1. 八個集合：accounts（帳號）、bookmarks（書籤）、bookshelf（書架）、music（音樂庫）、games（遊戲專區）、subscriptions（訂閱）、notifications（通知）、packs（內容包）
+//  1. 九個集合：accounts（帳號）、bookmarks（書籤）、bookshelf（書架）、music（音樂庫）、games（遊戲專區）、subscriptions（訂閱）、notifications（通知）、packs（內容包）、ai（AI 摘要金鑰與偏好）
 //  2. 密碼雜湊 hashPassword / 驗證 verifyPassword（密碼不會明文存）
 //  3. autoMigrate：第一次啟動時，把舊的 JSON 檔自動匯入資料庫、並建立預設帳號
 // 資料夾位置：專案根目錄/data（Docker 內是 /app/data，用 volume 保存）。
@@ -36,6 +36,7 @@ if (!fs.existsSync(DATA_DIR)) {
 //  - packs         : 混合集合，以 type 區分兩種文件（階段 3A 內容包與系統預設包）：
 //                    - 內容包：{ type: 'pack', id(唯一), owner, name, description, visibility, system, items[], shareCode(唯一+sparse), origin, version, createdAt, updatedAt }
 //                    - 偏好  ：{ type: 'prefs', owner, enabledSystem[], updatedAt }
+//  - ai            : user(唯一)、keys{供應商: {iv,tag,data,last4,updatedAt}}（AES-256-GCM 密文）、prefs、ocSession、updatedAt（階段 3B）
 // 建立獨立的 NoSQL 集合
 const accountsDb = Datastore.create({ filename: path.join(DATA_DIR, 'accounts.db'), autoload: true });
 const bookmarksDb = Datastore.create({ filename: path.join(DATA_DIR, 'bookmarks.db'), autoload: true });
@@ -45,6 +46,7 @@ const gamesDb = Datastore.create({ filename: path.join(DATA_DIR, 'games.db'), au
 const subscriptionsDb = Datastore.create({ filename: path.join(DATA_DIR, 'subscriptions.db'), autoload: true });
 const notificationsDb = Datastore.create({ filename: path.join(DATA_DIR, 'notifications.db'), autoload: true });
 const packsDb = Datastore.create({ filename: path.join(DATA_DIR, 'packs.db'), autoload: true });
+const aiDb = Datastore.create({ filename: path.join(DATA_DIR, 'ai.db'), autoload: true }); // 階段 3B：使用者自帶的 AI key（AES-GCM 加密）與偏好
 
 // ensureIndex + unique:true：同一個 username / user 不能有兩筆，等於資料庫層的「不可重複」限制，
 // 同時加快用這個欄位查詢。.catch(() => {}) 是索引已存在或建立失敗時不要讓程式崩潰。
@@ -55,6 +57,7 @@ bookshelfDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 musicDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 subscriptionsDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 notificationsDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
+aiDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 // packsDb 索引：id 唯一（sparse 避開 type:'prefs' 無 id 文件）、owner 一般索引、shareCode 唯一＋sparse（僅公開包寫入）
 packsDb.ensureIndex({ fieldName: 'id', unique: true, sparse: true }).catch(() => {});
 packsDb.ensureIndex({ fieldName: 'owner' }).catch(() => {});
@@ -274,6 +277,7 @@ module.exports = {
     subscriptionsDb,
     notificationsDb,
     packsDb,
+    aiDb,
     hashPassword,
     verifyPassword,
     autoMigrate

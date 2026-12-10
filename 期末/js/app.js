@@ -42,7 +42,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 
@@ -1943,11 +1943,17 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
         <div class="desk-empty-icon" aria-hidden="true"><i class="bi bi-book"></i></div>
         <p class="desk-empty-title">閱覽檯空著</p>
         <p class="desk-empty-hint">點一下書脊，或用 Tab 移到書架、方向鍵挑書、Enter 抽出來看。</p>
-      </div>`;
+      </div>
+      <div class="desk-recent" id="deskRecent"></div>`;
+    // 階段 3B：沒選書時顯示「最近閱覽」（js/reading-desk.js 提供；沒有紀錄回傳 false，維持原本的空提示）
+    const recentEl = document.getElementById("deskRecent");
+    const hasRecent = !!(window.ReadingDesk && recentEl && window.ReadingDesk.renderRecent(recentEl));
+    desk.classList.toggle("has-recent", hasRecent);
     return;
   }
 
   desk.classList.add("has-book");
+  desk.classList.remove("has-recent");
   const cat = getBookmarkCategory(item);
   const meta = BOOKMARK_CATEGORY_META[cat];
   let catLabel = meta.label;
@@ -1986,9 +1992,23 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
       <div><dt>上次閱覽</dt><dd>${shelfFormatDate(item.lastVisited)}</dd></div>
     </dl>
     ${tagsHtml ? `<div class="desk-tags card-tags">${tagsHtml}</div>` : ""}
+    <section class="desk-summary" id="deskSummary" data-bookmark-id="${escapeHtml(item.id)}" aria-label="內容摘要"></section>
     <div class="desk-actions card-actions-footer">
       ${buildBookmarkActionsHtml(item)}
     </div>`;
+
+  // 階段 3B：摘要區塊（agy 的 js/reading-desk.js 畫非 AI 摘要並留出 AI 插槽；沒載入時自己放插槽，AI 按鈕照常可用）
+  const summaryEl = document.getElementById("deskSummary");
+  if (summaryEl) {
+    if (window.ReadingDesk && typeof window.ReadingDesk.renderSummary === "function") {
+      window.ReadingDesk.renderSummary(summaryEl, item);
+    } else if (window.AiSummary) {
+      const slot = document.createElement("div");
+      slot.className = "desk-ai-slot";
+      summaryEl.appendChild(slot);
+      window.AiSummary.mount(slot, item);
+    }
+  }
 
   if (focusKey) {
     const again = body.querySelector(focusKey);
