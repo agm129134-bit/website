@@ -53,6 +53,7 @@ const MIME_TYPES = {
     '.jpeg': 'image/jpeg',
     '.gif': 'image/gif',
     '.svg': 'image/svg+xml',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
     '.ico': 'image/x-icon',
     '.webp': 'image/webp',
     '.woff2': 'font/woff2',
@@ -121,7 +122,7 @@ const PUBLIC_DIRS = ['css', 'js', 'images', 'tampermonkey'];
 function isPublicFile(rel) {
     const parts = rel.split('/');
     // sw.js（Service Worker，階段 4）必須放根目錄，scope 才能涵蓋整站，所以單獨放行這一個檔案
-    if (rel === 'sw.js') return true;
+    if (rel === 'sw.js' || rel === 'manifest.webmanifest') return true; // manifest：讓手機可「加到主畫面」（iOS 要加到主畫面才收得到推播）
     return parts.length === 1 ? /\.(html|ico|svg)$/i.test(rel) : PUBLIC_DIRS.includes(parts[0]);
 }
 

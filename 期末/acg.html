@@ -8,6 +8,13 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>ACG 影音漫讀專區 | Web Library</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!-- 階段 4：手機／平板「加到主畫面」（iPhone／iPad 要從主畫面開啟才收得到推播） -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="images/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Web Library" />
+    <meta name="theme-color" content="#0f172a" />
     <link rel="alternate icon" href="favicon.ico" />
     <link rel="shortcut icon" href="favicon.ico" />
     <!-- 【登入守衛】這段 script 放在 head 最前面，頁面還沒畫出來就先檢查有沒有登入，沒登入就跳走，避免未登入者看到內容 -->
