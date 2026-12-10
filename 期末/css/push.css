@@ -1,0 +1,96 @@
+/* ==================== 階段 4：Web Push 通知權限介面（js/push.js） ==================== */
+/* 顏色一律用色系變數，四色系 × 淺深色自動套用 */
+
+/* 鈴鐺浮層：頁尾上方的「在這台裝置開啟推播」 */
+.push-popover-prompt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.push-popover-prompt .push-popover-text {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.push-popover-prompt .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 訂閱資料夾視窗：推播通知區塊 */
+.push-settings {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.push-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.push-status-pill {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+.push-status-pill.is-on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.push-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.push-hide-switch {
+  margin-bottom: 0.25rem;
+}
+.push-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.push-device-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  background: var(--bg-surface);
+}
+.push-device-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.push-device-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.push-device-meta {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+.push-current-badge {
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+  font-weight: 500;
+}

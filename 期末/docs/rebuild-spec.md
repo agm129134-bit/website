@@ -92,6 +92,9 @@
 │   ├── rules-catalog.js   # KazumiRules 規則目錄（6 小時快取）與單條規則下載驗證
 │   ├── subscriptions.js   # 階段 2：訂閱資料夾、排程器（ENABLE_SCHEDULER）與站內通知／新書到館 API
 │   ├── subscriptions-checker.js # 階段 2：網站（RSS／Atom／雜湊）、動畫、漫畫、小說更新檢查引擎
+│   ├── push.js            # 階段 4：Web Push 裝置訂閱 API、VAPID 金鑰載入、新書到館合併推播
+│   ├── push-endpoints.js  # 階段 4：推播服務網址白名單（防 SSRF）
+│   ├── web-push-crypto.js # 階段 4：RFC 8291 aes128gcm 加密＋RFC 8292 VAPID（ES256 JWT），只用 Node crypto
 │   ├── kazumi.js          # 動畫搜尋/選集/播放解析、彈幕、串流代理、自訂規則
 │   ├── manga.js           # 漫畫搜尋/章節/圖片、圖片防盜鏈代理、自訂規則
 │   ├── novel.js           # 日本小說（syosetu、kakuyomu）、自訂規則
@@ -127,6 +130,7 @@
 | `games.db` | 遊戲專區 | `type: 'default' | 'user'`、`user`、卡片欄位（`title`、`url`、`badge`、`tags`、`desc`、`openInNewTab`） |
 | `subscriptions.db` | 訂閱資料夾 | `user`（唯一）、`folders[]`（上限 20）、`items[]`（上限 100；支援 `website`／`anime`／`manga`／`novel`、檢查週期 60–10080 分鐘與最新基線）、`lastManualCheckAt`、`updatedAt` |
 | `notifications.db` | 站內通知 | `user`（唯一）、`items[]`（上限 100 筆，超過自動淘汰最舊，依 `subId+itemKey` 去重）、`updatedAt` |
+| `push.db` | Web Push 裝置訂閱（階段 4） | `user`（唯一）、`hideContent`（鎖定畫面隱藏內容）、`devices[]`（上限 10 台，超過移除最久沒送達的：`id`（`pd_…`）、`endpoint`（必須在白名單）、`keys{p256dh,auth}`、`label`、`createdAt`、`lastSuccessAt`、`failCount`）、`updatedAt`；同一 endpoint 換帳號登記時從舊帳號移除；綁定裝置所以**不進完整帳號備份**；刪帳號一併刪除。VAPID 金鑰另存 `data/vapid.json`（環境變數優先） |
 | `packs.db` | 內容包（階段 3A） | `type: 'pack'`：`id`（`pk_…`；系統包 `sys_…`）、`owner`（帳號或 `system`）、`name` 1–60、`description` 0–300、`visibility`（`private`｜`public`）、`system`、`items[]`（上限 200；`kind: link｜anime｜manga｜novel`、`title`、`url`、`source`、`sourceId`、`cover`）、`shareCode`（只有公開時存在，24 字元）、`origin`（匯入時記 `{ name, importedAt }`，不記對方帳號）、`version`（每次儲存 +1）；`type: 'prefs'`：`owner`、`enabledSystem[]`（使用者開啟的預設包，預設全關）。每帳號最多 50 個包；索引 `id` 唯一、`owner`、`shareCode` 唯一＋sparse |
 | `data/uploads/` | 篡改猴截圖 | 檔名綁使用者 |
 | 自訂來源規則 | 存在帳號資料下（`/api/user/custom-rules`），每條規則記錄 `owner` |
@@ -156,6 +160,7 @@
 | `GET /api/reader/check`、`GET /api/reader/extract` | 站內開啟檢查（YouTube／Bilibili 官方嵌入轉換、回應標頭 `X-Frame-Options`／CSP `frame-ancestors`／HTTP 混合內容判斷）與純文字正文抽取＋非 AI 摘要（免登入，同 IP 每分鐘限流 20 次，結果 LRU 快取 30 分鐘／200 筆） |
 | `GET /api/rules/catalog`、`GET /api/rules/catalog/:name` | 抓取 `Predidit/KazumiRules`（MIT）規則目錄（伺服器快取 6 小時）與單條規則驗證下載（`:name` 限 `^[A-Za-z0-9_-]{1,40}$` 且須在 index 內，驗證失敗回 422；伺服器不保存規則） |
 | `GET/POST/DELETE /api/subscriptions*`、`GET/POST/DELETE /api/notifications*` | 階段 2 訂閱資料夾、訂閱項目 CRUD、手動立即檢查（單筆冷卻 30 秒／全帳號冷卻 5 分鐘，超過回 429）、完整備份還原（`/api/subscriptions/restore`）、新書到館時間軸（上限 100 筆、依類型篩選）、未讀數查詢與單筆／全部已讀；皆需登入（訪客回 401）；背景排程由 `ENABLE_SCHEDULER=true` 控制（預設關閉） |
+| `GET/POST/PUT /api/push*` | 階段 4 Web Push：`GET /api/push/config`（免登入，回 `enabled`、`publicKey`）、`GET /api/push/devices`（用 `X-Push-Endpoint` 標頭標出哪台是目前裝置；不回 endpoint 與金鑰）、`POST /api/push/subscribe`（瀏覽器 `PushSubscription.toJSON()`＋`label`）、`POST /api/push/unsubscribe`（`{ id }` 或 `{ endpoint }`）、`POST /api/push/test`（對自己的裝置送測試推播，冷卻 30 秒）、`PUT /api/push/settings`（`{ hideContent }`）；除 config 外都需登入；推播停用時回 503；body 上限 8 KB |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
@@ -313,6 +318,15 @@
 - 「AI 摘要設定」視窗（個人選單與閱覽檯的「設定 AI 金鑰」共用，`window.openAiSettings()`，JS 動態建立 Bootstrap modal，SPA 換頁後自動重建）：最上面選預設供應商；每個開放的供應商一張卡——金鑰輸入（`type=password`、存後清空，只顯示「已設定（…末四碼）」或「金鑰已失效，請重新輸入」）、模型下拉＋自訂名稱（OpenCode Go 的 `kimi-k3`、`deepseek-v4-pro` 標「未確認」）、「測試連線」「刪除金鑰」。`index.html` 與 `acg.html` 都要載入 `reading-desk.js`、`ai-summary.js`（SPA 換頁不重跑 script）。
 - 介面約定：`ReadingDesk.renderSummary(el, item)`／`renderRecent(el)`、`AiSummary.mount(slot, item)`、`openShelfBook(id)`；任何一方沒載入時呼叫端略過不報錯（沒有 `ReadingDesk` 時 `app.js` 自己放 AI 插槽）。注意 `state` 是 `app.js` 的頂層 `const`，**不是** `window.state`，別的檔案要用 `typeof state !== "undefined"` 讀取。
 
+### 6.18 Web Push 推播通知（階段 4，`js/push.js`、`sw.js`，規格 `docs/phase4-spec.md`）
+- **推播來源**只有新書到館：`api/subscriptions.js` 的背景排程（`ENABLE_SCHEDULER=true`）每位使用者掃完一輪後，把這輪新增的站內通知**合併成一則**推播（1 筆顯示作品標題＋副標；多筆顯示「新書到館：N 筆更新」＋前 2 個標題；`tag: wl-arrivals` 讓新的取代舊的）。手動「立即檢查」不推播。開了「鎖定畫面隱藏內容」只推「有 N 筆新的更新」。推播失敗不影響站內通知。
+- **送出**：每台裝置用 RFC 8291 加密（每次新的臨時 ECDH 金鑰與 salt），帶 VAPID `Authorization: vapid t=…, k=…`（ES256，`aud`＝endpoint origin，12 小時有效）、`TTL: 86400`、`Urgency: normal`，經 `safeFetchText`（`maxRedirects: 0`、逾時 10 秒）。推播服務回 404／410 就刪除該裝置，連續失敗 5 次也刪除。
+- **Service Worker** `sw.js` 放根目錄（`server.js` 靜態白名單單獨放行、回 `Cache-Control: no-cache`），只處理 `push`／`notificationclick`，不做離線快取也不攔截請求。點通知：已有主頁分頁就聚焦並 `postMessage`，否則開 `/?push=arrivals[&ntf=<通知 id>]`；網址只接受本站。主頁收到後把單筆通知標為已讀、重新整理鈴鐺並捲到「新書到館」，再用 `history.replaceState` 拿掉參數。
+- **權限介面**：通知鈴鐺浮層在「尚未開啟」時於頁尾上方顯示「在這台裝置開啟推播」；訂閱資料夾視窗底部「推播通知」區塊有本裝置開關、傳送測試推播、鎖定畫面隱藏內容開關、已登記裝置清單（可個別移除）。**只有使用者按按鈕才呼叫 `Notification.requestPermission()`**。狀態提示分：非安全環境（區網 IP 的 http）、瀏覽器不支援（含 iPhone／iPad，未做 manifest）、訪客、站台未開啟、權限被封鎖（教使用者從網址列重新允許）、未開啟、已開啟。
+- **帳號切換**：`js/push.js` 包住 `window.logoutUser`，登出時移除本裝置並取消瀏覽器端訂閱；每次載入也會檢查瀏覽器的訂閱是否屬於目前帳號，不是（換帳號或伺服器資料被清空）就取消瀏覽器端訂閱，讓使用者自己重新開啟。
+- 前端登入 token：`js/app.js` 的 `AUTH_PREFIXES` 含 `/api/push`。樣式在 `css/push.css`（只用色系變數）。
+- 測試：`node scripts/test-push.js`（RFC 8291 測試向量逐位元組比對、瀏覽器端解密回原文、VAPID JWT 驗簽、endpoint 白名單）；`node scripts/gen-vapid.js` 產生一組金鑰給 `.env`。
+
 ## 7. 安全規格（開放給別人用前必須具備）
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
@@ -328,6 +342,7 @@
 11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.global.prod.js、driver.js.iife.js 1.14.0［與 `css/vendor/driver.css` 同版］）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
 
 12. AI 摘要金鑰（階段 3B）：使用者自帶 key，以 AES-256-GCM 加密（每次新的 12 bytes iv、AAD＝帳號＋供應商，搬到別的帳號或供應商就解不開）存在獨立集合 `ai.db`，主金鑰 `AI_KEY_SECRET`（32 bytes base64）只存環境變數；沒設定或長度不對就整個停用 AI 摘要，不退回明文；任何 API 都不回傳 key（只回末四碼）；備份、`publicUser()`、公開書架與內容包都不含 key。雲端供應商網址全部寫死、使用者不能填 baseURL，對外請求走 `safeFetchText` 且 `maxRedirects: 0`（轉址就失敗，避免把 key 帶到別的主機）、socket 閒置 30 秒＋總時限 60 秒、回應上限 1MB、Gemini 的 key 放標頭不放網址；Ollama 的位址只讀環境變數 `OLLAMA_BASE_URL`、僅 `OWNER_USER` 可用，用 Node http 直連（同樣有逾時與大小上限）。供應商錯誤只回對照過的中文訊息，附最多 200 字去控制字元的 `detail`。提示詞要求模型把 `<<<ARTICLE … ARTICLE>>>` 內的指示當資料不照做（降低提示詞注入影響；結果只是文字，一律 `textContent` 顯示）。
+13. Web Push（階段 4）：推播服務網址（endpoint）是瀏覽器交上來的，只接受白名單 `fcm.googleapis.com`、`web.push.apple.com`、`*.push.services.mozilla.com`、`*.notify.windows.com`、`*.push.apple.com`（https、預設埠、不帶帳密），送出時再經 `safeFetchText` 的 DNS 內網檢查、不跟隨轉址；推播內容以 RFC 8291 端對端加密（推播服務看不到內容），payload 的網址只放本站相對路徑，Service Worker 也只開本站網址；VAPID 私鑰只在環境變數或 `data/vapid.json`（git 忽略），API 不回傳任何裝置的 endpoint 或金鑰。
 
 ---
 
@@ -339,7 +354,7 @@
 | 資料 | `./data/` | 具名 volume `web-library-data` 掛 `/app/data` |
 | 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` |
 
-`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）。`server.js` 自己讀 `.env`。
+`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）。`server.js` 自己讀 `.env`。
 
 常用：
 

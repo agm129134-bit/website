@@ -45,6 +45,12 @@ services:
       - AI_KEY_SECRET=${AI_KEY_SECRET:-}
       - AI_PROVIDERS=${AI_PROVIDERS:-}
       - OLLAMA_BASE_URL=${DOCKER_OLLAMA_BASE_URL:-}
+      # 訂閱背景排程（階段 2；Web Push 只在背景排程找到新書時送出，私用 Docker 建議設 true）
+      - ENABLE_SCHEDULER=${ENABLE_SCHEDULER:-}
+      # Web Push（階段 4）：留空時第一次啟動自動產生並存在 volume 的 data/vapid.json
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
+      - VAPID_SUBJECT=${VAPID_SUBJECT:-}
 
 # 頂層 volumes：宣告上面用到的具名 volume，由 Docker 管理實際儲存位置。
 volumes:

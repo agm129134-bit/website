@@ -472,6 +472,10 @@
       footer.appendChild(manageBtn);
       footer.appendChild(timelineBtn);
       pop.appendChild(footer);
+      // 階段 4：尚未開啟推播時，在頁尾上方加一行「在這台裝置開啟推播」（js/push.js）
+      if (window.WebPush && typeof window.WebPush.mountPopoverPrompt === "function") {
+        window.WebPush.mountPopoverPrompt(pop);
+      }
     }
   }
 
@@ -916,6 +920,10 @@
 
     layout.appendChild(main);
     body.appendChild(layout);
+    // 階段 4：推播通知設定區塊（本裝置開關、測試推播、隱藏內容、已登記裝置；js/push.js）
+    if (window.WebPush && typeof window.WebPush.mountSettings === "function") {
+      window.WebPush.mountSettings(body);
+    }
   }
 
   function buildSubForm() {
