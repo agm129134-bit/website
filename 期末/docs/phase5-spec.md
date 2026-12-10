@@ -1,0 +1,35 @@
+# 階段 5 規格：新 GitHub 倉庫＋Render 免費方案部署＋UptimeRobot
+
+> 日期：2026-12-10｜負責：Claude｜依據：`docs/phase0-spec.md`「後續階段」表第 5 列、第二輪與第五輪決議、`docs/handoff-antigravity.md` 第 6 節。
+> **狀態：草稿，第 2 節問題待使用者決定。**
+
+## 1. 已決議（不再改）
+
+- **新 GitHub 倉庫只放執行用內容**：不放 `docs/`、`data/`（也不放 `design-mockups/`、`.env`、`node_modules/`）。
+- **Render 免費方案**，定位為**展示站**；Render 每次部署、重啟都會清空 `data/*.db`，**採手動還原**（使用者用完整帳號備份還原）。
+- **UptimeRobot 每 5 分鐘呼叫 `/api/health`**，只防閒置 15 分鐘休眠。
+- **AI 供應商**：`AI_PROVIDERS=gemini,openai,claude,opencode-go`（Render 不開 Ollama）；Render 另設一把自己的 `AI_KEY_SECRET`（不要用本機那把）。
+- 同一份程式碼，站台差異只靠環境變數（`OWNER_USER`、`AI_PROVIDERS`、`ENABLE_SCHEDULER`…）。
+
+## 2. 待決定的問題
+
+| # | 問題 | 建議 | 另一個選項 |
+|---|---|---|---|
+| Q1 | 新倉庫的名稱與公開程度 | 名稱 `web-library`，**公開**（程式碼沒有任何個人資料與金鑰，公開方便給別人看與 Render 直接讀取） | **私人**倉庫（Render 要用 GitHub App 授權讀取私人倉庫） |
+| Q2 | 新倉庫的程式碼怎麼從主倉庫同步 | 主倉庫加一支 `scripts/publish-deploy.ps1`：把執行用檔案複製到另一個資料夾、在那裡 commit 並 push 到新倉庫；**每次要更新 Render 時手動執行**（或請我執行） | 在主倉庫設 GitHub Actions：main 有新 commit 就自動同步過去（要在主倉庫存一把能寫入新倉庫的 token） |
+| Q3 | Render 服務 | **新建一個 Web Service** 指向新倉庫（你的書籤裡已有一個叫 `website` 的舊服務，可以之後刪掉或留著） | 改用舊的 `website` 服務，把它的來源換成新倉庫 |
+| Q4 | 部署方式 | Render 用 **Node 原生環境**（Build：`npm ci --omit=dev`、Start：`node server.js`），免費方案建置較快 | 用現有的 `Dockerfile` 走 Docker 部署（和 8095 環境一致，但建置較慢） |
+| Q5 | Render 要不要開背景排程（`ENABLE_SCHEDULER`） | **要開**：Web Push 只在背景排程找到新書時才送，而**手機推播必須用 HTTPS 網址，目前只有 Render 有**；不開的話手機永遠收不到推播。代價是 8095 和 Render 會重複檢查同一批來源（個人用量很小） | 不開（維持第二輪「避免多站台重複爬」），Render 上的推播只能用「傳送測試推播」 |
+| Q6 | Render 的擁有者帳號 `OWNER_USER` | **設成你的帳號**，你在 Render 上可以用站長功能（管理預設包等）；Docker 管理在 Render 上本來就不能用，會自動隱藏 | 留空，Render 上所有人都是一般使用者 |
+| Q7 | Render 的 VAPID 金鑰 | **用環境變數固定**（我產生一組給你貼進 Render）：Render 重啟清空 `data/` 後，金鑰不變，瀏覽器端的推播訂閱不用先取消 | 不設，每次重啟自動產生新金鑰（每台裝置都要重新開啟推播） |
+| Q8 | 篡改猴腳本連 Render | 腳本的 `@connect` 加上 `onrender.com`（網址可在腳本設定裡改成 Render 網址），版本升為 1.11.0，需要你重新安裝一次 | 篡改猴只連本機 8090／8095，不支援 Render |
+| Q9 | Render 與 UptimeRobot 的帳號操作 | **你自己操作**：我把每一步（要填的欄位、環境變數）寫成清單；建立服務、貼金鑰、建立 UptimeRobot 監控由你在網頁上按 | 我用你的 Chrome 代為操作 Render 後台（需要你已登入；建立服務與設定環境變數前我會逐項向你確認） |
+
+## 3. 實作（依決議調整）
+
+1. `scripts/publish-deploy.ps1`：以 `git ls-files` 為準，排除 `docs/`、`data/`、`design-mockups/`、`scripts/test-*`；另外產生新倉庫的 `README.md`（部署說明、環境變數表）與 `.gitignore`。
+2. 新倉庫加 `render.yaml`（Blueprint：服務類型、Build／Start 指令、`healthCheckPath: /api/health`、環境變數清單，機密值標成 `sync: false` 由你在後台填）。
+3. `server.js` 已支援 `PORT` 與 `RENDER` 環境變數（不開瀏覽器）；確認 `data/` 目錄不存在時會自動建立（已有）。
+4. 部署後驗證：`/api/health`、登入註冊、書籤、ACG、學習站、公開書架、AI 摘要（你的 key）、Web Push（手機實測）、manifest 與加到主畫面。
+5. UptimeRobot：HTTP(s) 監控、5 分鐘間隔、網址 `https://<服務名稱>.onrender.com/api/health`。
+6. 更新 `docs/rebuild-spec.md` 第 8 節（部署）、`README.md`、交接檔。

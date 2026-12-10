@@ -483,9 +483,15 @@ async function buildInput(bookmark) {
         if (err instanceof UnsafeUrlError || (err && err.name === 'UnsafeUrlError')) throw new AiError(403, '這個網址不允許擷取');
         throw new AiError(502, '讀不到這個網頁，無法產生 AI 摘要');
     }
-    // 對方網站回錯誤（例如 429、403）不是「沒有正文」，分開說明，使用者才知道可以稍後再試
+    // 對方網站回錯誤不是「沒有正文」，分開說明：
+    //  - 429／5xx：對方暫時忙碌或限流，稍後再試可能就好
+    //  - 400／401／403 等其他 4xx：對方擋掉伺服器讀取（要登入或有防機器人保護，例如 Facebook、NGA），重試也沒用
     if (article && !article.ok && article.reason === 'http-error') {
-        throw new AiError(502, `讀不到這個網頁（對方回應 HTTP ${Number(article.status) || '錯誤'}），請稍後再試`);
+        const st = Number(article.status) || 0;
+        if (st === 429 || st >= 500) {
+            throw new AiError(502, `讀不到這個網頁（對方回應 HTTP ${st || '錯誤'}，暫時忙碌），請稍後再試`);
+        }
+        throw new AiError(502, `這個網站不讓伺服器讀取（對方回應 HTTP ${st || '錯誤'}，通常是需要登入或有防機器人保護），沒辦法產生 AI 摘要；可以把重點寫在備註裡`);
     }
     const text = article && article.ok ? blocksToText(article.blocks) : '';
     if (!text) throw new AiError(422, '這頁抓不到正文，無法產生 AI 摘要');
