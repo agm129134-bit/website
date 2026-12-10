@@ -17,6 +17,16 @@
 | 6 細節修正 | 未開始，清單在 `docs/phase0-spec.md` 第七輪「階段 6 待修清單」（目前 14 項） |
 | 全部做完後 | 更新 `docs/rebuild-spec.md`、各 `docs/phaseN-spec.md`、`README.md` 中過時的描述，讓它們反映最終實作 |
 
+## 1.5 分工（2026-12-10 使用者決定）
+
+- **Antigravity 做 3C、3D**；**Claude（另一個新對話）做階段 4 Web Push**，兩邊同時進行。
+- 為了不互相衝突：
+  - 階段 4 主要動新檔（`api/push.js`、`sw.js`、通知權限介面的 JS／CSS），加上 `api/subscriptions.js`（新通知時順便推播）、`js/notifications.js`、`server.js` 掛路由。
+  - 3C／3D 主要動 `js/app.js`（閱覽檯）、`acg.html`、新頁面與 three.js／Vue 相關新檔。
+  - 兩邊都會改的只有 `index.html`／`acg.html` 的 `<script>`、`<link>` 引用與 `?v=`、`js/app.js` 的 `AUTH_PREFIXES`、`docs/rebuild-spec.md`：各自在自己的分支改，**後合併的那一邊負責解衝突**，合併前先 `git fetch` 並把 main 合進自己的分支。
+  - 階段 6 待修清單（`docs/phase0-spec.md` 第七輪）兩邊都可能新增項目：編號接續現有最後一號，合併時如果撞號就重新編號。
+- 做完的一方合併進 main 並 push 後，另一方開始合併前要先拉最新的 main。
+
 ## 2. 必讀文件
 
 1. `docs/phase0-spec.md`：文末「後續階段」表與第一～七輪決議（**已決議的事不要再改**）。階段 4、5 的決議也在這裡。
