@@ -387,5 +387,14 @@ async function handleNovelRoute(req, res) {
     }
 }
 
-// 匯出給 server.js 的 API_ROUTES 使用。
-module.exports = { handleNovelRoute };
+// 供訂閱檢查引擎重用：依書源與作品 ID 取得章節清單
+async function getNovelChapters(sourceKey, id) {
+    const src = SOURCES[sourceKey];
+    if (!src) throw new SourceError(`不支援的小說書源：${sourceKey}`);
+    const cleanId = String(id || '').trim();
+    if (!src.validNovelId(cleanId)) throw new SourceError('小說 ID 格式不正確');
+    return src.chapters(cleanId);
+}
+
+// 匯出給 server.js 的 API_ROUTES 與訂閱檢查引擎使用。
+module.exports = { handleNovelRoute, getNovelChapters };

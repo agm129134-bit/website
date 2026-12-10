@@ -26,6 +26,7 @@
     { id: "acg-entry", name: "ACG 專區入口", icon: "bi-collection-play" },
     { id: "toolbar", name: "分類與工具列", icon: "bi-funnel" },
     { id: "continue", name: "繼續閱讀", icon: "bi-clock-history" },
+    { id: "arrivals", name: "新書到館", icon: "bi-stars" },
     { id: "bookmarks", name: "書籤清單", icon: "bi-bookmarks" },
     { id: "search", name: "導覽列搜尋列", icon: "bi-search", fixed: true },
   ];

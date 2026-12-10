@@ -63,7 +63,7 @@
     <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <!-- 專案自己的全站樣式；下方 <style> 是只給 ACG 頁面用的樣式 -->
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1j">
+    <link rel="stylesheet" href="css/style.css?v=20261210_p2">
     <!-- JSZip：用來解析使用者上傳的 EPUB 電子書（EPUB 本質上是壓縮檔） -->
     <!-- JSZip for EPUB Ebook Parsing -->
     <script src="js/vendor/jszip.min.js"></script>
@@ -748,6 +748,12 @@
             <!-- 響應式摺疊區塊 -->
             <div class="collapse navbar-collapse justify-content-end" id="acgNavbarNav">
                 <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0 py-2 py-lg-0 border-top border-lg-0">
+                    <!-- 階段 2：站內通知鈴鐺（主頁與 ACG 頁共用，js/notifications.js 委派處理） -->
+                    <button type="button" class="btn btn-outline-secondary btn-sm notif-bell-btn d-flex align-items-center justify-content-center gap-1 rounded-2" id="notifBellBtn" aria-label="站內通知" aria-expanded="false" title="站內通知與訂閱更新">
+                        <i class="bi bi-bell" aria-hidden="true"></i>
+                        <span class="d-lg-none">站內通知</span>
+                        <span class="notif-badge" id="notifUnreadBadge" hidden></span>
+                    </button>
                     <!-- 階段 1：Ctrl+K 全站搜尋提示鈕（js/command-palette.js 委派處理） -->
                     <button type="button" class="btn btn-sm cmdk-hint-btn d-flex align-items-center justify-content-center gap-1 rounded-2" data-cmdk-open title="全站搜尋" aria-label="全站搜尋">
                         <i class="bi bi-command" aria-hidden="true"></i><kbd data-cmdk-key>Ctrl K</kbd>
@@ -2078,11 +2084,13 @@
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
     <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
     <!-- App Logic JS -->
-    <script src="js/app.js?v=20261210_p1g"></script>
-    <script src="js/appearance.js?v=20261210_p1"></script>
+    <script src="js/app.js?v=20261210_p2"></script>
+    <script src="js/appearance.js?v=20261210_p2"></script>
     <!-- 階段 1：繼續閱讀資料（getRecentReading，ACG 頁的 Ctrl+K 也用）與 Ctrl+K 全站搜尋 -->
     <script src="js/continue-reading.js?v=20261210_p1"></script>
-    <script src="js/command-palette.js?v=20261210_p1"></script>
+    <script src="js/command-palette.js?v=20261210_p2"></script>
+    <!-- 階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理 -->
+    <script src="js/notifications.js?v=20261210_p2"></script>
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->

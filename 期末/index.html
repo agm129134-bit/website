@@ -103,7 +103,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261210_p1j" />
+    <link rel="stylesheet" href="css/style.css?v=20261210_p2" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -577,6 +577,19 @@
               </ul>
             </div>
 
+            <!-- 【導覽列：站內通知鈴鐺】階段 2：顯示新書到館未讀數，點開快速清單與訂閱資料夾入口 -->
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm notif-bell-btn flex-shrink-0"
+              id="notifBellBtn"
+              aria-label="站內通知"
+              aria-expanded="false"
+              title="站內通知與訂閱更新"
+            >
+              <i class="bi bi-bell" aria-hidden="true"></i>
+              <span class="notif-badge" id="notifUnreadBadge" hidden></span>
+            </button>
+
             <!-- 【導覽列：使用者帳號選單】顯示頭像與名稱(navUsername)；內有編輯個人資料、匯出/匯入資料(exportDataBtn/importDataBtn)、重設示範資料、登出等，由 app.js 處理 -->
             <!-- 使用者帳號選單 -->
             <div class="dropdown flex-shrink-0">
@@ -616,6 +629,14 @@
                     id="appearanceMenuBtn"
                     onclick="openAppearanceDrawer(); return false;"
                     ><i class="bi bi-palette2"></i> 外觀與版面</a
+                  >
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
+                    onclick="window.openSubscriptionsModal && openSubscriptionsModal(); return false;"
+                    ><i class="bi bi-bell"></i> 訂閱資料夾與通知</a
                   >
                 </li>
                 <li>
@@ -1118,6 +1139,9 @@
         </div>
         <ul class="continue-list" id="continueReadingList"></ul>
       </section>
+
+      <!-- 【新書到館】階段 2：混合顯示網站更新、動畫新一集、漫畫／小說新章節時間軸（登入帳號使用，由 js/notifications.js 渲染） -->
+      <section class="arrivals-section is-empty" id="arrivalsSection" data-section-id="arrivals" aria-labelledby="arrivalsSectionTitle"></section>
 
       <section aria-label="收藏列表" data-section-id="bookmarks">
         <!-- 【書架版面】shelfLayout 只在書架檢視(oak / walnut / birch)時變成「書架＋右側閱覽檯」兩欄；
@@ -5354,12 +5378,14 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261210_p1g"></script>
-    <script src="js/appearance.js?v=20261210_p1"></script>
+    <script src="js/app.js?v=20261210_p2"></script>
+    <script src="js/appearance.js?v=20261210_p2"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
-    <script src="js/command-palette.js?v=20261210_p1"></script>
+    <script src="js/command-palette.js?v=20261210_p2"></script>
     <!-- 階段 1：繼續閱讀卡片 -->
     <script src="js/continue-reading.js?v=20261210_p1"></script>
+    <!-- 階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理 -->
+    <script src="js/notifications.js?v=20261210_p2"></script>
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->

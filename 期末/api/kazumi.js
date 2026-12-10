@@ -1621,4 +1621,16 @@ async function handleKazumiRoute(req, res) {
     }
 }
 
-module.exports = { handleKazumiRoute };
+// 供訂閱檢查引擎重用：依詳情頁網址抓取集數清單（先經 assertPublicUrl 檢查）
+async function getKazumiEpisodesByDetailUrl(detailUrl) {
+    await assertPublicUrl(detailUrl);
+    if (detailUrl.includes('acgnx.cc') || detailUrl.includes('girigirilove')) {
+        return crawlGiriEpisodes(detailUrl);
+    }
+    if (detailUrl.includes('7sefun')) {
+        return crawl7sefunEpisodes(detailUrl);
+    }
+    return crawlAgeEpisodes(detailUrl);
+}
+
+module.exports = { handleKazumiRoute, getKazumiEpisodesByDetailUrl };

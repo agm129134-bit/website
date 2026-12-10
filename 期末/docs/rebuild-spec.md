@@ -78,6 +78,7 @@
 ├── js/
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
+│   ├── notifications.js   # 階段 2：導覽列通知鈴鐺、首頁「新書到館」時間軸與訂閱資料夾管理視窗
 │   ├── custom-rules.js    # 自訂來源規則 UI（含「給 AI 的規則生成指令」）
 │   └── vendor/vue.global.prod.js
 ├── api/
@@ -87,6 +88,8 @@
 │   ├── bookmarks-import.js # 書籤匯入解析（Netscape HTML / JSON）、網址去重合併與共用書籤清理
 │   ├── reader.js          # 站內開啟檢查（影片轉嵌入 / 標頭判斷）與純文字正文抽取＋非 AI 摘要
 │   ├── rules-catalog.js   # KazumiRules 規則目錄（6 小時快取）與單條規則下載驗證
+│   ├── subscriptions.js   # 階段 2：訂閱資料夾、排程器（ENABLE_SCHEDULER）與站內通知／新書到館 API
+│   ├── subscriptions-checker.js # 階段 2：網站（RSS／Atom／雜湊）、動畫、漫畫、小說更新檢查引擎
 │   ├── kazumi.js          # 動畫搜尋/選集/播放解析、彈幕、串流代理、自訂規則
 │   ├── manga.js           # 漫畫搜尋/章節/圖片、圖片防盜鏈代理、自訂規則
 │   ├── novel.js           # 日本小說（syosetu、kakuyomu）、自訂規則
@@ -114,6 +117,8 @@
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |
 | `music.db` | 音樂庫 | `user`、`tracks[]`（`id`、`title`、`artist`、`cover`、`src`、`duration` 秒） |
 | `games.db` | 遊戲專區 | `type: 'default' | 'user'`、`user`、卡片欄位（`title`、`url`、`badge`、`tags`、`desc`、`openInNewTab`） |
+| `subscriptions.db` | 訂閱資料夾 | `user`（唯一）、`folders[]`（上限 20）、`items[]`（上限 100；支援 `website`／`anime`／`manga`／`novel`、檢查週期 60–10080 分鐘與最新基線）、`lastManualCheckAt`、`updatedAt` |
+| `notifications.db` | 站內通知 | `user`（唯一）、`items[]`（上限 100 筆，超過自動淘汰最舊，依 `subId+itemKey` 去重）、`updatedAt` |
 | `data/uploads/` | 篡改猴截圖 | 檔名綁使用者 |
 | 自訂來源規則 | 存在帳號資料下（`/api/user/custom-rules`），每條規則記錄 `owner` |
 
@@ -137,6 +142,7 @@
 | `POST /api/bookmarks/screenshot`、`GET /api/bookmarks/screenshot/:id` | 篡改猴截圖 |
 | `GET /api/reader/check`、`GET /api/reader/extract` | 站內開啟檢查（YouTube／Bilibili 官方嵌入轉換、回應標頭 `X-Frame-Options`／CSP `frame-ancestors`／HTTP 混合內容判斷）與純文字正文抽取＋非 AI 摘要（免登入，同 IP 每分鐘限流 20 次，結果 LRU 快取 30 分鐘／200 筆） |
 | `GET /api/rules/catalog`、`GET /api/rules/catalog/:name` | 抓取 `Predidit/KazumiRules`（MIT）規則目錄（伺服器快取 6 小時）與單條規則驗證下載（`:name` 限 `^[A-Za-z0-9_-]{1,40}$` 且須在 index 內，驗證失敗回 422；伺服器不保存規則） |
+| `GET/POST/DELETE /api/subscriptions*`、`GET/POST/DELETE /api/notifications*` | 階段 2 訂閱資料夾、訂閱項目 CRUD、手動立即檢查（單筆冷卻 30 秒／全帳號冷卻 5 分鐘，超過回 429）、完整備份還原（`/api/subscriptions/restore`）、新書到館時間軸（上限 100 筆、依類型篩選）、未讀數查詢與單筆／全部已讀；皆需登入（訪客回 401）；背景排程由 `ENABLE_SCHEDULER=true` 控制（預設關閉） |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
@@ -276,12 +282,17 @@
 ### 6.15 規則一鍵匯入（階段 1）
 - 自訂來源規則視窗的動畫分頁多一顆「從 KazumiRules 匯入」：列出 `/api/rules/catalog`（可搜尋、顯示版本與更新日期，需要反爬蟲驗證的灰掉），勾選後逐條 `GET /api/rules/catalog/:name`，再走前端 `fromImported()` 同一套檢查後 `upsertRules()`；同名時先 confirm 覆蓋或略過。底部固定標示「規則來源：Predidit/KazumiRules（MIT License，Copyright (c) 2024 Predidit）」。規則庫的 `index.json` 只列目前維護中的規則（2026-12 為 12 條），倉庫裡其他 .json 不會出現在清單。
 
+### 6.16 訂閱資料夾、通知鈴鐺與「新書到館」時間軸（階段 2，`js/notifications.js`）
+- **通知鈴鐺**（主頁與 ACG 頁導覽列共用，`#notifBellBtn`、`#notifUnreadBadge`）：登入者於載入、SPA 換頁與前景每 5 分鐘輪詢 `/api/notifications/unread-count`（切回前景超過 60 秒補查）；點開顯示最新 10 筆、快速「全部已讀」、「立即檢查」、以及「管理訂閱資料夾」與「新書到館時間軸」入口；訪客顯示登入提示且不呼叫 API。
+- **首頁「新書到館」時間軸**（`data-section-id="arrivals"`，納入 `appearance.js` 可拖曳排序與隱藏，預設在繼續閱讀後、書籤清單前；≥1200px 書架版面放右邊兩欄）：混合顯示網站更新、動畫新一集、漫畫／小說新章節，附來源圖示、依類型篩選（全部／網站／動畫／漫畫／小說）、單筆／全部標為已讀與移除；訪客隱藏空殼。
+- **訂閱資料夾管理視窗**（Bootstrap Modal，可從鈴鐺、時間軸、個人選單或 `Ctrl+K` 開啟）：管理資料夾（上限 20）與 4 種類型訂閱（上限 100，漫畫／小說支援從現有書架快速帶入）；完整帳號備份／還原一併納入訂閱資料夾（舊備份沒有此欄不報錯）。
+
 ## 7. 安全規格（開放給別人用前必須具備）
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
 2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次；站內開啟檢查與閱讀模式（`/api/reader/check`、`/api/reader/extract`）開放訪客使用，但同 IP 每分鐘限制 20 次（超過回 429）。
 3. XSS：所有 `innerHTML` 插入的變數用 `escapeHtml()`；`onclick` 字串參數用 `jsArg()`（`JSON.stringify` + escapeHtml）；頭像只收預設 id 或 `data:image`；匯入資料前後端都做型別轉換、只收 http(s) 網址。
-4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js` 與 `rules-catalog.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
+4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js`、`rules-catalog.js` 與 `subscriptions-checker.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 與 `/api/subscriptions/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
 5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
 6. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
 7. 標頭：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`。
@@ -300,7 +311,7 @@
 | 資料 | `./data/` | 具名 volume `web-library-data` 掛 `/app/data` |
 | 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` |
 
-`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`。`server.js` 自己讀 `.env`。
+`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉）。`server.js` 自己讀 `.env`。
 
 常用：
 

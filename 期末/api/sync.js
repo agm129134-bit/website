@@ -48,6 +48,8 @@ const {
     bookshelfDb,
     musicDb,
     gamesDb,
+    subscriptionsDb,
+    notificationsDb,
     hashPassword,
     verifyPassword
 } = require('./db');
@@ -680,6 +682,8 @@ async function handleSyncRoute(req, res) {
             await bookshelfDb.remove({ user: cleanUser }, { multi: true });
             await musicDb.remove({ user: cleanUser }, { multi: true }); // 音樂庫也要刪，否則同名新帳號會繼承舊歌單
             await gamesDb.remove({ type: 'user', user: cleanUser }, { multi: true }); // 避免同名新帳號繼承舊卡片
+            await subscriptionsDb.remove({ user: cleanUser }, { multi: true }); // 訂閱資料夾一併刪除
+            await notificationsDb.remove({ user: cleanUser }, { multi: true }); // 站內通知一併刪除
             await revokeUserSessions(cleanUser); // 所有裝置（含 Tampermonkey）的登入憑證一併作廢
 
             return sendJson(res, 200, {

@@ -8164,13 +8164,18 @@ html[data-palette]:not([data-palette="classic"]) .continue-title {
   letter-spacing: 0.04em;
 }
 
-/* ≥1200px 三欄版面：繼續閱讀和書架一樣放在右邊兩欄；左側目錄側欄跨兩列，才不會被擠到另一列 */
+/* ≥1200px 三欄版面：繼續閱讀與新書到館和書架一樣放在右邊兩欄；左側目錄側欄自動跨列 */
 @media (min-width: 1200px) {
-  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="continue"] {
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="continue"],
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="arrivals"] {
     grid-column: 2 / -1;
   }
-  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"] {
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"],
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"] {
     grid-row: span 2;
+  }
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)):has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"] {
+    grid-row: span 3;
   }
 }
 
@@ -8438,4 +8443,482 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
 @media (pointer: coarse) and (min-width: 590px) and (max-width: 720px) and (min-aspect-ratio: 3/5) and (max-aspect-ratio: 1/1),
        (pointer: coarse) and (min-width: 840px) and (max-width: 960px) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 2/1) {
   .navbar.sticky-top .cmdk-hint-inline { display: none; }
+}
+
+/* =========================================================
+   階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理（js/notifications.js）
+   ========================================================= */
+.notif-bell-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.32rem 0.55rem;
+}
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+.notif-count-pill {
+  background: var(--accent);
+  color: var(--accent-contrast, #ffffff);
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+.notif-popover {
+  position: fixed;
+  z-index: 1085;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  overflow: hidden;
+  max-height: min(76vh, 520px);
+  display: flex;
+  flex-direction: column;
+}
+.notif-popover-header,
+.notif-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.notif-popover-footer {
+  border-bottom: 0;
+  border-top: 1px solid var(--border);
+}
+.notif-popover-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+.notif-ghost-btn {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.78rem;
+}
+.notif-ghost-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+}
+.notif-popover-list {
+  display: flex;
+  flex-direction: column;
+}
+.notif-pop-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+.notif-pop-item:last-child { border-bottom: 0; }
+.notif-pop-item.is-unread { background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface)); }
+.notif-pop-item:hover { background: var(--bg-subtle); }
+.notif-pop-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+.notif-pop-title {
+  font-weight: 600;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notif-pop-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notif-pop-meta {
+  font-size: 0.72rem;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+.notif-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+.notif-empty-state {
+  text-align: center;
+  padding: 1.5rem 1rem;
+  color: var(--text-secondary);
+}
+.notif-source-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.notif-source-icon.type-anime { color: #d97706; }
+.notif-source-icon.type-manga { color: #059669; }
+.notif-source-icon.type-novel { color: #7c3aed; }
+@keyframes notifSpin { to { transform: rotate(360deg); } }
+.notif-spin { display: inline-block; animation: notifSpin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .notif-spin { animation: none; }
+}
+
+/* 首頁「新書到館」時間軸區塊 */
+.arrivals-section.is-empty { display: none !important; }
+.arrivals-section {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+html[data-palette]:not([data-palette="classic"]) .arrivals-section {
+  box-shadow: 0 2px 0 var(--bg-subtle), 0 3px 0 var(--border), 0 8px 18px rgba(0, 0, 0, 0.08);
+}
+.arrivals-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+.arrivals-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.arrivals-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text-primary);
+}
+html[data-palette]:not([data-palette="classic"]) .arrivals-title {
+  font-family: var(--font-display, inherit);
+  letter-spacing: 0.04em;
+}
+.arrivals-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.arrivals-btn {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  padding: 0.25rem 0.6rem;
+}
+.arrivals-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.arrivals-btn-accent {
+  background: var(--accent);
+  color: var(--accent-contrast, #ffffff);
+  border-color: var(--accent);
+}
+.arrivals-btn-accent:hover:not(:disabled) {
+  filter: brightness(1.06);
+  color: var(--accent-contrast, #ffffff);
+}
+.arrivals-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.arrivals-filter-pill {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 0.22rem 0.65rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.arrivals-filter-pill.is-active {
+  background: var(--accent);
+  color: var(--accent-contrast, #ffffff);
+  border-color: var(--accent);
+}
+.arrivals-filter-count {
+  font-size: 0.7rem;
+  opacity: 0.85;
+  margin-left: 0.15rem;
+}
+.arrivals-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.arrivals-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--bg-page, var(--bg-surface));
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+.arrivals-card.is-unread {
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface));
+}
+.arrivals-card:hover { border-color: var(--accent); }
+.arrivals-card-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0.55rem 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: left;
+  cursor: pointer;
+}
+.arrivals-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+.arrivals-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.arrivals-card-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arrivals-type-tag {
+  font-size: 0.7rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.arrivals-card-sub {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arrivals-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+.arrivals-card-time {
+  font-size: 0.74rem;
+  color: var(--text-tertiary, var(--text-secondary));
+  white-space: nowrap;
+}
+.arrivals-card-del {
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0 0.65rem;
+  cursor: pointer;
+}
+.arrivals-card-del:hover {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+}
+.arrivals-empty {
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.arrivals-more-wrap {
+  margin-top: 0.6rem;
+  text-align: center;
+}
+
+/* 訂閱資料夾管理 Modal */
+.subscriptions-modal-content {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.subscriptions-modal-content .modal-header,
+.subscriptions-modal-content .modal-footer {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+}
+.subscriptions-sched-badge {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  font-weight: 500;
+  font-size: 0.72rem;
+}
+.subscriptions-grid {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 1rem;
+}
+@media (max-width: 767.98px) {
+  .subscriptions-grid { grid-template-columns: 1fr; }
+}
+.subscriptions-sidebar {
+  border-right: 1px solid var(--border);
+  padding-right: 0.85rem;
+}
+@media (max-width: 767.98px) {
+  .subscriptions-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding-right: 0;
+    padding-bottom: 0.75rem;
+  }
+}
+.subscriptions-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.subscriptions-folder-row {
+  display: flex;
+  align-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+}
+.subscriptions-folder-row.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+  border-color: var(--accent);
+}
+.subscriptions-folder-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0.42rem 0.55rem;
+  display: flex;
+  align-items: center;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.subscriptions-folder-count {
+  margin-left: auto;
+  padding-left: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.subscriptions-folder-tools {
+  display: flex;
+  align-items: center;
+  padding-right: 0.2rem;
+}
+.subscriptions-form {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.8rem;
+}
+.subscriptions-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.subscription-item-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--bg-page, var(--bg-surface));
+}
+.subscription-item-card.is-paused { opacity: 0.65; }
+.subscription-item-info {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.subscription-item-meta {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  margin-top: 0.2rem;
+}
+.subscription-item-latest {
+  font-size: 0.76rem;
+  color: var(--accent);
+  margin-top: 0.12rem;
+}
+.subscription-item-error {
+  font-size: 0.75rem;
+  color: #dc2626;
+  margin-top: 0.15rem;
+}
+.subscription-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
 }

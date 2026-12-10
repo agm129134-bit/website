@@ -72,6 +72,8 @@
       { title: "外觀與版面", icon: "bi-palette", keys: ["色系", "主題", "版面", "appearance"], available: () => typeof window.openAppearanceDrawer === "function" && onHome(), run: () => window.openAppearanceDrawer() },
       { title: "切換深淺色", icon: "bi-moon-stars", keys: ["dark", "深色", "淺色", "主題"], available: () => typeof toggleThemeMode === "function", run: () => toggleThemeMode() },
       { title: "自習室（番茄鐘＋白噪音）", icon: "bi-hourglass-split", keys: ["study", "番茄", "專注", "pomodoro"], available: () => !!window.StudyRoom, run: () => window.StudyRoom.open() },
+      { title: "訂閱資料夾與追更管理", icon: "bi-folder2-open", keys: ["訂閱", "rss", "通知", "追更", "subscriptions"], available: () => !!window.NotificationsCenter, run: () => window.NotificationsCenter.openModal() },
+      { title: "新書到館時間軸", icon: "bi-stars", keys: ["新書", "到館", "通知", "arrivals", "timeline"], available: () => !!window.NotificationsCenter, run: () => window.NotificationsCenter.scrollToArrivals() },
       { title: "新手導覽", icon: "bi-signpost-split", keys: ["tour", "教學", "說明"], available: () => !!window.WebLibraryTour && onHome(), run: () => window.WebLibraryTour.start(true) },
       {
         title: "站內開啟目前選中的書",

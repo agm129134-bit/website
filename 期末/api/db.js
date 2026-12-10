@@ -31,12 +31,16 @@ if (!fs.existsSync(DATA_DIR)) {
 //  - games    : 混合集合，分為兩種類型（以 type 欄位區分）：
 //               - 預設卡：{ type: 'default', order: 0..n, id, title, url, badge, badgeClass, tags, desc, isCustom: false, openInNewTab? }，一張卡一筆。
 //               - 使用者：{ type: 'user', user, custom: [], hidden: [], updatedAt }，每個帳號一筆。
-// 建立五個獨立的 NoSQL 集合
+//  - subscriptions : user(唯一)、folders[]、items[]、lastManualCheckAt、updatedAt（階段 2 訂閱資料夾）
+//  - notifications : user(唯一)、items[]（每人上限 100 筆）、updatedAt（階段 2 站內通知／新書到館）
+// 建立獨立的 NoSQL 集合
 const accountsDb = Datastore.create({ filename: path.join(DATA_DIR, 'accounts.db'), autoload: true });
 const bookmarksDb = Datastore.create({ filename: path.join(DATA_DIR, 'bookmarks.db'), autoload: true });
 const bookshelfDb = Datastore.create({ filename: path.join(DATA_DIR, 'bookshelf.db'), autoload: true });
 const musicDb = Datastore.create({ filename: path.join(DATA_DIR, 'music.db'), autoload: true });
 const gamesDb = Datastore.create({ filename: path.join(DATA_DIR, 'games.db'), autoload: true });
+const subscriptionsDb = Datastore.create({ filename: path.join(DATA_DIR, 'subscriptions.db'), autoload: true });
+const notificationsDb = Datastore.create({ filename: path.join(DATA_DIR, 'notifications.db'), autoload: true });
 
 // ensureIndex + unique:true：同一個 username / user 不能有兩筆，等於資料庫層的「不可重複」限制，
 // 同時加快用這個欄位查詢。.catch(() => {}) 是索引已存在或建立失敗時不要讓程式崩潰。
@@ -45,6 +49,8 @@ accountsDb.ensureIndex({ fieldName: 'username', unique: true }).catch(() => {});
 bookmarksDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 bookshelfDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 musicDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
+subscriptionsDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
+notificationsDb.ensureIndex({ fieldName: 'user', unique: true }).catch(() => {});
 
 // 下面兩個函式處理密碼安全：資料庫裡絕對不存明文密碼。
 // ==========================================
@@ -250,13 +256,15 @@ async function autoMigrate() {
 // 立即觸發一次自檢與遷移
 autoMigrate();
 
-// 對外匯出：五個集合與密碼、遷移相關函式，給 api/sync.js 等模組使用。
+// 對外匯出：七個集合與密碼、遷移相關函式，給 api/sync.js、api/subscriptions.js 等模組使用。
 module.exports = {
     accountsDb,
     bookmarksDb,
     bookshelfDb,
     musicDb,
     gamesDb,
+    subscriptionsDb,
+    notificationsDb,
     hashPassword,
     verifyPassword,
     autoMigrate

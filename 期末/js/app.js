@@ -241,8 +241,9 @@ function initSeamlessPageTransitions() {
 // 流程：fetch 取得 HTML -> 解析成 Document -> 換樣式、導航列、內容 -> 重新初始化該頁的功能。
 // 任何一步失敗都 fallback 成一般整頁跳轉（window.location.href），確保一定換得過去。
 async function seamlessNavigateTo(url, isPopState = false) {
-  // 站內開啟面板開著就先關掉（清掉 iframe，避免影片在背景繼續播）
+  // 站內開啟面板與通知浮層開著就先關掉（清掉 iframe，避免影片在背景繼續播）
   if (window.SiteViewer) window.SiteViewer.close();
+  if (window.NotificationsCenter && window.NotificationsCenter.closePopover) window.NotificationsCenter.closePopover(false);
   try {
     const res = await fetch(url);
     if (!res.ok) {
@@ -337,6 +338,10 @@ async function seamlessNavigateTo(url, isPopState = false) {
     // 導覽列是從 HTML 重新換上的，Docker 選單會變回預設的完整管理選單；8095 要立刻換回 In Docker 選單
     if (document.getElementById("dockerDropdownWrapper") && typeof window.checkDockerStatus === "function") {
       window.checkDockerStatus();
+    }
+    // 階段 2：同步新頁面的通知鈴鐺未讀數與首頁「新書到館」時間軸
+    if (window.NotificationsCenter && typeof window.NotificationsCenter.init === "function") {
+      window.NotificationsCenter.init();
     }
 
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -3043,13 +3048,14 @@ async function exportFullBackup() {
   }
   showToast("正在打包完整帳號備份…", "bi-hourglass-split text-info");
   try {
-    const [profile, bookmarks, shelf, rules, games, music] = await Promise.all([
+    const [profile, bookmarks, shelf, rules, games, music, subs] = await Promise.all([
       fetchJsonOrThrow("/api/user/profile", "個人資料"),
       fetchJsonOrThrow("/api/user/bookmarks", "書籤"),
       fetchJsonOrThrow("/api/user/bookshelf", "書架"),
       fetchJsonOrThrow("/api/user/custom-rules", "自訂規則"),
       fetchJsonOrThrow("/api/user/games", "遊戲專區"),
       fetchJsonOrThrow("/api/user/music", "音樂庫"),
+      fetch("/api/subscriptions").then((r) => r.json().catch(() => null)).catch(() => null),
     ]);
     const p = profile.profile || {};
     const backup = {
@@ -3078,6 +3084,8 @@ async function exportFullBackup() {
       customRules: rules.rules || [],
       games: { custom: games.custom || [], hidden: games.hidden || [] },
       music: music.tracks || [],
+      // 階段 2：訂閱資料夾與訂閱清單（不含暫態通知；舊備份沒有此欄不影響還原）
+      subscriptions: subs && subs.ok ? { folders: subs.folders || [], items: subs.items || [] } : { folders: [], items: [] },
     };
 
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -3180,6 +3188,20 @@ window.handleImportFullBackup = function (event) {
         step(() => postJsonOrThrow("/api/user/custom-rules", { rules: arr(b.customRules), updatedAt: new Date().toISOString() }, "自訂規則")),
         step(() => postJsonOrThrow("/api/user/games", { custom: arr(games.custom), hidden: arr(games.hidden) }, "遊戲專區")),
         step(() => postJsonOrThrow("/api/user/music", { tracks: arr(b.music) }, "音樂庫")),
+        ...(b.subscriptions && typeof b.subscriptions === "object"
+          ? [step(async () => {
+              const r = await fetch("/api/subscriptions/restore", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  folders: arr(b.subscriptions.folders),
+                  items: arr(b.subscriptions.items),
+                }),
+              });
+              const d = await r.json().catch(() => null);
+              if (!r.ok || !d || !d.ok) throw new Error(`訂閱資料夾：${(d && d.error) || "HTTP " + r.status}`);
+            })]
+          : []),
       ]);
 
       // 清掉本分頁的偏好快取，重新載入後從伺服器拿還原後的版本
