@@ -19,7 +19,7 @@
 .wl-book3d-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1060;
+  z-index: 1045; /* 低於 Bootstrap modal（背板 1050、視窗 1055），書頁裡按「站內開啟」等視窗才會蓋在上面；高於導覽列與動態島（1040） */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -290,7 +290,7 @@
 .wl-tower-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1065;
+  z-index: 1045; /* 同上：原本 1065 會把「站內開啟」視窗壓在書塔下面 */
   display: flex;
   flex-direction: column;
   background: var(--bg-surface, #f5f0e6);

@@ -21,6 +21,14 @@ const zlib = require('zlib');
 
 // 預設 User-Agent，偽裝成一般 Chrome 瀏覽器，避免被部分網站當成機器人擋掉。
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+// 維基百科等 Wikimedia 網站的使用者代理政策：程式不可假冒瀏覽器，否則直接回 HTTP 429。
+// 對這些網域改送誠實的程式名稱（不含任何個人資料），正文抽取與 AI 摘要才讀得到。
+const HONEST_UA = 'WebLibrary/1.0 (self-hosted bookmark manager; Node.js)';
+const HONEST_UA_HOSTS = ['wikipedia.org', 'wikimedia.org', 'wiktionary.org', 'wikibooks.org', 'wikiquote.org', 'wikisource.org', 'wikivoyage.org', 'wikinews.org', 'wikiversity.org', 'wikidata.org', 'mediawiki.org'];
+function defaultUaFor(hostname) {
+    const h = String(hostname || '').toLowerCase();
+    return HONEST_UA_HOSTS.some((d) => h === d || h.endsWith('.' + d)) ? HONEST_UA : DEFAULT_UA;
+}
 // 這些結尾的主機名稱通常是內網專用，直接拒絕。
 const BLOCKED_HOST_SUFFIX = ['.localhost', '.local', '.internal', '.lan', '.home', '.intranet'];
 
@@ -161,7 +169,7 @@ function safeFetchText(urlStr, opts = {}) {
         const client = u.protocol === 'https:' ? https : http;
         // 預設標頭；Accept-Encoding 告訴對方可壓縮傳輸（省流量），下面會自己解壓縮。呼叫端傳的 headers 可覆蓋預設。
         const reqHeaders = {
-            'User-Agent': DEFAULT_UA,
+            'User-Agent': defaultUaFor(u.hostname),
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.5',
             'Accept-Language': 'zh-TW,zh;q=0.9,zh-CN;q=0.8,ja;q=0.6,en;q=0.5',
             'Accept-Encoding': 'gzip, deflate, br',
