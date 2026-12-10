@@ -46,7 +46,7 @@
   max-height: calc(100vh - 2rem);
   display: flex;
   flex-direction: column;
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   color: var(--text-primary, #1f2937);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 16px;
@@ -212,7 +212,8 @@
  * 2. 積讀書塔：主頁入口區塊＋全螢幕 3D／2D 面板
  * ========================================================================== */
 .read-later-tower-section {
-  background: var(--bg-card, #ffffff);
+  /* 原本用不存在的 --bg-card，深色主題會退回白底：改用各色系都有定義的 --bg-surface */
+  background: var(--bg-surface, #ffffff);
   color: var(--text-primary, #1f2937);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 14px;
@@ -302,7 +303,7 @@
   justify-content: space-between;
   gap: 0.65rem;
   padding: 0.75rem 1.15rem;
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border-bottom: 1px solid var(--border, #d8cfc2);
 }
 .wl-tower-header h2 {
@@ -343,7 +344,7 @@
   max-width: min(420px, calc(100% - 2rem));
   padding: 0.55rem 0.85rem;
   border-radius: 10px;
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   color: var(--text-primary, #1f2937);
   border: 1px solid var(--border, #d8cfc2);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
@@ -352,7 +353,7 @@
 .wl-tower-detail {
   width: 340px;
   max-width: 100%;
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border-left: 1px solid var(--border, #d8cfc2);
   padding: 1.1rem;
   overflow-y: auto;
@@ -374,7 +375,7 @@
   gap: 0.85rem;
 }
 .wl-tower-card2d {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 12px;
   padding: 0.9rem;
@@ -417,7 +418,7 @@
 }
 .wl-acg-view-tab {
   border: 1px solid var(--border, #d8cfc2);
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   color: var(--text-primary, #1f2937);
   border-radius: 999px;
   padding: 0.45rem 1.05rem;
@@ -435,7 +436,7 @@
 }
 
 .wl-animebox-panel {
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
   color: var(--text-primary, #1f2937);
   border: 1px solid var(--border, #d8cfc2);
   border-radius: 16px;
@@ -492,7 +493,7 @@
   padding: 1rem;
   max-height: 460px;
   overflow-y: auto;
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
 }
 .wl-animebox-drawer[hidden] {
   display: none;
@@ -520,7 +521,7 @@
   object-fit: cover;
   border-radius: 6px;
   flex-shrink: 0;
-  background: var(--bg-card, #ffffff);
+  background: var(--bg-surface, #ffffff);
 }
 .wl-animebox-item-title {
   font-weight: 700;

@@ -144,7 +144,7 @@
       if (it.score != null) subParts.push(`★ ${it.score}`);
       return `
         <button type="button" class="wl-animebox-item" data-title="${esc(displayTitle)}" data-cover="${esc(it.image || "")}">
-          ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div style="width:44px;height:60px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--bg-card);border:1px solid var(--border);"><i class="bi bi-film"></i></div>`}
+          ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div style="width:44px;height:60px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--bg-surface);border:1px solid var(--border);"><i class="bi bi-film"></i></div>`}
           <div style="min-width:0;flex:1;">
             <div class="wl-animebox-item-title">${esc(displayTitle)}</div>
             ${subParts.length ? `<div class="wl-animebox-item-sub">${esc(subParts.join(" · "))}</div>` : ""}

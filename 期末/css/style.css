@@ -8164,18 +8164,26 @@ html[data-palette]:not([data-palette="classic"]) .continue-title {
   letter-spacing: 0.04em;
 }
 
-/* ≥1200px 三欄版面：繼續閱讀與新書到館和書架一樣放在右邊兩欄；左側目錄側欄自動跨列 */
+/* ≥1200px 三欄版面：繼續閱讀、新書到館、積讀書塔（階段 3C）和書架一樣放在右邊兩欄；
+   左側目錄側欄（toolbar）在右邊每多一個顯示中的區塊就多跨一列，否則會被跨整列的區塊蓋住 */
 @media (min-width: 1200px) {
   html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="continue"],
-  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="arrivals"] {
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="arrivals"],
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root] > [data-section-id="read-later-tower"] {
     grid-column: 2 / -1;
   }
   html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"],
-  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"] {
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"],
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="read-later-tower"]:not([hidden])) > [data-section-id="toolbar"] {
     grid-row: span 2;
   }
-  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)):has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"] {
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)):has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)) > [data-section-id="toolbar"],
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)):has(> [data-section-id="read-later-tower"]:not([hidden])) > [data-section-id="toolbar"],
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)):has(> [data-section-id="read-later-tower"]:not([hidden])) > [data-section-id="toolbar"] {
     grid-row: span 3;
+  }
+  html[data-palette]:not([data-palette="classic"]) main[data-layout-root]:has(> [data-section-id="continue"]:not([hidden]):not(.is-empty)):has(> [data-section-id="arrivals"]:not([hidden]):not(.is-empty)):has(> [data-section-id="read-later-tower"]:not([hidden])) > [data-section-id="toolbar"] {
+    grid-row: span 4;
   }
 }
 
