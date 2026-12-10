@@ -3,6 +3,22 @@
 > 寫給接手的 Antigravity。專案在 `F:\網站系統設計\website\期末`（git repo 根目錄是 `F:\網站系統設計\website`，main 已推到 GitHub `origin`）。所有介面文字、註解、commit 訊息用**繁體中文（台灣用語）**。
 > 目標：做完階段 3C、3D、4、5、6，最後整理文件。每一段開工前都要先和使用者確認細節（見第 3 節）。
 
+
+## 0. 最新交接（2026-12-10 晚，Claude 用量到 10% 停手）
+
+main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建（之後一律從主資料夾 `期末` 執行 `docker compose up -d --build`；Claude 的 worktree 已移除）。
+
+**接下來要做（依序）**
+1. **階段 6 待修清單第 18～20 項**（`docs/phase0-spec.md` 第七輪清單；使用者已決定，開工前不用再問大方向，細節照清單）：
+   - 18 閱覽檯空著改「隨機推薦一本」＋「換一本」（`js/reading-desk.js`、`js/app.js` 的 `renderReadingDesk(null)`）。
+   - 19 積讀書塔依類型換外觀：動畫／影片＝BD／DVD 盒、漫畫／小說＝書本、一般網頁＝筆記本或文件夾（`js/three-tower.js`，參考 `js/three-anime-box.js`）。**使用者已在問進度，優先做。**
+   - 20 動態島蓋在 3D 面板上（CSS 一條規則）。
+   - 15、16、17 也在清單上（書名 U+FFFD、學習站 403、維基百科摘要挑到參考文獻）。
+2. **階段 5 剩下的部分**（規格 `docs/phase5-spec.md`，Q1～Q8 已決議；Q9 決議：由 AI 代為操作使用者已登入的 Chrome，**每一步建立／送出前先問使用者**，金鑰與密碼一律由使用者自己貼）：
+   - 已完成：公開倉庫 https://github.com/agm129134-bit/web-library （本機 clone 在 `F:\網站系統設計\web-library-deploy`）、同步腳本 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`、`render.yaml`（Node 原生、`npm install`／`node server.js`、`AI_KEY_SECRET` 由 Render 自動產生、`ENABLE_SCHEDULER=true`、VAPID 三個變數 `sync: false`）、篡改猴 1.11.0 允許 `onrender.com`。
+   - 待做：Render 後台 New → Blueprint 選 `web-library` 倉庫建立服務（`OWNER_USER` **不設**）；用 `node scripts/gen-vapid.js` 產生 VAPID 金鑰存到本機檔案，**請使用者自己貼**進 Render；部署後驗證 `/api/health`、登入、書籤、ACG、學習站、公開書架、AI 摘要、手機 Web Push（https）、manifest；UptimeRobot（使用者沒帳號就請他自己註冊）每 5 分鐘打 `https://<服務>.onrender.com/api/health`；最後更新 `docs/rebuild-spec.md` 第 8 節與 README。
+3. 主倉庫有改動要同步到 Render 時，先 commit／push 主倉庫，再跑上面的同步腳本。
+
 ## 1. 目前進度（main `0336c53`，已 push，8095 Docker 已重建）
 
 | 階段 | 狀態 |
