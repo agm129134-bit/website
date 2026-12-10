@@ -1279,17 +1279,14 @@
   }
 
   function populateBookshelfQuickPick(kind, container, titleInput, sourceSelect, sourceIdInput) {
+    // 書架資料由 app.js 放在記憶體，透過 getMangaBookshelf／getNovelBookshelf 取得
     let list = [];
     try {
-      if (kind === "manga" && Array.isArray(window.mangaBookshelf)) list = window.mangaBookshelf;
-      else if (kind === "novel" && Array.isArray(window.novelBookshelf)) list = window.novelBookshelf;
-      else {
-        const key = kind === "manga" ? "manga_bookshelf" : "novel_bookshelf";
-        const raw = JSON.parse(sessionStorage.getItem(key) || "[]");
-        if (Array.isArray(raw)) list = raw;
-      }
+      const getter = kind === "manga" ? window.getMangaBookshelf : window.getNovelBookshelf;
+      const raw = typeof getter === "function" ? getter() : [];
+      if (Array.isArray(raw)) list = raw;
     } catch (e) {}
-    const online = list.filter((b) => b && b.id && b.source !== "local");
+    const online = list.filter((b) => b && b.id && b.source !== "local" && !String(b.id).startsWith("crule:"));
     if (!online.length) return;
 
     container.appendChild(el("span", "small text-muted", "從書架快速帶入："));
@@ -1309,8 +1306,10 @@
       titleInput.value = b.title || b.name || "";
       const idStr = String(b.id || "");
       if (kind === "manga") {
-        sourceSelect.value = idStr.startsWith("copymanga:") || b.source === "copymanga" ? "copymanga" : "baozimh";
-        sourceIdInput.value = idStr.replace(/^(baozimh:|copymanga:)/, "");
+        // 書架 ID：拷貝漫畫 = copy_xxx、包子漫畫 = baozi_xxx（見 api/manga.js）；自訂規則（crule:）不支援追更
+        const isCopy = idStr.startsWith("copy_") || b.source === "CopyManga" || b.source === "copymanga";
+        sourceSelect.value = isCopy ? "copymanga" : "baozimh";
+        sourceIdInput.value = idStr.replace(/^(baozi_|copy_|baozimh:|copymanga:)/, "");
       } else {
         sourceSelect.value = b.source === "kakuyomu" ? "kakuyomu" : "syosetu";
         sourceIdInput.value = idStr;

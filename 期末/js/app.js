@@ -42,7 +42,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 

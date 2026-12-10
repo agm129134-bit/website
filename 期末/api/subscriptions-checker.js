@@ -345,21 +345,26 @@ async function checkAnimeSubscription(item) {
     // 1. Bangumi 條目集數檢查
     if (item.source === 'bangumi' || bgmId) {
         if (!bgmId) throw new Error('請提供有效的 Bangumi 條目 ID 或網址');
-        const apiUrl = `https://api.bgm.tv/v0/episodes?subject_id=${bgmId}&type=0&limit=100`;
-        await waitForDomainSlot(apiUrl);
-        const resp = await safeFetchText(apiUrl, {
-            headers: {
-                'Accept': 'application/json',
-                'User-Agent': 'WebLibrary/2.0 (SubscriptionChecker)'
-            },
-            timeoutMs: CHECK_TIMEOUT_MS,
-            maxBytes: CHECK_MAX_BYTES
-        });
-        if (resp.status < 200 || resp.status >= 300) {
-            throw new Error(`Bangumi 查詢失敗 (HTTP ${resp.status})`);
-        }
-        let parsed;
-        try { parsed = JSON.parse(resp.text); } catch (e) { throw new Error('Bangumi 回應格式異常'); }
+        const fetchEpisodes = async (offset) => {
+            const apiUrl = `https://api.bgm.tv/v0/episodes?subject_id=${bgmId}&type=0&limit=100&offset=${offset}`;
+            await waitForDomainSlot(apiUrl);
+            const resp = await safeFetchText(apiUrl, {
+                headers: {
+                    'Accept': 'application/json',
+                    'User-Agent': 'WebLibrary/2.0 (SubscriptionChecker)'
+                },
+                timeoutMs: CHECK_TIMEOUT_MS,
+                maxBytes: CHECK_MAX_BYTES
+            });
+            if (resp.status < 200 || resp.status >= 300) {
+                throw new Error(`Bangumi 查詢失敗 (HTTP ${resp.status})`);
+            }
+            try { return JSON.parse(resp.text); } catch (e) { throw new Error('Bangumi 回應格式異常'); }
+        };
+        let parsed = await fetchEpisodes(0);
+        // 超過 100 集的長篇（例如名偵探柯南）：再抓最後一頁，才拿得到真正的最新集
+        const total = Number(parsed && parsed.total) || 0;
+        if (total > 100) parsed = await fetchEpisodes(total - 100);
         const list = Array.isArray(parsed && parsed.data) ? parsed.data : [];
         if (!list.length) {
             return { ok: true, updatedState: { source: 'bangumi', sourceId: bgmId, lastError: '' }, newEntries: [] };
@@ -435,13 +440,11 @@ async function checkAnimeSubscription(item) {
  */
 async function checkMangaSubscription(item) {
     const isInitial = !item.lastItemKey;
-    let mangaId = String(item.sourceId || '').trim();
-    if (!mangaId) throw new Error('缺少漫畫作品 ID');
-    if (item.source === 'baozimh' && !mangaId.includes(':')) {
-        mangaId = `baozimh:${mangaId}`;
-    } else if (item.source === 'copymanga' && !mangaId.includes(':')) {
-        mangaId = `copymanga:${mangaId}`;
-    }
+    // api/manga.js 的作品 ID 慣例：包子漫畫 = baozi_<代號>、拷貝漫畫 = copy_<path_word>（漫畫書架存的也是這個格式）。
+    // 這裡先去掉任何舊前綴，再依來源補上正確前綴，getMangaChapters 才分得出要打哪個來源。
+    const rawMangaId = String(item.sourceId || '').trim().replace(/^(baozi_|copy_|baozimh:|copymanga:)/, '');
+    if (!rawMangaId) throw new Error('缺少漫畫作品 ID');
+    const mangaId = item.source === 'copymanga' ? `copy_${rawMangaId}` : `baozi_${rawMangaId}`;
     await waitForDomainSlot(item.source === 'copymanga' ? 'https://api.2025copy.com' : 'https://www.baozimh.com');
     const chapters = await getMangaChapters(mangaId, item.title || '', '', process.env.COPYMANGA_TOKEN || '');
     if (!Array.isArray(chapters) || !chapters.length) {
@@ -450,7 +453,7 @@ async function checkMangaSubscription(item) {
     const latest = chapters[chapters.length - 1];
     const chTitle = cleanText(latest.title || latest.name || `第 ${chapters.length} 話`, 100);
     const chKey = `manga:${mangaId}:${latest.id || latest.chapterId || chTitle}`;
-    const srcLabel = mangaId.startsWith('copymanga:') || item.source === 'copymanga' ? '拷貝漫畫' : '包子漫畫';
+    const srcLabel = item.source === 'copymanga' ? '拷貝漫畫' : '包子漫畫';
     const updatedState = {
         lastItemKey: chKey,
         lastItemTitle: chTitle,

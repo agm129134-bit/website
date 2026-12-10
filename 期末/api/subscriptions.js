@@ -215,6 +215,15 @@ function sanitizeSubInput(body, existing = null, validFolderIds = new Set()) {
     );
     const enabled = body.enabled != null ? Boolean(body.enabled) : (existing ? Boolean(existing.enabled) : true);
 
+    // 編輯時若換了追蹤目標（類型、網址、來源或作品 ID），舊的基線與 Feed 網址都不再適用：
+    // 清掉後下次檢查重新建立基線，避免拿舊作品的最新項目去比、一次跳出好幾筆錯誤通知。
+    const targetChanged = Boolean(existing) && (
+        existing.type !== type || (existing.url || '') !== cleanUrl || (existing.sourceId || '') !== sourceId
+        || (type !== 'website' && (existing.source || '') !== source)
+    );
+    const keepState = Boolean(existing) && !targetChanged;
+    const keptFeedUrl = rawFeedUrl && body.feedUrl == null && targetChanged ? '' : cleanFeedUrl;
+
     const finalTitle = title || (cleanUrl ? (() => { try { return new URL(cleanUrl).hostname; } catch { return '未命名訂閱'; } })() : (sourceId || '未命名訂閱'));
     const now = new Date().toISOString();
 
@@ -224,23 +233,46 @@ function sanitizeSubInput(body, existing = null, validFolderIds = new Set()) {
         type,
         title: finalTitle,
         url: cleanUrl,
-        feedUrl: cleanFeedUrl,
+        feedUrl: keptFeedUrl,
         source,
         sourceId,
         ruleName,
         checkIntervalMin,
         enabled,
         lastCheckedAt: existing ? existing.lastCheckedAt : null,
-        nextCheckAt: existing ? existing.nextCheckAt : now,
-        lastItemKey: existing ? existing.lastItemKey : '',
-        lastItemTitle: existing ? existing.lastItemTitle : '',
-        lastEtag: existing ? existing.lastEtag : '',
-        lastModified: existing ? existing.lastModified : '',
-        lastContentHash: existing ? existing.lastContentHash : '',
-        lastError: existing ? existing.lastError : '',
+        nextCheckAt: keepState ? existing.nextCheckAt : now,
+        lastItemKey: keepState ? existing.lastItemKey : '',
+        lastItemTitle: keepState ? existing.lastItemTitle : '',
+        lastEtag: keepState ? existing.lastEtag : '',
+        lastModified: keepState ? existing.lastModified : '',
+        lastContentHash: keepState ? existing.lastContentHash : '',
+        lastError: keepState ? existing.lastError : '',
         createdAt: existing ? existing.createdAt : now,
         updatedAt: now
     };
+}
+
+// 檢查結果會寫回的欄位（其餘欄位以資料庫裡的最新值為準）
+const CHECK_STATE_KEYS = [
+    'source', 'feedUrl', 'sourceId', 'title', 'lastCheckedAt', 'nextCheckAt', 'lastItemKey', 'lastItemTitle',
+    'lastEtag', 'lastModified', 'lastContentHash', 'lastError', 'updatedAt'
+];
+
+/**
+ * 檢查可能要跑好幾秒甚至幾分鐘：存檔時重新讀取最新文件，只把檢查結果寫回「檢查期間沒被使用者改過」的項目，
+ * 避免覆蓋同一時間的新增、編輯、刪除或資料夾變更。
+ * @param {Array<{ item: object, prevUpdatedAt: string }>} checked 檢查過的項目與檢查前的 updatedAt
+ */
+async function saveCheckResults(user, checked) {
+    const fresh = await getSubDoc(user);
+    for (const { item, prevUpdatedAt } of checked) {
+        const target = fresh.items.find((it) => it.id === item.id);
+        if (!target || target.updatedAt !== prevUpdatedAt) continue;
+        for (const k of CHECK_STATE_KEYS) {
+            if (k in item) target[k] = item[k];
+        }
+    }
+    return saveSubDoc(fresh);
 }
 
 /**
@@ -284,28 +316,23 @@ async function runScheduledScan() {
         const nowMs = Date.now();
         for (const rawDoc of docs) {
             if (!rawDoc || !rawDoc.user || !Array.isArray(rawDoc.items) || !rawDoc.items.length) continue;
-            let dirty = false;
+            const checked = [];
             for (const item of rawDoc.items) {
                 if (!item.enabled) continue;
                 const dueMs = item.nextCheckAt ? Date.parse(item.nextCheckAt) : 0;
                 if (Number.isFinite(dueMs) && dueMs > nowMs) continue;
+                const prevUpdatedAt = item.updatedAt;
                 try {
                     await runSingleCheck(rawDoc.user, rawDoc, item);
-                    dirty = true;
                 } catch (e) {
                     item.lastError = cleanText(e.message || '排程檢查異常', 160);
                     item.lastCheckedAt = new Date().toISOString();
                     item.nextCheckAt = new Date(Date.now() + normalizeInterval(item.checkIntervalMin) * 60 * 1000).toISOString();
-                    dirty = true;
                 }
+                checked.push({ item, prevUpdatedAt });
             }
-            if (dirty) {
-                await saveSubDoc({
-                    user: rawDoc.user,
-                    folders: Array.isArray(rawDoc.folders) ? rawDoc.folders : [],
-                    items: rawDoc.items,
-                    lastManualCheckAt: rawDoc.lastManualCheckAt || null
-                });
+            if (checked.length) {
+                await saveCheckResults(rawDoc.user, checked);
             }
         }
     } catch (err) {
@@ -477,8 +504,9 @@ async function handleSubscriptionsRoute(req, res) {
                     });
                 }
                 itemCheckCooldown.set(coolKey, Date.now());
+                const prevUpdatedAt = target.updatedAt;
                 const r = await runSingleCheck(user, doc, target);
-                await saveSubDoc(doc);
+                await saveCheckResults(user, [{ item: target, prevUpdatedAt }]);
                 const notifDoc = await getNotifDoc(user);
                 if (r.blocked) {
                     return sendJson(res, 403, { ok: false, error: r.error, item: target });
@@ -506,26 +534,29 @@ async function handleSubscriptionsRoute(req, res) {
             }
 
             const targets = doc.items.filter((it) => it.enabled);
+            // 先把冷卻時間存起來，避免同時送出兩次「全部檢查」都通過冷卻判斷
             doc.lastManualCheckAt = new Date().toISOString();
-            let checked = 0;
+            await saveSubDoc(doc);
             let newCount = 0;
             const errors = [];
+            const checkedList = [];
 
             for (const item of targets) {
+                const prevUpdatedAt = item.updatedAt;
                 const r = await runSingleCheck(user, doc, item);
-                checked++;
+                checkedList.push({ item, prevUpdatedAt });
                 newCount += r.added;
                 if (!r.ok) errors.push({ id: item.id, title: item.title, error: r.error });
             }
 
-            await saveSubDoc(doc);
+            const savedAll = await saveCheckResults(user, checkedList);
             const notifDoc = await getNotifDoc(user);
             return sendJson(res, 200, {
                 ok: true,
-                checked,
+                checked: checkedList.length,
                 newCount,
                 errors,
-                items: doc.items,
+                items: savedAll.items,
                 unreadCount: countUnread(notifDoc.items),
                 cooldownRemainSec: Math.ceil(MANUAL_CHECK_ALL_COOLDOWN_MS / 1000)
             });
