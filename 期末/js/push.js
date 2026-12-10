@@ -75,6 +75,15 @@
   }
 
   // ---------- 支援度與狀態 ----------
+  // iPhone／iPad（iPadOS 會假裝成 Mac，用觸控點判斷）；只有「加到主畫面」後從圖示開啟才有 Web Push
+  function isIOS() {
+    const ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+  function isStandalone() {
+    return window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  }
+
   function isSupported() {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   }
@@ -95,11 +104,11 @@
 
   /**
    * 目前這台裝置的推播狀態：
-   * unsupported｜insecure｜guest｜disabled（站台未開啟）｜denied（權限被封鎖）｜off｜on
+   * unsupported｜insecure｜ios-install（iPhone／iPad 尚未加到主畫面）｜guest｜disabled（站台未開啟）｜denied（權限被封鎖）｜off｜on
    */
   async function getStatus() {
     if (!window.isSecureContext) return "insecure";
-    if (!isSupported()) return "unsupported";
+    if (!isSupported()) return isIOS() && !isStandalone() ? "ios-install" : "unsupported";
     if (!isLoggedIn()) return "guest";
     const cfg = await getConfig();
     if (!cfg || !cfg.enabled) return "disabled";
@@ -109,8 +118,9 @@
   }
 
   const STATUS_TEXT = {
-    insecure: "推播只能在 HTTPS 或 localhost 網址使用；用區網 IP（http://192.168…）開啟時不支援。",
-    unsupported: "這個瀏覽器不支援 Web Push（iPhone／iPad 目前不支援）。",
+    insecure: "推播只能在 HTTPS 或 localhost 網址使用；用區網 IP（http://192.168…）開啟時不支援。手機與平板請用 HTTPS 網址開啟本站。",
+    "ios-install": "iPhone／iPad 要先把本站加到主畫面：在 Safari 點「分享」→「加入主畫面」，再從主畫面的圖示開啟本站並登入，就能在這裡開啟推播（需 iOS／iPadOS 16.4 以上）。",
+    unsupported: "這個瀏覽器不支援 Web Push；iPhone／iPad 請更新到 iOS 16.4 以上。",
     guest: "登入帳號後才能開啟推播。",
     disabled: "此站台未開啟推播。",
     denied: "通知權限已被封鎖：請點網址列左邊的圖示，把「通知」改回「允許」後重新整理頁面。",
@@ -182,10 +192,18 @@
   async function mountPopoverPrompt(pop) {
     if (!pop || !isLoggedIn()) return;
     const status = await getStatus();
-    if (status !== "off" || !pop.isConnected) return;
+    if ((status !== "off" && status !== "ios-install") || !pop.isConnected) return;
     // 浮層重畫時舊的提示會被清掉；避免非同步期間重複插入
     if (pop.querySelector(".push-popover-prompt")) return;
     const row = el("div", "push-popover-prompt");
+    if (status === "ios-install") {
+      row.appendChild(icon("bi-phone"));
+      row.appendChild(el("span", "push-popover-text", "想收推播？在 Safari 點「分享」→「加入主畫面」，再從主畫面圖示開啟本站。"));
+      const footer = pop.querySelector(".notif-popover-footer");
+      if (footer) pop.insertBefore(row, footer);
+      else pop.appendChild(row);
+      return;
+    }
     row.appendChild(icon("bi-bell"));
     row.appendChild(el("span", "push-popover-text", "背景檢查到新書時跳出系統通知"));
     const btn = el("button", "btn btn-sm arrivals-btn", "在這台裝置開啟推播");
@@ -239,7 +257,7 @@
       section.appendChild(note);
     }
 
-    if (status === "insecure" || status === "unsupported" || status === "guest" || status === "disabled") return;
+    if (status === "insecure" || status === "unsupported" || status === "ios-install" || status === "guest" || status === "disabled") return;
 
     const actions = el("div", "push-settings-actions");
     if (status === "off") {

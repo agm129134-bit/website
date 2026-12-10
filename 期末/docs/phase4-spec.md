@@ -29,6 +29,9 @@
 | Q6 | 點推播之後去哪 | **開本站主頁並捲到「新書到館」區塊**（已有本站分頁就聚焦那個分頁），不直接開外部網址；單筆時把該通知標為已讀 | 單筆直接開該作品的網址，多筆才開主頁 |
 | Q7 | 通知權限介面放哪 | **兩處**：(a) 通知鈴鐺浮層底部一行「在這台裝置開啟推播」（已開就不顯示）；(b) 訂閱資料夾面板新增「推播通知」區塊：本裝置開關、「傳送測試推播」、已登記裝置清單（瀏覽器＋登記日期，可個別移除）、Q5 的隱藏內容開關。**一定要使用者按按鈕才跳瀏覽器權限詢問**，不在載入時自動問 | 只放在外觀與版面設定抽屜裡一個開關 |
 | Q8 | Service Worker 做到什麼程度 | **只做推播**（`push`／`notificationclick`），不做離線快取、不做 PWA 安裝 | 加 `manifest.webmanifest` 讓網站可「加到主畫面」——iPhone／iPad（iOS 16.4+）**只有加到主畫面後才收得到 Web Push**，不做的話 iOS 收不到 |
+
+> **Q8 改決議（2026-12-10，使用者：「Q8 改一下，讓手機平版也能收」）**：改採「另一個選項」——加 `manifest.webmanifest`（`display: standalone`、`start_url: /index.html`）與 PNG 圖示（`images/icons/icon-192.png`、`icon-512.png`、`apple-touch-icon.png`，由 `favicon.svg` 轉出、補深色底），三個頁面（主頁、ACG、登入）都加 `<link rel="manifest">`、`apple-touch-icon` 與 `theme-color`。iPhone／iPad 在 Safari 沒加到主畫面時，權限介面與鈴鐺浮層改顯示「分享 → 加入主畫面」的教學。**限制**：手機與平板必須用 HTTPS 網址開啟（區網 IP 的 http 不是安全環境，Android 也一樣不能推播），所以實際要等階段 5 部署到 Render 才能在手機上用；Android 的 Chrome／Edge／Firefox 不用加到主畫面也能收。仍然不做離線快取。
+
 | Q9 | 8095 Docker 要不要開背景排程 | 8095 目前 `.env` 沒開 `ENABLE_SCHEDULER`，**不開就永遠不會有推播**。建議 8095 的 `.env` 加 `ENABLE_SCHEDULER=true`（8090 展示站維持關，避免第二輪說的「多個站台重複爬同一來源」） | 維持不開，只用「測試推播」驗證功能；Render 的設定留到階段 5 再決定 |
 
 ## 3. 後端
