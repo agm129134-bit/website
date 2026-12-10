@@ -1,75 +1,88 @@
-# 交接檔：給 Antigravity 接手（2026-12-10，3B 完成後更新）
+# 交接檔：給 Antigravity 接手做完剩下的階段（2026-12-10）
 
-> 寫給接手的 Antigravity。專案在 `F:\網站系統設計\website\期末`（git repo 根目錄是 `F:\網站系統設計\website`）。所有介面文字、註解、commit 訊息用**繁體中文（台灣用語）**。
+> 寫給接手的 Antigravity。專案在 `F:\網站系統設計\website\期末`（git repo 根目錄是 `F:\網站系統設計\website`，main 已推到 GitHub `origin`）。所有介面文字、註解、commit 訊息用**繁體中文（台灣用語）**。
+> 目標：做完階段 3C、3D、4、5、6，最後整理文件。每一段開工前都要先和使用者確認細節（見第 3 節）。
 
-## 1. 目前進度
+## 1. 目前進度（main `0336c53`，已 push，8095 Docker 已重建）
 
 | 階段 | 狀態 |
 |---|---|
-| 0、1、2 | 完成，已合併 main、push、Docker 8095 已重建 |
-| 3A 資料基礎（內容包、稍後閱讀、主題書架、公開書架後端） | 完成，main `6484c0a`，已 push、8095 已重建 |
-| 3B AI 摘要＋閱覽檯改版 | 完成，main `a7b391a`，已 push、8095 已重建。8095 沒有 `.env`，所以 AI 摘要是停用狀態（`reason: no-secret`）；要開就在 `.env` 設 `AI_KEY_SECRET` 後重建。供應商都還沒用真的 key 實測過（階段 6 清單 14） |
-| 3C three.js（抽書開書、積讀書塔、動畫盒） | 未開始 |
-| 3D Vue 學習站、主題書架／公開書架頁面、預設包後台 | 未開始 |
-| 4 Web Push | 未開始 |
-| 5 新倉庫＋Render 部署 | 未開始 |
-| 6 細節修正 | 未開始，清單在 `docs/phase0-spec.md` 第七輪「階段 6 待修清單」（目前 11 項） |
-| 全部做完後 | 更新 `docs/rebuild-spec.md`、各 `docs/phaseN-spec.md`、README 中過時的描述，讓它們反映最終實作 |
+| 0、1、2 | 完成 |
+| 3A 資料基礎（內容包、稍後閱讀、主題書架、公開書架後端） | 完成（規格見 `docs/phase3-spec.md` 第 4 節） |
+| 3B AI 摘要＋閱覽檯改版 | 完成（規格見 `docs/phase3-spec.md` 第 5 節）。**8095 已開啟 AI 摘要**（`.env` 已設 `AI_KEY_SECRET`）；五家供應商都還沒用真的 key 實測過（階段 6 清單第 14 項） |
+| **3C three.js：抽書開書、積讀書塔、動畫 BD／DVD 盒** | **下一步，未開始** |
+| 3D Vue 學習站（`learn.html`）、主題書架與公開書架頁（`shelf.html`）、預設包後台 | 未開始 |
+| 4 Web Push（後端＋Service Worker、通知權限介面） | 未開始 |
+| 5 新 GitHub 倉庫＋Render 免費方案部署＋UptimeRobot | 未開始 |
+| 6 細節修正 | 未開始，清單在 `docs/phase0-spec.md` 第七輪「階段 6 待修清單」（目前 14 項） |
+| 全部做完後 | 更新 `docs/rebuild-spec.md`、各 `docs/phaseN-spec.md`、`README.md` 中過時的描述，讓它們反映最終實作 |
 
 ## 2. 必讀文件
 
-1. `docs/phase0-spec.md`：文末「後續階段」表與第一～七輪決議（**已決議的事不要再改**）。
-2. `docs/phase3-spec.md`：階段 3 的已決議問題（Q1～Q12 全採「建議」）、子階段分工表、3A 實作規格（第 4 節，可當寫法範本）。
+1. `docs/phase0-spec.md`：文末「後續階段」表與第一～七輪決議（**已決議的事不要再改**）。階段 4、5 的決議也在這裡。
+2. `docs/phase3-spec.md`：
+   - 第 1 節：已決議表（three.js 共同要求、積讀書塔、動畫盒、抽書開書都在這）。
+   - 第 2 節：Q1～Q12 已決議，**3C 看 Q9（書塔）、Q10（動畫盒）、Q11（抽書動畫）；3D 看 Q2、Q4、Q7、Q8**。
+   - 第 3 節：子階段分工表。
+   - 第 4、5 節：3A、3B 實作規格，**3C、3D 規格照這個寫法寫成第 6、7 節**。
 3. `docs/phase2-spec.md` 第 0 節：共同規則。
 4. `docs/rebuild-spec.md`：整站重建規格書，**每做完一個功能要同步更新**。
 
 ## 3. 工作流程（使用者定的規矩）
 
-- **每個新階段／子階段開工前**，先在 `docs/phaseN-spec.md` 寫規格，把需要使用者決定的細節列成問題（附建議做法）問使用者，決議寫進規格後才動手。
+- **每個新階段／子階段開工前**：先在規格書寫該段規格，把需要使用者決定的細節列成問題表（「問題｜建議｜另一個選項」三欄），問使用者，決議寫進規格後才動手。第六輪特別註明：積讀書塔、動畫盒的互動方式、外觀、和抽書開書共用的部分，**3C 開工前要再和使用者討論**。
 - 不直接改 `main`：每個部分開新分支，做完測試、審查後才合併。
 - 使用者途中提到的 bug 或小細節，一律記進 `docs/phase0-spec.md` 的「階段 6 待修清單」（寫日期與相關檔案），不在當下順手修。
 - **commit 可以；push 與 `docker compose up -d --build` 要先驗證過才做**。永遠不要 `docker compose down -v`；不要把 `data/*.db`、`.env` 加進 git。
-- 原始碼不放任何個人資料：擁有者只從環境變數 `OWNER_USER` 讀，預設身分 `guest`。
+- 原始碼不放任何個人資料：擁有者只從環境變數 `OWNER_USER` 讀（Docker 用 `.env` 的 `DOCKER_OWNER_USER`），預設身分 `guest`。
 
 ## 4. 技術規則與踩過的坑
 
-- 後端 Node.js 原生 http＋NeDB（`nedb-promises`），**不換資料庫**；盡量不加套件。
+- 後端 Node.js 原生 http＋NeDB（`nedb-promises`），**不換資料庫**；盡量不加套件。第三方前端函式庫一律放 `js/vendor/`（不用 CDN），授權寫進 `js/vendor/LICENSES`。
 - **所有對外請求一律經 `api/safe-fetch.js`**（`safeFetchText`／`assertPublicUrl`／`assertUrlShape`），防 SSRF。
 - 登入者資料存伺服器，訪客只用 sessionStorage；不用 localStorage 存使用者資料。
-- **新增需要登入的 API 路徑，一定要加進 `js/app.js` 的 `AUTH_PREFIXES`**，否則一般 `fetch` 不會帶 `X-WL-Token`，會被當成訪客；而且 API 常常還是回 200，所以測不出來。階段 2 的訂閱備份和 3A 的內容包備份都踩過。
-- 書籤新增欄位要加進 `api/bookmarks-import.js` 的 `sanitizeBookmarkItem` 白名單（否則儲存時被丟掉），篡改猴單筆更新的 `mergeSingleBookmarkUpdate` 也要保留舊值。
+- **新增需要登入的 API 路徑，一定要加進 `js/app.js` 的 `AUTH_PREFIXES`**，否則一般 `fetch` 不會帶 `X-WL-Token`，會被當成訪客；而且 API 常常還是回 200，所以測不出來。階段 2 和 3A 都踩過。
+- 書籤新增欄位要加進 `api/bookmarks-import.js` 的 `sanitizeBookmarkItem` 白名單（否則儲存時被丟掉），也要加進 `PHASE3_BOOKMARK_FIELDS`，篡改猴單筆更新才會保留舊值。
 - 前端組字串一律 `textContent` 或 `escapeHtml`，不拼未跳脫的 `innerHTML`。
 - 改過的 JS／CSS 要更新 `index.html`、`acg.html` 引用的 `?v=` 版本號。
+- 閱覽檯（`#readingDesk`）由 `js/app.js` 的 `renderReadingDesk()` 畫，摘要區塊是 `js/reading-desk.js`，AI 區塊是 `js/ai-summary.js`；3C 的抽書開書要沿用同一份書頁 HTML（第六輪決議）。
 - 測試時**不要和 8090 共用 `data/`**（兩個程序同時寫 NeDB 會壞檔）：把 git 追蹤的檔案＋`node_modules` 複製到暫存資料夾，用 `PORT=<未占用埠> node server.js` 啟動。`server.js` 埠被占會自動換下一個埠，要看啟動輸出的「訪問網址」確認，不然會測到舊版。
 - F: 槽的 git worktree 會報 dubious ownership：用 `git -c safe.directory=* …`。F: 不能建 junction，`node_modules` 要整個複製進 worktree。
+- Windows 偶爾會鎖住 `js/app.js`，`git checkout` 只做一半（報 `unable to create file … File exists`）：先確認內容都已 commit，再對目標分支 `git reset --hard`。
 - 篡改猴腳本 `tampermonkey/web-library.user.js`（目前 1.10.0）沒有 `@updateURL`，改版後要請使用者從網站導覽列「篡改猴 插件」按鈕重新安裝。
 
-## 5. 站台
+## 5. 站台與設定
 
 | 埠 | 用途 |
 |---|---|
-| 8090 | 本機展示站（guest-only，`node server.js`）。**目前那個 node 程序還在跑 3A 之前的後端**，重啟後才有內容包與公開書架 API |
-| 8095 | Docker 私用站（`docker compose up -d --build`），已是 main `6484c0a` |
+| 8090 | 本機展示站（guest-only，`node server.js`）。**目前那個 node 程序還在跑 3A 之前的後端**，要請使用者自己重開（不是這邊開的程序），重開後才有內容包、公開書架、AI 摘要 API |
+| 8095 | Docker 私用站（`docker compose up -d --build`），已是 main `0336c53`，AI 摘要已開啟 |
 | Render | 階段 5 才部署 |
 
-環境變數：`OWNER_USER`、`ENABLE_SCHEDULER`（訂閱背景排程，預設關）、`AI_PROVIDERS`、`AI_KEY_SECRET`（3B 新增）等，見 `.env.example`。
+- `期末\.env`（git 忽略）目前只有 `AI_KEY_SECRET`。**這把主金鑰不要換**，換掉的話使用者存的 AI key 全部解不開。階段 5 部署 Render 時，要在 Render 的環境變數另外設一把（Render 和本機的 key 本來就分開存）。
+- 其他環境變數：`OWNER_USER`／`DOCKER_OWNER_USER`、`ENABLE_SCHEDULER`（訂閱背景排程，預設關）、`AI_PROVIDERS`、`OLLAMA_BASE_URL`／`DOCKER_OLLAMA_BASE_URL` 等，見 `.env.example`。
 
-## 6. 待清理
+## 6. 各階段要點（細節以規格書為準）
 
-- 已合併的 3A worktree 與分支還在：`期末/.claude/worktrees/jovial-tesla-42427a`（`agy/phase3a-packs`）、`期末/.claude/worktrees/optimistic-banach-3d28d4`（`claude/phase3a-bookmark-fields`）。可以用 `git worktree remove` 後 `git branch -d` 刪掉。
-- 本機 Claude Code CLI 的登入已過期（背景對話會回「Login expired」），要在終端機跑 `claude` 再 `/login`。
+- **3C three.js**（第 1 節、第六輪、Q9～Q11）：
+  - 抽書開書：從書脊位置抽出→轉正→翻開，約 900ms；書頁內容用 HTML 疊上去（按鈕可點、文字可選、螢幕閱讀器可讀）；Esc／×／點外面闔上，焦點回書脊。
+  - 積讀書塔：資料來自 `readLater`，主頁按鈕開全螢幕面板，最多 30 本。
+  - 動畫盒：ACG 頁新分頁，Bangumi「想看」收藏，播出年份 ≥2010 用 BD 盒、<2010 用 DVD 盒，每年一盒。
+  - 共同要求：three.js 固定版本放 `js/vendor/`、第一次用到才載入；中日文書名用 canvas 貼圖；分頁隱藏時暫停；沒有 WebGL、使用者設定減少動態或載入失敗時改用 2D；一定要有鍵盤操作與 2D 清單替代。
+- **3D**：`learn.html` 用已有的 `js/vendor/vue.global.prod.js`，透過 `/api/packs` 讀寫；主題書架介面（資料是書籤的 `shelves` 欄位＋帳號的 `themeShelves`）；公開書架頁 `shelf.html?c=<代碼>`（讀 `/api/public-shelf/:code`）；預設包後台（只限 `OWNER_USER`，API 已在 `/api/packs/admin/*`）。
+- **4 Web Push**：只有「後端＋Service Worker＋通知權限介面」這一列，細節開工前問使用者。新書到館通知（階段 2）是推播的主要來源。
+- **5 部署**（第二、五輪）：新 GitHub 倉庫只放執行用內容（不放 `docs/`、`data/`）；Render 免費方案；UptimeRobot 每 5 分鐘打 `/api/health`；Render 重啟會清空 `data/*.db`，已決議**採手動還原**（使用者用完整帳號備份還原），Render 定位為展示站；`AI_PROVIDERS=gemini,openai,claude,opencode-go`（Render 不開 Ollama）。
+- **6 細節修正**：照 `docs/phase0-spec.md` 第七輪清單逐項做，每項先確認範圍。
 
-## 7. 審查清單（3B 已照這份驗收過，之後的子階段可沿用）
+## 7. 審查清單（每個子階段合併前都照這份驗收）
 
-1. 讀 `docs/phase3-spec.md` 第 5 節，確認使用者已回答其中的問題。
-2. `node --check` 所有改到的 `.js`。
-3. 在暫存複本測：
-   - AI key 加密存放，`publicUser()` 與備份不含 key。
-   - 沒設 `AI_KEY_SECRET` 時 AI 摘要停用。
-   - Ollama 只限 `OWNER_USER`。
-   - 新 API 已加進 `AUTH_PREFIXES`。
-   - `aiSummary` 在白名單裡，篡改猴單筆更新不會洗掉它。
-   - 閱覽檯在選中書／沒選書兩種狀態都正常。
-   - 四色系 × 淺深色都看得清楚。
-   - 375／768／1440 寬度下不重疊。
-4. 合併 `agy/phase3b-desk` 與 `claude/phase3b-ai` 進 main → 驗證 → push → `docker compose up -d --build` → 更新 `docs/rebuild-spec.md`。
+1. 規格書對應的節已寫好，使用者已回答其中的問題。
+2. `node --check` 所有改到的 `.js`；有測試腳本就跑（例如 `node scripts/test-ai.js`）。
+3. 在暫存複本實際啟動測試：
+   - 權限：訪客、未登入、別人的資料都擋得住。
+   - 新的登入 API 已加進 `AUTH_PREFIXES`；新的書籤欄位已加進白名單。
+   - 刪帳號時新資料一併清掉；完整帳號備份／還原沒有遺漏。
+   - 四色系（oak／walnut／birch／classic）× 淺深色都看得清楚。
+   - 375／768／1440／1920 寬度下按鈕不重疊。
+   - 主頁↔ACG 的 SPA 換頁後功能正常；console 沒有新錯誤。
+4. 合併進 main → 再驗一次 → push → `docker compose up -d --build` → 檢查 8095 的 `/api/health` 與新功能 → 更新 `docs/rebuild-spec.md`。
