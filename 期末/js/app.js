@@ -241,6 +241,8 @@ function initSeamlessPageTransitions() {
 // 流程：fetch 取得 HTML -> 解析成 Document -> 換樣式、導航列、內容 -> 重新初始化該頁的功能。
 // 任何一步失敗都 fallback 成一般整頁跳轉（window.location.href），確保一定換得過去。
 async function seamlessNavigateTo(url, isPopState = false) {
+  // 站內開啟面板開著就先關掉（清掉 iframe，避免影片在背景繼續播）
+  if (window.SiteViewer) window.SiteViewer.close();
   try {
     const res = await fetch(url);
     if (!res.ok) {
@@ -1483,6 +1485,9 @@ function buildBookmarkActionsHtml(item) {
                             <button class="btn btn-dark btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="jumpToBookmark(${jsArg(item.id)})">
                                 <i class="bi bi-box-arrow-up-right"></i> 前往
                             </button>
+                            <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="openBookmarkInSite(${jsArg(item.id)}, this)" title="在本站裡開啟（可嵌入就直接顯示，不行就用閱讀模式）">
+                                <i class="bi bi-window"></i> 站內開啟
+                            </button>
                             ${
                               isAnimeItem(item)
                                 ? `
@@ -2672,16 +2677,24 @@ function setupEventListeners() {
 // 跳轉連結並累計計數
 // 以新分頁開啟書籤網址；"noopener,noreferrer" 讓新頁面拿不到本站的 window 物件，比較安全。
 // 同時把 clicks +1、記錄 lastVisited，並同步存檔，卡片上的「N 次點擊」就是這樣來的。
-window.jumpToBookmark = function (id) {
+// 記一次「閱覽」：點擊數 +1、更新上次閱覽時間並存檔重畫。「前往」與「站內開啟」共用。
+window.markBookmarkVisited = function (id) {
   const item = state.bookmarks.find((b) => b.id === id);
 
-  if (!item) return;
+  if (!item) return null;
   item.clicks = (item.clicks || 0) + 1;
   item.lastVisited = new Date().toISOString();
 
   saveToStorage();
 
   renderBookmarks();
+  return item;
+};
+
+window.jumpToBookmark = function (id) {
+  const item = window.markBookmarkVisited(id);
+
+  if (!item) return;
   window.open(item.url, "_blank", "noopener,noreferrer");
 };
 
