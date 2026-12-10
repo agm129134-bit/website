@@ -50,9 +50,9 @@
   /**
    * 取得最近閱覽清單
    * @param {number} limit 最多幾筆（預設 6）
-   * @returns {Array<{kind, key, title, cover, time, progress, open}>}
-   *   kind：bookmark／manga／novel／anime／video；time：毫秒；progress：「第 3 話」之類的進度文字（可空）；
-   *   open()：點了要做的事（續看）。
+   * @returns {Array<{kind, bookmarkId?, key, title, cover, time, progress, open}>}
+   *   kind：bookmark／manga／novel／anime／video；bookmarkId：書籤類項目的書籤 id；
+   *   time：毫秒；progress：「第 3 話」之類的進度文字（可空）；open()：點了要做的事（續看）。
    */
   function getRecentReading(limit = MAX_ITEMS) {
     const out = [];
@@ -64,6 +64,7 @@
       if (!time || !b.url) return;
       out.push({
         kind: "bookmark",
+        bookmarkId: b.id,
         key: "u:" + String(b.url).replace(/[#?].*$/, "").replace(/\/$/, ""),
         title: b.title || b.url,
         cover: b.cover || "",
@@ -146,11 +147,27 @@
     return `${d.getMonth() + 1}/${d.getDate()}`;
   }
 
+  /** 閱覽檯目前空著（#deskRecent 存在且未選中書）時，同步重畫閱覽檯的「最近閱覽」 */
+  function syncDeskRecent() {
+    const deskRecent = document.getElementById("deskRecent");
+    if (
+      deskRecent &&
+      !deskRecent.closest(".reading-desk.has-book") &&
+      window.ReadingDesk &&
+      typeof window.ReadingDesk.renderRecent === "function"
+    ) {
+      window.ReadingDesk.renderRecent(deskRecent);
+    }
+  }
+
   /** 畫出卡片。全部用 DOM API 建立，標題等外部文字只走 textContent，不會被當成 HTML */
   function render() {
     const section = document.querySelector('[data-section-id="continue"]');
     const list = document.getElementById("continueReadingList");
-    if (!section || !list) return;
+    if (!section || !list) {
+      syncDeskRecent();
+      return;
+    }
 
     const items = getRecentReading(MAX_ITEMS);
     // 「沒有紀錄」用 is-empty class 隱藏，不碰 hidden 屬性（hidden 是「外觀與版面」設定在用的，兩者分開才不會互相蓋掉）
@@ -159,6 +176,7 @@
     if (!items.length) {
       list.replaceChildren();
       if (!wasEmpty && window.ScrollReveal) window.ScrollReveal.refreshSoon();
+      syncDeskRecent();
       return;
     }
 
@@ -219,6 +237,8 @@
     list.replaceChildren(frag);
     // 區塊從無到有，高度變了，讓捲動進場動畫重新量位置
     if (wasEmpty && window.ScrollReveal) window.ScrollReveal.refreshSoon();
+    // 閱覽檯空著時同步更新「最近閱覽」，讓新的閱讀紀錄即時反映
+    syncDeskRecent();
   }
 
   // 連續好幾個資料來源同時更新時，只在下一個畫面重畫一次
