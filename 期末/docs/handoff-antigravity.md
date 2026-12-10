@@ -12,7 +12,7 @@
 | 3B AI 摘要＋閱覽檯改版 | 完成（規格見 `docs/phase3-spec.md` 第 5 節）。**8095 已開啟 AI 摘要**（`.env` 已設 `AI_KEY_SECRET`）；五家供應商都還沒用真的 key 實測過（階段 6 清單第 14 項） |
 | **3C three.js：抽書開書、積讀書塔、動畫 BD／DVD 盒** | **下一步，未開始** |
 | 3D Vue 學習站（`learn.html`）、主題書架與公開書架頁（`shelf.html`）、預設包後台 | 未開始 |
-| 4 Web Push（後端＋Service Worker、通知權限介面） | 未開始 |
+| 4 Web Push（後端＋Service Worker、通知權限介面） | **完成**（2026-12-10，Claude；規格 `docs/phase4-spec.md`，main `ca7c33a`，8095 已重建並開啟 `ENABLE_SCHEDULER`）。**3D 合併前要先拉最新 main**：會和 `index.html`／`acg.html` 的 `<link>`／`<script>`、`?v=`、`js/app.js` 的 `AUTH_PREFIXES`（已有 `/api/push`）、`docs/rebuild-spec.md`（新增 6.18 與安全規格第 13 條）衝突 |
 | 5 新 GitHub 倉庫＋Render 免費方案部署＋UptimeRobot | 未開始 |
 | 6 細節修正 | 未開始，清單在 `docs/phase0-spec.md` 第七輪「階段 6 待修清單」（目前 14 項） |
 | 全部做完後 | 更新 `docs/rebuild-spec.md`、各 `docs/phaseN-spec.md`、`README.md` 中過時的描述，讓它們反映最終實作 |
