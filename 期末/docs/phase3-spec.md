@@ -118,4 +118,4 @@
    - `POST /api/user/public-shelf`（登入）：`{ enabled?, categories?, regenerate? }`；第一次開啟或 `regenerate` 時產生 24 字元隨機碼，舊碼立即失效。
    - `GET /api/public-shelf/:code`（新增 `api/public-shelf.js`，免登入）：`enabled` 為真才回；項目＝`(categories[分類] 為真且 publicOverride !== 'hide') 或 publicOverride === 'show'`，排除 `note`；只回 `title`、`url`、`cover`、`category`、`tags`、暱稱（不回帳號名稱）與更新時間；最多 500 筆；同 IP 每分鐘 30 次。
 4. **前端（3A 只做最小部分）**：書籤操作列（`buildBookmarkActionsHtml`）加「稍後閱讀」切換鈕（再按一次＝「讀完了」，清掉 `readLater`），訪客存 sessionStorage 照舊；完整帳號備份／還原加入自己的內容包（`/api/packs` 的 `mine`，還原時逐包 `POST /api/packs/import { json }`，舊備份沒有此欄不報錯）。主題書架、公開書架頁面與學習站介面在 3D 做。
-5. 合併 agy 分支後：`server.js` 加公開書架路由、`/api/user/delete` 呼叫 `deleteUserPacks`；更新 `docs/rebuild-spec.md`（第 3、4、5、6、7 節）。
+5. 合併 agy 分支後：`server.js` 加公開書架路由、`/api/user/delete` 呼叫 `deleteUserPacks`；`api/sync.js` 的保留帳號名稱 `GUEST_NAMES` 加入 `system`（系統預設包的 owner 是 `system`，避免一般帳號撞名；2026-12-10 使用者決議）；更新 `docs/rebuild-spec.md`（第 3、4、5、6、7 節）。
