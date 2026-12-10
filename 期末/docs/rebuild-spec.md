@@ -170,7 +170,10 @@
 - **收藏列表雙向捲動進場**（共用 `js/scroll-reveal.js`，見 6.4）：動畫套在外層 `.bookmark-col`，不碰卡片本身的 hover / 3D 傾斜 / 勾選樣式，結束 `clearProps`。`renderBookmarks()` 每次都重建全部卡片，所以每次重繪呼叫 `ScrollReveal.group("bookmarks", cols)`：先 kill 上一次的全部觸發器，再替新卡片建立；畫面內的卡片直接顯示、不重播，畫面外的才藏起來等捲到。分類、搜尋、排序、批次模式、新增刪除編輯、格狀/列表切換都走同一條路。列表模式封面高度不固定，整個容器只掛一個 capture 的圖片 `load` 監聽，呼叫 `ScrollReveal.refreshSoon()`（不要每張卡片各掛觀察器，也不要直接 `ScrollTrigger.refresh()`，見 6.4 的「捲動中 refresh 會閃」）。
 - CRUD 彈窗；「智慧辨識」只接受 http(s)；點「前往」累計點擊數。
 - 有封面圖的卡片點封面可放大檢視；批量管理模式下點封面＝勾選、不開大圖、不重播整排進場動畫。
-- 匯出/匯入 JSON（匯入要驗證欄位型別，0 筆不能顯示成功）。這組只處理主頁書籤。
+- 匯出 JSON／匯入書籤（JSON 或瀏覽器匯出的書籤 HTML，`js/bookmark-import.js`）：選檔後先送 `POST /api/bookmarks/import`（`mode:'preview'`）顯示預覽（新增／已存在只合併標籤／略過與原因、「資料夾轉標籤」開關，只有 HTML 才顯示），確認後登入者先 `syncToServer(true)` 送出本機未上傳的改動、再送 `mode:'merge'`、最後 `syncFromServer()` 重拉整份書籤（因為整批上傳會覆蓋伺服器）；訪客把預覽的 items 合併進 sessionStorage。這組只處理主頁書籤。
+- 繼續閱讀（`js/continue-reading.js`，區塊 `data-section-id="continue"`，可在外觀與版面排序／隱藏，預設在書籤清單前）：合併書籤 `lastVisited`、`mangaHistory`、`novelHistory`、`watchHistory`，依時間排序、同網址／同名只留最新，最多 6 筆；點了直接續看（書籤→站內開啟、漫畫／小說→開閱讀器接到那一章、動畫→`resumeWatchHistory`）。沒有紀錄時區塊帶 `is-empty` 不顯示（不碰 `hidden`，那是版面設定在用的）。≥1200px 書架色系放右邊兩欄，目錄側欄 `grid-row: span 2`。對外 `window.getRecentReading(limit)`（階段 3 閱覽檯「最近閱覽」共用）、`window.ContinueReading.renderSoon()`（書籤重畫與三種紀錄寫入時呼叫）。
+- 站內開啟（`js/site-viewer.js`）：卡片／閱覽檯的「站內開啟」按鈕（與「前往」共用 `markBookmarkVisited()` 計點擊與上次閱覽）開全螢幕面板，先問 `/api/reader/check`：`video`／`embed` 用 `sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"`、`referrerpolicy="no-referrer"` 的 iframe（不給 allow-top-navigation；影片會暫停音樂庫；8 秒沒 load 提示改用閱讀模式／新分頁）；`reader` 呼叫 `/api/reader/extract`，上方「內容摘要（自動擷取，非 AI 產生）」卡，正文依 blocks 用 textContent 建立（禁止 innerHTML），A-／A+ 字級；`external` 只給「新分頁開啟」。429／403／對方 HTTP 錯誤都有中文說明。SPA 換頁前 `SiteViewer.close()` 清掉 iframe。關閉後焦點回到觸發按鈕（被重畫時找同 onclick 的新按鈕，再不行回到那本書）。
+- `Ctrl+K`／`⌘K` 全站搜尋（`js/command-palette.js`，主頁與 ACG 頁都可用，`/` 仍聚焦導覽列搜尋框）：搜尋動作（前往 ACG／回主頁、新增書籤、外觀與版面、切換深淺色、自習室、新手導覽、站內開啟目前選中的書）、書籤（標題／網址／標籤／備註）、漫畫小說書架、閱覽紀錄；全形半形與大小寫不分，標題開頭 > 字詞開頭 > 包含 > 其他欄位，分組各最多 8 筆，符合的字用 `<mark>`（textContent 拆段）反白。`role="combobox"`＋`aria-activedescendant`，↑↓／Home／End／Enter／Shift+Enter（書籤改新分頁）／Esc。導覽列有「Ctrl K／⌘K」提示鈕（`data-cmdk-open` 事件委派，手機版在漢堡選單裡）。
 - 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。profile 內含外觀 `palette`、`layoutPref`（見 6.11）；還原時 palette 不在白名單或舊備份沒有這兩欄就不送（維持目前設定），layoutPref 先用 `AppearanceSettings.cleanLayout` 清理，並同步寫回 sessionStorage 的 currentUser 再重新載入。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。
 - Bangumi 雙向同步：Access Token 驗證、類別（動畫/書籍/全部）、狀態（在看/想看/看過）、僅匯入 vs 雙向、衝突優先權；在看/看過標示要正確。
 - 篡改猴導引彈窗（不需要 API Token 那一步）＋「模擬採集」（不可重複新增）。
@@ -185,7 +188,7 @@
 - 修改暱稱、密碼（至少 3 字元）、頭像（預設徽章或自己上傳圖片）、偏好、Spotlight 開關（關掉後要真的沒效果，且**不能把頭像改回預設**）、刪除帳號（刪完回登入頁）。
 
 ### 6.4 ACG 專區 `acg.html`
-- 本日新番輪播圖（GSAP；深色模式下左右箭頭要看得到）＋每週放送時間表。Bangumi 載入鏈：24h sessionStorage 快取 → 官方 API → CORS 代理 → 過期快取 → 精選離線清單（只放今天那欄，其他天「點此重試」）。從主頁 SPA 切進來不用 F5 就要出現。
+- 本日新番輪播圖（GSAP；深色模式下左右箭頭要看得到）＋每週放送時間表。Bangumi 載入鏈（階段 1 改）：記憶體 → 24h sessionStorage 快取 → 官方 API 直連 → 本站 `/api/bangumi/calendar`（伺服器快取，可能 `stale`）→ 本分頁過期快取 → 完全失效。**不用第三方 CORS 代理、不放寫死的精選清單**。狀態記在 `window.bangumiCalendarState`（`ok`／`cached`／`down`），由 `renderBangumiBanner()` 畫在所有 `[data-bgm-banner]` 容器（ACG 頁輪播上方、主頁時刻表視窗）：舊資料顯示「Bangumi 暫時連不上，以下是 ○月○日 ○○:○○ 的資料」，失效顯示「Bangumi 目前無法連線，所以這裡暫時顯示不了內容」，都附「重試」（`retryBangumiCalendar()`）；輪播與時間表改成空狀態。Bangumi 同步視窗打開時先查 `/api/bangumi/status`，`down` 就顯示提示並停用兩顆同步按鈕（查詢失敗不擋）。從主頁 SPA 切進來不用 F5 就要出現。
 - 右上角選單在窄螢幕變漢堡（或小圓球）。
 - **Kazumi 動漫劇院**
   - 來源：AGE（agedm.io）、7sefun（含 dp.no3acg.com 解析）、Girigirilove（`m3u8.girigirilove.com/api.php/Vod/get_list` 與 `get_detail`，MacCMS 格式 `$$$` 分來源、`#` 分集、`名稱$網址`，要能抓到所有集數）、Bilibili、自訂規則。
@@ -260,6 +263,19 @@
 
 ---
 
+### 6.13 自習室（階段 1，`js/study-room.js`）
+- 入口：個人選單「自習室（番茄鐘）」、`Ctrl+K`。全螢幕視窗：階段（專注／短休息／長休息）、大字倒數、第幾輪、開始／暫停／跳過／重設、設定（時長、長休息間隔、白噪音種類、音量）。「縮小到動態島」後，動態島旁出現「🍅 18:42」計時膠囊（`#studyIslandPill`，放在常駐的 `#dynamicIslandContainer` 裡，SPA 換頁不會消失），點了回到自習室；倒數中分頁標題也顯示時間。
+- 計時用結束時間戳 `endAt` 計算，狀態存 sessionStorage `web_library_study_state`，重新整理後接續；關掉期間時間已到就停在下一階段開頭。階段結束自動進下一階段、播 Web Audio 兩聲提示音、動態島通知。
+- 設定 `studyPref`：登入者存帳號（`POST /api/user/profile`，600ms 防抖），訪客存 sessionStorage `web_library_study_pref`；範圍與後端相同。
+- 白噪音：Web Audio 即時產生白／粉紅（Paul Kellet 濾波）／棕（隨機漫步）噪音，4 秒循環、淡入淡出，不下載音檔。與音樂庫互斥：開白噪音會暫停音樂（圖示變回播放）；`islandAudio` 開始播放時白噪音停（`islandAudio` 不在 DOM 裡，事件要直接掛在它上面）。書架色系有檯燈光暈，減少動態時不做呼吸動畫。
+
+### 6.14 新手導覽（階段 1，`js/tour.js`）
+- driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 1`：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，訪客 sessionStorage）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
+- 11 步：搜尋、分類與工具、檢視切換、閱覽檯（書架色系）、新增書籤、繼續閱讀、全站搜尋、個人選單、ACG 特藏室、音樂庫、結尾（提到自習室）。看不到的元素（被版面隱藏、收在漢堡選單、沒有紀錄的繼續閱讀）自動跳過。氣泡 `.wl-tour` 吃主題變數；減少動態時不做動畫。
+
+### 6.15 規則一鍵匯入（階段 1）
+- 自訂來源規則視窗的動畫分頁多一顆「從 KazumiRules 匯入」：列出 `/api/rules/catalog`（可搜尋、顯示版本與更新日期，需要反爬蟲驗證的灰掉），勾選後逐條 `GET /api/rules/catalog/:name`，再走前端 `fromImported()` 同一套檢查後 `upsertRules()`；同名時先 confirm 覆蓋或略過。底部固定標示「規則來源：Predidit/KazumiRules（MIT License，Copyright (c) 2024 Predidit）」。規則庫的 `index.json` 只列目前維護中的規則（2026-12 為 12 條），倉庫裡其他 .json 不會出現在清單。
+
 ## 7. 安全規格（開放給別人用前必須具備）
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
@@ -272,7 +288,7 @@
 8. 404 頁面跳脫網址（防反射型 XSS）。
 9. 靜態檔白名單（見第 5 節）。
 10. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。
-11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.global.prod.js）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
+11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.global.prod.js、driver.js.iife.js 1.14.0［與 `css/vendor/driver.css` 同版］）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
 
 ---
 
