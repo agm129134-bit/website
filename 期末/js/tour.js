@@ -125,7 +125,7 @@
     {
       el: () => (isShelfPalette() ? document.getElementById("readingDesk") : document.getElementById("bookmarkContainer")),
       title: "3D 抽書開書、閱覽檯摘要與站內閱讀模式",
-      text: "在書架檢視點任一本書脊（或按 Enter），書本會以 3D 動畫從層板抽出並翻開雙頁，顯示封面、備註、操作按鈕與「自動擷取非 AI 摘要」＋「AI 摘要」按鈕（無 WebGL 或減少動態時自動改 2D）；桌機右側閱覽檯也會同步顯示摘要或最近閱覽。點「站內開啟」會在頁內以安全 iframe 或純文字「閱讀模式」直接看文章。",
+      text: "在書架檢視點任一本書脊（或按 Enter），書本會以 3D 動畫從層板抽出並翻開雙頁，顯示封面、備註、操作按鈕與「自動擷取非 AI 摘要」＋「AI 摘要」按鈕（無 WebGL 或減少動態時自動改 2D）；桌機右側閱覽檯會同步顯示這本書的摘要；沒選書時改成「隨機推薦一本」，優先挑很久沒開或從沒打開過的書，按「換一本」可以重抽、按「抽出這本」直接翻開（最近看過的書在主頁上方的「繼續閱讀」）。點「站內開啟」會在頁內以安全 iframe 或純文字「閱讀模式」直接看文章。",
     },
     {
       el: () => document.getElementById("openAddModalBtn"),
