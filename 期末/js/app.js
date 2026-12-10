@@ -269,6 +269,8 @@ async function seamlessNavigateTo(url, isPopState = false) {
     const curNav = document.querySelector("nav.navbar");
     if (newNav && curNav) {
       curNav.replaceWith(document.importNode(newNav, true));
+      // 新導覽列上的 Ctrl+K 提示鈕要依作業系統改成 ⌘K／Ctrl K
+      if (window.CommandPalette && window.CommandPalette.syncHint) window.CommandPalette.syncHint();
     }
 
     // 2. 替換主要內容與相關彈窗 (保留常駐音樂組件)
