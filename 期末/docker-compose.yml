@@ -41,6 +41,10 @@ services:
       - DANDANPLAY_APP_ID=${DANDANPLAY_APP_ID:-}
       - DANDANPLAY_APP_SECRET=${DANDANPLAY_APP_SECRET:-}
       - COPYMANGA_TOKEN=${COPYMANGA_TOKEN:-}
+      # AI 摘要（階段 3B）：主金鑰、開放的供應商、Ollama 位址（只有 OWNER_USER 能用；見 .env.example）
+      - AI_KEY_SECRET=${AI_KEY_SECRET:-}
+      - AI_PROVIDERS=${AI_PROVIDERS:-}
+      - OLLAMA_BASE_URL=${DOCKER_OLLAMA_BASE_URL:-}
 
 # 頂層 volumes：宣告上面用到的具名 volume，由 Docker 管理實際儲存位置。
 volumes:

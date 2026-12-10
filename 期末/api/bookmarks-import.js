@@ -23,6 +23,7 @@ const MAX_TAGS_PER_BOOKMARK = 50;                 // 單筆書籤最多 50 個�
 const MAX_SHELVES_PER_BOOKMARK = 10;              // 單筆書籤最多屬於 10 個主題書架（階段 3A）
 const SHELF_ID_RE = /^shf_[a-z0-9]{6,20}$/;       // 主題書架 id 格式（與 api/sync.js 的 themeShelves 一致）
 const VALID_PUBLIC_OVERRIDES = new Set(['show', 'hide']); // 公開書架單項覆寫；其他值一律存成 null
+const VALID_AI_PROVIDERS = new Set(['gemini', 'openai', 'claude', 'opencode-go', 'ollama']); // AI 摘要供應商（階段 3B）
 
 // 前端實際使用的 6 個書籤分類 id 白名單（與 js/app.js 一致）
 const VALID_CATEGORIES = new Set(['anime', 'manga', 'video', 'web', 'other', 'note']);
@@ -115,6 +116,21 @@ function cleanShelfIds(raw) {
         if (out.length >= MAX_SHELVES_PER_BOOKMARK) break;
     }
     return out;
+}
+
+/**
+ * cleanAiSummary(raw)：階段 3B 的 AI 摘要 { text, points[], provider, model, createdAt }。
+ * text 1～600 字、points 最多 5 筆各 ≤160 字、provider 須是已知供應商、model ≤100 字、createdAt 須是合法 ISO；不合格一律存 null。
+ */
+function cleanAiSummary(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const strip = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
+    const text = strip(raw.text, 600);
+    const provider = typeof raw.provider === 'string' ? raw.provider : '';
+    const createdAt = sanitizeIsoTimestamp(raw.createdAt);
+    if (!text || !VALID_AI_PROVIDERS.has(provider) || !createdAt) return null;
+    const points = (Array.isArray(raw.points) ? raw.points : []).map(p => strip(p, 160)).filter(Boolean).slice(0, 5);
+    return { text, points, provider, model: strip(raw.model, 100), createdAt };
 }
 
 /**
@@ -213,13 +229,15 @@ function sanitizeBookmarkItem(raw, idx = 0, options = {}) {
         readLater: b.readLater === true,
         readLaterAt: b.readLater === true ? (sanitizeIsoTimestamp(b.readLaterAt) || nowIso) : null,
         shelves: cleanShelfIds(b.shelves),
-        publicOverride: VALID_PUBLIC_OVERRIDES.has(b.publicOverride) ? b.publicOverride : null
+        publicOverride: VALID_PUBLIC_OVERRIDES.has(b.publicOverride) ? b.publicOverride : null,
+        // 階段 3B：AI 摘要（由 /api/ai/summarize 寫入，整批同步時要原樣保留）
+        aiSummary: cleanAiSummary(b.aiSummary)
     };
 }
 
 // 階段 3A 新增的書籤欄位：單筆模式（篡改猴快速收藏）更新同網址時，請求沒帶的欄位要保留原值。
 // readLaterAt 跟著 readLater 走（兩者視為一組），所以只列 readLater。
-const PHASE3_BOOKMARK_FIELDS = ['readLater', 'shelves', 'publicOverride'];
+const PHASE3_BOOKMARK_FIELDS = ['readLater', 'shelves', 'publicOverride', 'aiSummary'];
 
 /**
  * mergeSingleBookmarkUpdate(prev, raw, cleaned)：單筆模式更新已存在的網址時合併新舊資料。

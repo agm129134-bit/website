@@ -8922,3 +8922,45 @@ html[data-palette]:not([data-palette="classic"]) .arrivals-title {
   gap: 0.3rem;
   flex-shrink: 0;
 }
+
+/* ================================================================
+   階段 3B：閱覽檯的 AI 摘要區塊與 AI 設定視窗（js/ai-summary.js）
+   摘要區塊（.desk-summary）本身的樣式在 css/reading-desk.css（agy）；這裡只管 AI 插槽與設定視窗
+   ================================================================ */
+.desk-ai { margin-top: 0.6rem; }
+.desk-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.desk-ai-model { font-size: 0.78rem; color: var(--text-secondary); }
+.desk-ai-gear { padding: 0 0.25rem; color: var(--text-secondary); }
+.desk-ai-gear:hover, .desk-ai-gear:focus-visible { color: var(--accent); }
+.desk-ai-note { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
+.desk-ai-error { color: #b3261e; }
+html[data-bs-theme="dark"] .desk-ai-error { color: #f2a29b; }
+.desk-ai-card {
+  margin: 0 0 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+.desk-ai-title { margin: 0 0 0.35rem; font-size: 0.85rem; font-weight: 700; color: var(--text-primary); }
+.desk-ai-text { margin: 0 0 0.4rem; font-size: 0.88rem; line-height: 1.65; color: var(--text-primary); white-space: pre-wrap; }
+.desk-ai-points { margin: 0 0 0.4rem; padding-left: 1.2rem; font-size: 0.85rem; line-height: 1.55; color: var(--text-primary); }
+.desk-ai-meta { margin: 0; font-size: 0.72rem; color: var(--text-secondary); }
+.desk-ai-btn.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #fff); }
+.desk-ai-btn.btn-primary:hover, .desk-ai-btn.btn-primary:focus-visible { filter: brightness(1.08); background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #fff); }
+
+.ai-provider-card { margin-bottom: 0.9rem; padding: 0.8rem 0.9rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface); }
+.ai-provider-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; margin: 0 0 0.6rem; font-weight: 700; color: var(--text-primary); }
+.ai-provider-state { font-size: 0.78rem; font-weight: 400; color: var(--text-secondary); }
+.ai-provider-state.is-ok { color: #2e7d32; }
+.ai-provider-state.is-bad { color: #b3261e; }
+html[data-bs-theme="dark"] .ai-provider-state.is-ok { color: #81c784; }
+html[data-bs-theme="dark"] .ai-provider-state.is-bad { color: #f2a29b; }
+.ai-provider-msg { min-height: 1.2em; margin-top: 0.4rem; }
+.ai-model-select { max-width: 16rem; }
+.ai-model-custom { max-width: 14rem; }
+
+/* 閱覽檯沒選書、但有「最近閱覽」時，收掉空著的操作提示（內容由 js/reading-desk.js 的 renderRecent 畫在 #deskRecent） */
+.reading-desk .desk-empty:has(+ .desk-recent:not(:empty)) .desk-empty-hint { display: none; }
+.reading-desk .desk-empty:has(+ .desk-recent:not(:empty)) { padding-bottom: 0.4rem; }
