@@ -1434,16 +1434,12 @@ async function handleKazumiRoute(req, res) {
             }
         }
 
-        // 路由 E：GET /api/kazumi/rules，回傳前端可選的爬蟲來源清單（固定寫死的靜態資料，前端用來畫下拉選單）。
-        // 6. 路由 E: 取得已支援的 KazumiRules 清單 /api/kazumi/rules
+        // 路由 E：GET /api/kazumi/rules
+        // 階段 6（第 9 項）：移除 3 個預設內建動畫規則（AGE／Giri／7sefun），改由使用者自 KazumiRules 倉庫匯入。
         else if (pathname === '/api/kazumi/rules') {
             return sendJson(res, 200, {
                 success: true,
-                rules: [
-                    { id: 'AGE', name: 'AGE動漫 (全網動漫資源庫 · 資源最多)', baseURL: 'https://www.agedm.io/', version: '1.5' },
-                    { id: 'Giri', name: 'Girigirilove (BT 資源索引庫)', baseURL: 'https://ani.girigirilove.com/', version: '1.0' },
-                    { id: '7sefun', name: '7sefun動漫 (備用源)', baseURL: 'https://www.7sefun.top/', version: '1.3' }
-                ]
+                rules: []
             });
         }
 

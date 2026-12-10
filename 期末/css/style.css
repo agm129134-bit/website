@@ -837,8 +837,8 @@ body {
 
 /* 全螢幕底部懸浮控制軸與彈幕輸入 (最高層級 z-index: 95，保證點擊無任何遮蔽) */
 
-#kazumiScreenContainer #danmakuTimelineBar,
-
+/* 階段 6（第 3 項）：非全螢幕模式下底部控制列固定留在影片下方正常版面流中、永不隱藏；
+   僅全螢幕（:fullscreen / .is-fullscreen）時才改為底部懸浮並隨閒置隱藏。 */
 #kazumiScreenContainer:fullscreen #danmakuTimelineBar,
 
 #kazumiScreenContainer:-webkit-full-screen #danmakuTimelineBar,
@@ -972,7 +972,9 @@ body {
   transform: translateY(-24px);
 }
 
-#kazumiScreenContainer.fs-controls-hidden #danmakuTimelineBar {
+#kazumiScreenContainer:fullscreen.fs-controls-hidden #danmakuTimelineBar,
+#kazumiScreenContainer:-webkit-full-screen.fs-controls-hidden #danmakuTimelineBar,
+#kazumiScreenContainer.is-fullscreen.fs-controls-hidden #danmakuTimelineBar {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translateY(24px) !important;
@@ -8418,8 +8420,29 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
 .bmi-stat.is-add strong { color: var(--accent); }
 .bmi-skipped summary { cursor: pointer; color: var(--text-secondary); }
 .bmi-skipped li { word-break: break-all; }
-.bmi-confirm { background: var(--accent); color: var(--accent-contrast, #fff); border: 0; }
-.bmi-confirm:hover:not(:disabled) { color: var(--accent-contrast, #fff); filter: brightness(1.08); }
+.bmi-confirm {
+  --bs-btn-bg: var(--accent, #8b5a2b);
+  --bs-btn-color: var(--accent-contrast, #ffffff);
+  --bs-btn-border-color: var(--accent, #8b5a2b);
+  --bs-btn-hover-bg: var(--accent, #8b5a2b);
+  --bs-btn-hover-color: var(--accent-contrast, #ffffff);
+  --bs-btn-hover-border-color: var(--accent, #8b5a2b);
+  --bs-btn-active-bg: var(--accent, #8b5a2b);
+  --bs-btn-active-color: var(--accent-contrast, #ffffff);
+  --bs-btn-disabled-bg: var(--accent, #8b5a2b);
+  --bs-btn-disabled-color: var(--accent-contrast, #ffffff);
+  --bs-btn-disabled-border-color: var(--accent, #8b5a2b);
+  background-color: var(--accent, #8b5a2b) !important;
+  color: var(--accent-contrast, #ffffff) !important;
+  border: 1px solid var(--accent, #8b5a2b) !important;
+  font-weight: 600;
+}
+.bmi-confirm:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.bmi-confirm:disabled {
+  opacity: 0.55;
+}
 .custom-catalog-list { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; }
 .custom-catalog-row {
   display: flex;

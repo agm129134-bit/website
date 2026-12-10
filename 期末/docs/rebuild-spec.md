@@ -54,7 +54,7 @@
 | 後端 | Node.js 原生 `http` + 模組化路由 `api/*.js` | 一開始用 Express，後來為了 Render/老師範例改來改去，**最終定案：原生 http**，入口 `server.js` |
 | 資料庫 | `nedb-promises`（NeDB） | 老師上課教的；取代早期的 `data/*.json`（資料庫維持 NeDB，不遷移） |
 | 套件依賴 | `nedb-promises`（`^6.2.4`）、`@mozilla/readability`（`0.6.0`）、`linkedom`（`0.18.15`） | `@mozilla/readability` 與 `linkedom` 供 `api/reader.js` 抽取純文字正文（固定版本、不用 `^`） |
-| 密碼 | `crypto.scrypt` 加鹽雜湊 | |
+| 密碼 | `crypto.scrypt` 加鹽雜湊 | 16 bytes 隨機鹽、64 bytes 雜湊，存成 `scrypt:<鹽>:<雜湊>`；舊明文密碼登入時自動升級 |
 | 前端框架 | 原生 JS（非模組化，全域 `window.xxx` 函式）+ Bootstrap 5.3.3 | 若重建可拆模組，但功能與 DOM id 要對得上 |
 | 動畫 | GSAP 3.12.5 | 主頁、ACG、登入頁、書架、關於頁、輪播圖 |
 | 視覺特效 | React Bits 風格的 Spotlight 聚光燈卡片、Border Glow 邊框微光（用原生 JS/CSS 實作，可在設定開關） | |
@@ -129,7 +129,7 @@
 | 檔案 | 集合 | 主要欄位 |
 |---|---|---|
 | `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`tourSeen`（整數 0～1000，預設 0）、`studyPref`（`{ focusMin: 5–90［25］, shortMin: 1–30［5］, longMin: 5–60［15］, longEvery: 2–8［4］, noise: 'off'｜'white'｜'pink'｜'brown'［'off'］, volume: 0–100［40］}`）、`themeShelves`（階段 3A：`[{ id: ^shf_[a-z0-9]{6,20}$, name 1–30 字, icon（16 個 Bootstrap 圖示白名單，預設 bi-bookshelf）, order 0–1000 }]`，最多 30 個）、`publicShelf`（階段 3A：`{ enabled, code: 24 字元 base64url｜null, categories: { web, video, anime, manga, other } }`，皆預設 false，`note` 永遠不公開；code 只由伺服器產生）、`createdAt` |
-| `sessions.db` | 登入憑證 | `tokenHash`（只存雜湊）、`user`、`expiresAt`（30 天） |
+| `sessions.db` | 登入憑證 | `tokenHash`（階段 6 改存 **SHA-512** 雜湊；查詢時相容舊 SHA-256 並就地升級為 SHA-512）、`username`、`expiresAt`（30 天） |
 | `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（web / video / anime / manga / other / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`lastVisited`（合法 ISO 時間字串或 `null`）、`updatedAt`（合法 ISO 時間字串或 `null`）、`readLater`（階段 3A，只有 `true` 才算，預設 `false`）、`readLaterAt`（`readLater` 為真時的 ISO 時間，缺值補現在時間；否則 `null`）、`shelves`（主題書架 id 陣列，格式同 `themeShelves.id`，去重、最多 10 個）、`publicOverride`（`'show'`｜`'hide'`｜`null`）、`aiSummary`（階段 3B，`{ text 1–600 字, points[] ≤5 筆各 ≤160 字, provider（已知供應商 id）, model ≤100 字, createdAt ISO }` 或 `null`，格式不合清成 `null`；由 `/api/ai/summarize` 寫入，整批同步與篡改猴單筆更新都保留）。篡改猴單筆更新已存在的網址時沿用原本的 `id`、`createdAt`、`clicks`（取較大值），沒帶 `pinned` 就保留原值 |
 | `ai.db` | AI 摘要金鑰與偏好（階段 3B） | `user`（唯一）、`keys`（`{ 供應商 id: { iv, tag, data（AES-256-GCM 密文，AAD＝帳號＋供應商）, last4, updatedAt } }`）、`prefs`（`{ provider, models: { 供應商: 模型 } }`）、`ocSession`（OpenCode Go 的 `x-opencode-session`）、`updatedAt`；獨立集合，所以 `publicUser()`、個人資料 API、完整備份天然不含 key；刪帳號一併刪除 |
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |

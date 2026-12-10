@@ -70,7 +70,7 @@
     <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <!-- 專案自己的全站樣式；下方 <style> 是只給 ACG 頁面用的樣式 -->
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="css/style.css?v=20261210_contrast">
+    <link rel="stylesheet" href="css/style.css?v=20261210_p6contrast">
     <link rel="stylesheet" href="css/three-3d.css?v=20261210_p3cfix2">
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
     <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
@@ -620,6 +620,9 @@
               <button type="button" class="btn btn-sm btn-outline-info rounded-pill py-0 px-2 fs-xs me-1" id="islandOpenWatchBtn" title="開啟全螢幕音樂庫">
                 <i class="bi bi-grid-3x3-gap-fill me-1"></i>選歌
               </button>
+              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2 fs-xs me-1" id="islandStopBtn" title="停止並關閉音樂">
+                <i class="bi bi-stop-fill"></i>
+              </button>
               <button type="button" class="btn btn-sm btn-link text-white-50 p-0 text-decoration-none" id="islandCloseDrawerBtn" title="收起控制面板">
                 <i class="bi bi-chevron-up fs-6"></i>
               </button>
@@ -736,6 +739,7 @@
             <button type="button" class="btn btn-dark text-white shadow-sm" id="watchBarPrevBtn" title="上一首"><i class="bi bi-skip-start-fill"></i></button>
             <button type="button" class="btn btn-info text-white shadow-sm" id="watchBarPlayBtn" title="播放/暫停"><i class="bi bi-play-fill fs-5" id="watchBarPlayIcon"></i></button>
             <button type="button" class="btn btn-dark text-white shadow-sm" id="watchBarNextBtn" title="下一首"><i class="bi bi-skip-end-fill"></i></button>
+            <button type="button" class="btn btn-outline-danger shadow-sm" id="watchBarStopBtn" title="停止並關閉音樂" aria-label="停止並關閉音樂"><i class="bi bi-stop-fill"></i></button>
           </div>
         </div>
       </div>
@@ -775,6 +779,9 @@
                     </button>
                     <button class="btn btn-outline-success btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-bs-toggle="modal" data-bs-target="#bangumiSyncModal">
                         <i class="bi bi-arrow-repeat"></i> 同步 Bangumi 追番
+                    </button>
+                    <button type="button" class="btn btn-outline-info btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" onclick="window.WebLibraryTour && WebLibraryTour.startAcgTour()" title="ACG 專區與 KazumiRules 規則匯入導覽">
+                        <i class="bi bi-signpost-split"></i> ACG 導覽
                     </button>
                     <a href="learn.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2">
                         <i class="bi bi-mortarboard"></i> 學習站
@@ -2129,11 +2136,11 @@
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
     <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
     <!-- App Logic JS -->
-    <script src="js/app.js?v=20261210_p3d4"></script>
+    <script src="js/app.js?v=20261210_p6"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：繼續閱讀資料（getRecentReading，ACG 頁的 Ctrl+K 也用）與 Ctrl+K 全站搜尋 -->
     <script src="js/continue-reading.js?v=20261210_p1"></script>
-    <script src="js/reading-desk.js?v=20261210_p3b"></script>
+    <script src="js/reading-desk.js?v=20261210_p6"></script>
     <script src="js/ai-summary.js?v=20261210_p3b"></script>
     <script src="js/three-stage.js?v=20261210_p3c"></script>
     <script src="js/three-book.js?v=20261210_p3c"></script>
@@ -2148,15 +2155,15 @@
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
-    <script src="js/tour.js?v=20261210_p1b"></script>
+    <script src="js/tour.js?v=20261210_p6"></script>
     <!-- 階段 1：匯入書籤（ACG 頁也要載入：從這頁 SPA 換到主頁時不會再執行新頁面的 script） -->
     <script src="js/bookmark-import.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
-    <script src="js/site-viewer.js?v=20261210_p1b"></script>
+    <script src="js/site-viewer.js?v=20261210_p6"></script>
     <!-- ACG Dedicated Module JS -->
     <script src="js/acg.js?v=20261210_p1"></script>
     <!-- 使用者自訂來源規則 (動畫 Kazumi 規則 / 漫畫 XPath 規則 / 搜尋跳轉) -->
-    <script src="js/custom-rules.js?v=20261210_p1"></script>
+    <script src="js/custom-rules.js?v=20261210_p6"></script>
 
 
 

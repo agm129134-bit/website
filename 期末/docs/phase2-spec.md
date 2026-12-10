@@ -100,7 +100,7 @@
    - 限制：每人上限 **100 筆**（依 `createdAt` 新到舊排列，超過 100 筆自動淘汰最舊）。
    - 去重規則：同一 `(subId, itemKey)` 不重複寫入。
 3. **帳號刪除／清空／備份**：
-   - `api/sync.js` 的 `/api/user/delete` 與 `/api/user/clear` 一併刪除該帳號在 `subscriptionsDb` 與 `notificationsDb` 的資料。
+   - `api/sync.js` 的 `/api/user/delete` 一併刪除該帳號在 `subscriptionsDb` 與 `notificationsDb` 的資料；`/api/user/clear` 維持只清書籤（不清訂閱、通知、書架與音樂庫，階段 6 Q1 決議）。
    - 完整帳號備份／還原納入 `subscriptions`（資料夾與訂閱清單，不含暫態通知）；舊備份無此欄位時不報錯。
 
 ### A2. 訂閱檢查引擎（`api/subscriptions-checker.js`）

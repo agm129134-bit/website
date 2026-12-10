@@ -401,6 +401,8 @@ const state = {
   isBatchMode: false,
   selectedBookmarkIds: new Set(),
 };
+// 階段 6（第 12 項）：讓外部模組（notifications.js、custom-rules.js、getFallbackAnimeCover）可讀取共用狀態
+window.state = state;
 
 // ==========================================
 // 3. 初始化與本地存儲 (Storage) & 跨電腦同步
@@ -3591,6 +3593,25 @@ function initDynamicIslandMusic() {
   window.updateIslandUI = updateIslandUI;
   window.pauseIslandTrack = pauseIslandTrack;
   window.toggleIslandPlay = toggleIslandPlay;
+  window.stopAndCloseIslandMusic = stopAndCloseIslandMusic;
+
+  // 階段 6（第 2 項）：停止播放並清空目前歌曲，讓動態島回到沒放歌的 idle 狀態
+  function stopAndCloseIslandMusic() {
+    if (islandAudio) {
+      try {
+        islandAudio.pause();
+        islandAudio.removeAttribute("src");
+        islandAudio.load();
+      } catch (e) {}
+    }
+    islandMusicState.isPlaying = false;
+    islandMusicState.isExpanded = false;
+    if (progressFill) progressFill.style.width = "0%";
+    if (curTimeEl) curTimeEl.textContent = "0:00";
+    if (totTimeEl) totTimeEl.textContent = "0:00";
+    updateIslandUI();
+    showToast("已停止並關閉音樂", "bi-stop-circle text-secondary");
+  }
 
   // 模式按鈕點擊綁定
   const barModeBtn = document.getElementById("watchBarModeBtn");
@@ -3891,7 +3912,9 @@ function initDynamicIslandMusic() {
   // 並依狀態切換靈動島的 CSS class：expanded(展開抽屜) / playing / paused / idle。
   // 通知(notifying)顯示中不動 class，避免打斷通知動畫。
   function updateIslandUI() {
-    const track = userMusicTracks[islandCurrentIndex] || {
+    const hasLoadedSrc = !!(islandAudio && islandAudio.getAttribute("src") && islandAudio.getAttribute("src").length > 5);
+    const activeTrack = hasLoadedSrc ? userMusicTracks[islandCurrentIndex] : null;
+    const track = activeTrack || {
       title: "音樂庫",
       artist: "單擊選歌 · 長按音控",
       cover: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80"
@@ -3930,7 +3953,7 @@ function initDynamicIslandMusic() {
         island.className = "dynamic-island expanded";
       } else if (islandMusicState.isPlaying) {
         island.className = "dynamic-island playing";
-      } else if (islandAudio && islandAudio.src && islandAudio.src.length > 5 && (userMusicTracks.length > 0 || islandAudio.currentTime > 0)) {
+      } else if (hasLoadedSrc && (userMusicTracks.length > 0 || islandAudio.currentTime > 0)) {
         island.className = "dynamic-island paused";
       } else {
         island.className = "dynamic-island idle";
@@ -3957,13 +3980,15 @@ function initDynamicIslandMusic() {
   }
 
   // 7. 長按（Long Press ~450ms）vs 單擊（Click）事件判定
-  // 原理：按下時啟動 450ms 計時器，時間到還沒放開 = 長按，展開抽屜；
-  // 在時間內放開(計時器被清掉、旗標仍為 false) = 單擊，開啟音樂庫。
+  // 階段 6（第 5 項）：滑鼠右鍵（button !== 0）不觸發開啟音樂庫；觸控長按不因 contextmenu 被破壞
   let islandLongPressTimer = null;
   let isLongPressTriggered = false;
+  let activeIslandPointerId = null;
 
   bar.addEventListener("pointerdown", (e) => {
     if (e.target.closest("#islandQuickPlayBtn")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    activeIslandPointerId = e.pointerId;
     isLongPressTriggered = false;
 
     islandLongPressTimer = setTimeout(() => {
@@ -3976,6 +4001,9 @@ function initDynamicIslandMusic() {
   bar.addEventListener("pointerup", (e) => {
     if (islandLongPressTimer) clearTimeout(islandLongPressTimer);
     if (e.target.closest("#islandQuickPlayBtn")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (activeIslandPointerId !== null && e.pointerId !== activeIslandPointerId) return;
+    activeIslandPointerId = null;
 
     if (!isLongPressTriggered) {
       // 點一下：在當前頁面打開音樂庫
@@ -3983,11 +4011,17 @@ function initDynamicIslandMusic() {
     }
   });
 
+  bar.addEventListener("contextmenu", (e) => {
+    if (isLongPressTriggered) e.preventDefault();
+  });
+
   bar.addEventListener("pointerleave", () => {
     if (islandLongPressTimer) clearTimeout(islandLongPressTimer);
+    activeIslandPointerId = null;
   });
   bar.addEventListener("pointercancel", () => {
     if (islandLongPressTimer) clearTimeout(islandLongPressTimer);
+    activeIslandPointerId = null;
   });
 
   // 快播與抽屜內按鈕事件
@@ -4036,6 +4070,14 @@ function initDynamicIslandMusic() {
     });
   }
 
+  const islandStopBtn = document.getElementById("islandStopBtn");
+  if (islandStopBtn) {
+    islandStopBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      stopAndCloseIslandMusic();
+    });
+  }
+
   // 音量拉桿
   if (volumeSlider) {
     volumeSlider.addEventListener("input", (e) => {
@@ -4058,6 +4100,8 @@ function initDynamicIslandMusic() {
   if (watchBarPlayBtn) watchBarPlayBtn.addEventListener("click", toggleIslandPlay);
   if (watchBarPrevBtn) watchBarPrevBtn.addEventListener("click", () => loadAndPlayTrack(islandCurrentIndex - 1));
   if (watchBarNextBtn) watchBarNextBtn.addEventListener("click", () => loadAndPlayTrack(islandCurrentIndex + 1));
+  const watchBarStopBtn = document.getElementById("watchBarStopBtn");
+  if (watchBarStopBtn) watchBarStopBtn.addEventListener("click", stopAndCloseIslandMusic);
 
   // 8. 開源線上真實歌曲搜尋與原曲播放 (借鏡 APlayer/Meting 架構)
   // kw：搜尋關鍵字。向自家伺服器 /api/user/music/search?q= 查詢（失敗改試 /api/music/search），
@@ -4312,19 +4356,9 @@ if (document.readyState === "loading") {
 // --- 0. Kazumi 播放來源規則引擎 (仿 Kazumi 原生播放來源抽屜) ---
 // Kazumi 是一款動漫聚合播放器的概念：輸入片名後，同時到多個「播放來源網站」搜尋，
 // 使用者再選擇來源、選集數播放。這裡的 id 會當成參數傳給伺服器 /api/kazumi/rule-search。
-const KAZUMI_SOURCES = [
-  { id: "AGE", name: "AGE動漫", desc: "全網熱門番劇（第三方解析器直出）" },
-  {
-    id: "Giri",
-    name: "Girigirilove (ani.girigiri)",
-    desc: "官方高速番劇庫 · 支援繁簡 m3u8 線上即時串流",
-  },
-  {
-    id: "7sefun",
-    name: "7sefun動漫 (外鏈)",
-    desc: "備用源 · 受站方防護限制需另開新分頁",
-  },
-];
+// 階段 6（第 9 項）：不再預設內建 AGE／Girigirilove／7sefun 三個動畫規則，
+// 改由使用者於「自訂來源規則 → 從 KazumiRules 匯入」一鍵匯入並隨時更新。
+const KAZUMI_SOURCES = [];
 
 // 內建來源 + 使用者自訂的 Kazumi XPath 規則 (js/custom-rules.js)
 function getKazumiSources() {
@@ -5075,6 +5109,35 @@ const KAZUMI_HLS_CONFIG = {
 //  2) isDirectVideo：.mp4 / .m3u8 直連 -> 用 <video> 原生播放；m3u8 需 hls.js（Safari 原生就支援）
 //  3) 其他 -> 用 <iframe> 內嵌對方的播放器頁面
 // 另外：存觀看紀錄、重建右側選集清單、啟動彈幕、顯示 Bootstrap 彈窗。
+// 階段 6（第 4 項）：切換作品（含歷史紀錄、B站、YouTube、動畫）時，一律先清空右側選集、全螢幕選集、彈幕清單與舊畫面彈幕
+function clearTheaterSidePanels(currentTitle = "", currentEpLabel = "") {
+  const listContainer = document.querySelector(".episode-list-container");
+  if (listContainer) {
+    listContainer.innerHTML = currentTitle
+      ? `<div class="small text-white-50 p-2 border border-secondary border-opacity-50 rounded-3">
+           <div class="fw-semibold text-white text-truncate">${escapeHtml(currentTitle)}</div>
+           ${currentEpLabel ? `<div class="mt-1">${escapeHtml(currentEpLabel)}</div>` : ""}
+         </div>`
+      : '<div class="text-secondary small p-3 text-center w-100" id="kazumiEpisodePlaceholder">請先由來源清單選擇集數開播</div>';
+  }
+  const fsEpList = document.getElementById("kazumiFsEpisodeList");
+  if (fsEpList) fsEpList.innerHTML = "";
+  const dmkList = document.getElementById("danmakuListItemsContainer");
+  if (dmkList) {
+    dmkList.innerHTML = '<div class="text-center py-5 text-white-50 small"><i class="bi bi-chat-dots fs-3 d-block mb-2 text-warning opacity-75"></i><div>正在載入彈幕或本片暫無彈幕</div></div>';
+  }
+  const dmkOverlay = document.getElementById("danmakuOverlay");
+  if (dmkOverlay) dmkOverlay.innerHTML = "";
+  const b1 = document.getElementById("dmkListTotalBadge");
+  if (b1) b1.textContent = "0 則";
+  const b2 = document.getElementById("dmkSidebarCountBadge");
+  if (b2) b2.textContent = "0";
+  const fsTitle = document.getElementById("kazumiFsTitle");
+  if (fsTitle && currentTitle) {
+    fsTitle.textContent = currentEpLabel ? `${currentTitle} - ${currentEpLabel}` : currentTitle;
+  }
+}
+
 function openTheaterWithUrl(
   animeTitle,
   epTitle,
@@ -5083,6 +5146,7 @@ function openTheaterWithUrl(
   currentEp = null,
   animeCover = "",
 ) {
+  clearTheaterSidePanels(animeTitle, epTitle);
   window.currentKazumiPlayingUrl = playerUrl;
   window.currentKazumiAnimeTitle = animeTitle;
   window.currentKazumiEpTitle = epTitle;
@@ -5530,10 +5594,12 @@ window.openKazumiPlayer = function (title = "", src = "") {
     return;
   }
 
+  clearTheaterSidePanels(title, "");
   window.currentKazumiPlayingUrl = src;
   window.currentKazumiAnimeTitle = title;
   window.currentKazumiEpTitle = "";
-  document.getElementById("animePlayerTitle").textContent = title;
+  const modalTitleEl = document.getElementById("animePlayerTitle");
+  if (modalTitleEl) modalTitleEl.textContent = title;
   const video = document.getElementById("kazumiVideoPlayer");
   const iframe = document.getElementById("kazumiIframePlayer");
   const iframeWrapper = document.getElementById("kazumiIframeWrapper");

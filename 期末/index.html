@@ -110,7 +110,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261210_contrast" />
+    <link rel="stylesheet" href="css/style.css?v=20261210_p6contrast" />
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
     <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
     <link rel="stylesheet" href="css/reading-desk.css?v=20261210_p3b" />
@@ -171,6 +171,9 @@
               </button>
               <button type="button" class="btn btn-sm btn-outline-info rounded-pill py-0 px-2 fs-xs me-1" id="islandOpenWatchBtn" title="開啟全螢幕音樂庫">
                 <i class="bi bi-grid-3x3-gap-fill me-1"></i>選歌
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2 fs-xs me-1" id="islandStopBtn" title="停止並關閉音樂">
+                <i class="bi bi-stop-fill"></i>
               </button>
               <button type="button" class="btn btn-sm btn-link text-white-50 p-0 text-decoration-none" id="islandCloseDrawerBtn" title="收起控制面板">
                 <i class="bi bi-chevron-up fs-6"></i>
@@ -289,6 +292,7 @@
             <button type="button" class="btn btn-dark text-white shadow-sm" id="watchBarPrevBtn" title="上一首"><i class="bi bi-skip-start-fill"></i></button>
             <button type="button" class="btn btn-info text-white shadow-sm" id="watchBarPlayBtn" title="播放/暫停"><i class="bi bi-play-fill fs-5" id="watchBarPlayIcon"></i></button>
             <button type="button" class="btn btn-dark text-white shadow-sm" id="watchBarNextBtn" title="下一首"><i class="bi bi-skip-end-fill"></i></button>
+            <button type="button" class="btn btn-outline-danger shadow-sm" id="watchBarStopBtn" title="停止並關閉音樂" aria-label="停止並關閉音樂"><i class="bi bi-stop-fill"></i></button>
           </div>
         </div>
       </div>
@@ -598,6 +602,19 @@
               <i class="bi bi-mortarboard" aria-hidden="true"></i>
               <span class="d-none d-xl-inline">學習站</span>
             </a>
+
+            <!-- 【導覽列：自習室（番茄鐘）】階段 6（第 7 項）：主頁獨立快速入口（窄螢幕自動縮為圖示不重疊） -->
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 flex-shrink-0"
+              id="navStudyRoomBtn"
+              onclick="window.StudyRoom && StudyRoom.open()"
+              title="開啟自習室（番茄鐘＋白噪音）"
+              aria-label="自習室（番茄鐘）"
+            >
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              <span class="d-none d-xl-inline">自習室</span>
+            </button>
 
             <!-- 【導覽列：站內通知鈴鐺】階段 2：顯示新書到館未讀數，點開快速清單與訂閱資料夾入口 -->
             <button
@@ -5445,13 +5462,13 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261210_p3d4"></script>
+    <script src="js/app.js?v=20261210_p6"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261210_p2"></script>
     <!-- 階段 1：繼續閱讀卡片 -->
     <script src="js/continue-reading.js?v=20261210_p1"></script>
-    <script src="js/reading-desk.js?v=20261210_p3b"></script>
+    <script src="js/reading-desk.js?v=20261210_p6"></script>
     <script src="js/ai-summary.js?v=20261210_p3b"></script>
     <script src="js/three-stage.js?v=20261210_p3c"></script>
     <script src="js/three-book.js?v=20261210_p3c"></script>
@@ -5465,13 +5482,13 @@
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
-    <script src="js/tour.js?v=20261210_p1b"></script>
+    <script src="js/tour.js?v=20261210_p6"></script>
     <!-- 階段 1：匯入書籤（瀏覽器書籤 HTML／本站 JSON，先預覽再匯入；取代 app.js 舊的 JSON 匯入） -->
     <script src="js/bookmark-import.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
-    <script src="js/site-viewer.js?v=20261210_p1b"></script>
+    <script src="js/site-viewer.js?v=20261210_p6"></script>
     <script src="js/acg.js?v=20261210_p1"></script>
-    <script src="js/custom-rules.js?v=20261210_p1"></script>
+    <script src="js/custom-rules.js?v=20261210_p6"></script>
     <!-- 【垃圾桶】漫畫/小說 3D 書架拖曳書本到這裡可刪除(平常隱藏，拖曳時由 JS 顯示) -->
     <!-- 全螢幕固定懸浮垃圾桶 (條漫與沉浸小說立體書房 拖曳刪除) -->
     <div class="global-bookshelf-trash" id="globalBookshelfTrashBin" title="拖曳書本至此丟入垃圾桶刪除" style="display: none;">
