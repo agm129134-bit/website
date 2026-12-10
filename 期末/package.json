@@ -16,6 +16,8 @@
   "author": "學生",
   "license": "ISC",
   "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "linkedom": "0.18.15",
     "nedb-promises": "^6.2.4"
   }
 }
