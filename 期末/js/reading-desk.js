@@ -170,53 +170,64 @@
     if (inFlight.has(url)) return inFlight.get(url);
 
     const task = (async () => {
-      let res;
-      try {
-        const opts = {};
-        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-          opts.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+      // 階段 6（第 13c 項）：與 site-viewer.js 共用 /api/reader/extract 前端快取，減少限流消耗
+      const sharedCache = (window.__wlExtractJsonCache = window.__wlExtractJsonCache || new Map());
+      let json = sharedCache.has(url) ? sharedCache.get(url) : null;
+      let res = null;
+      if (!json) {
+        try {
+          const opts = {};
+          if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+            opts.signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+          }
+          res = await fetch(`${EXTRACT_ENDPOINT}?url=${encodeURIComponent(url)}`, opts);
+        } catch (_) {
+          return {
+            status: "error",
+            message: "暫時無法擷取摘要",
+            canRetry: true,
+            cacheable: false,
+          };
         }
-        res = await fetch(`${EXTRACT_ENDPOINT}?url=${encodeURIComponent(url)}`, opts);
-      } catch (_) {
-        return {
-          status: "error",
-          message: "暫時無法擷取摘要",
-          canRetry: true,
-          cacheable: false,
-        };
-      }
 
-      if (res.status === 429) {
-        return {
-          status: "error",
-          message: "擷取太頻繁，請一分鐘後再試",
-          canRetry: true,
-          cacheable: false,
-        };
-      }
-      if (res.status === 403) {
-        return {
-          status: "error",
-          message: "這個網址不允許擷取",
-          canRetry: false,
-          cacheable: false,
-        };
-      }
+        if (res.status === 429) {
+          return {
+            status: "error",
+            message: "擷取太頻繁，請一分鐘後再試",
+            canRetry: true,
+            cacheable: false,
+          };
+        }
+        if (res.status === 403) {
+          return {
+            status: "error",
+            message: "這個網址不允許擷取",
+            canRetry: false,
+            cacheable: false,
+          };
+        }
 
-      let json = null;
-      try {
-        json = await res.json();
-      } catch (_) {
-        json = null;
-      }
+        try {
+          json = await res.json();
+        } catch (_) {
+          json = null;
+        }
 
-      if (!res.ok || !json || typeof json !== "object") {
-        return {
-          status: "error",
-          message: "暫時無法擷取摘要",
-          canRetry: true,
-          cacheable: false,
-        };
+        if (!res.ok || !json || typeof json !== "object") {
+          return {
+            status: "error",
+            message: "暫時無法擷取摘要",
+            canRetry: true,
+            cacheable: false,
+          };
+        }
+        if (json.ok) {
+          if (sharedCache.size >= CACHE_MAX_ENTRIES) {
+            const oldestKey = sharedCache.keys().next().value;
+            if (oldestKey !== undefined) sharedCache.delete(oldestKey);
+          }
+          sharedCache.set(url, json);
+        }
       }
 
       const normalized = normalizeSummaryData(json);
@@ -297,10 +308,13 @@
     statusEl.textContent = "";
 
     const content = createEl("div", "desk-summary-content");
-    if (data.text) {
+    const hasPoints = Array.isArray(data.sentences) && data.sentences.length > 0;
+    // 階段 6（第 13b 項）：extractive 模式段落與重點清單內容重複，有重點時只列重點節省側欄空間
+    const skipRedundantParagraph = data.method === "extractive" && hasPoints;
+    if (data.text && !skipRedundantParagraph) {
       content.appendChild(createEl("p", "desk-summary-text", data.text));
     }
-    if (Array.isArray(data.sentences) && data.sentences.length > 0) {
+    if (hasPoints) {
       const ul = createEl("ul", "desk-summary-points");
       ul.setAttribute("aria-label", "摘要重點");
       data.sentences.slice(0, 3).forEach((sentence) => {
@@ -526,9 +540,15 @@
       ? rawItems.filter((it) => it && typeof it === "object").slice(0, RECENT_LIMIT)
       : [];
 
+    const deskEl = el.closest ? el.closest(".reading-desk") : document.getElementById("readingDesk");
     if (items.length === 0) {
       el.replaceChildren();
+      if (deskEl) deskEl.classList.remove("has-recent");
       return false;
+    }
+    // 階段 6（第 13a 項）：同步切換 .reading-desk.has-recent，不依賴舊瀏覽器不支援的 :has()
+    if (deskEl && !deskEl.classList.contains("has-book")) {
+      deskEl.classList.add("has-recent");
     }
 
     el.classList.add("desk-recent");

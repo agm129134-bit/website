@@ -709,10 +709,14 @@
   function catalogHtml() {
     return `
       <div class="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <div class="fw-semibold"><i class="bi bi-cloud-download"></i> 從 KazumiRules 規則庫匯入動畫來源</div>
-        <input type="search" class="form-control form-control-sm bg-black text-white border-secondary" id="customRulesCatalogFilter" placeholder="搜尋規則名稱…" style="max-width: 220px" aria-label="搜尋規則名稱">
+        <div class="fw-semibold"><i class="bi bi-cloud-download"></i> 從 KazumiRules 規則庫匯入／更新動畫來源</div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-xs btn-outline-info btn-sm" data-act="catalog-refresh" title="重新向 KazumiRules 檢查最新版本"><i class="bi bi-arrow-clockwise"></i> 檢查更新</button>
+          <input type="search" class="form-control form-control-sm bg-black text-white border-secondary" id="customRulesCatalogFilter" placeholder="搜尋規則名稱…" style="max-width: 200px" aria-label="搜尋規則名稱">
+        </div>
       </div>
-      <p class="small text-white-50 mb-2">勾選想要的來源後按「匯入勾選的規則」。灰色的規則需要通過反爬蟲驗證，本站無法使用。</p>
+      <p class="small text-white-50 mb-2">勾選想要的來源後按「匯入勾選的規則」；已匯入的規則若有新版會標示「有新版本」，可單條更新或一鍵全部更新。灰色的規則需要通過反爬蟲驗證，本站無法使用。</p>
+      <div id="customRulesCatalogUpdateBar" class="mb-2" hidden></div>
       <div id="customRulesCatalogList" class="custom-catalog-list" aria-live="polite"></div>
       <div id="customRulesCatalogMsg" class="small mt-2"></div>
       <div class="d-flex gap-2 mt-3 flex-wrap">
@@ -724,12 +728,12 @@
       </p>`;
   }
 
-  async function loadCatalog() {
-    if (!catalogState) {
+  async function loadCatalog(forceRefresh = false) {
+    if (!catalogState || forceRefresh) {
       catalogState = { loading: true };
       renderCatalogList();
       try {
-        const res = await fetch("/api/rules/catalog");
+        const res = await fetch(forceRefresh ? "/api/rules/catalog?refresh=1" : "/api/rules/catalog");
         const data = await res.json().catch(() => null);
         if (!res.ok || !Array.isArray(data)) throw new Error((data && data.error) || `HTTP ${res.status}`);
         catalogState = { list: data };
@@ -745,11 +749,29 @@
     }
   }
 
+  // 階段 6（第 8 項）：比對本地已安裝規則與倉庫最新 version／lastUpdate，判斷是否有新版本
+  function isCatalogRuleNewer(remote, local) {
+    if (!remote || !local || !remote.supported) return false;
+    const rVer = String(remote.version || "").trim();
+    const lVer = String(local.version || "").trim();
+    if (rVer && lVer && rVer !== lVer) return true;
+    if (rVer && !lVer) return true;
+    const rTime = remote.lastUpdate ? Date.parse(remote.lastUpdate) : 0;
+    const lTime = local.catalogLastUpdate ? Date.parse(local.catalogLastUpdate) : 0;
+    if (rTime && lTime && rTime > lTime) return true;
+    return false;
+  }
+
   // 畫規則清單（全部用 DOM API，名稱等外部文字只走 textContent）
   function renderCatalogList() {
     const box = document.getElementById("customRulesCatalogList");
+    const updateBar = document.getElementById("customRulesCatalogUpdateBar");
     if (!box) return;
     box.replaceChildren();
+    if (updateBar) {
+      updateBar.hidden = true;
+      updateBar.replaceChildren();
+    }
     if (!catalogState || catalogState.loading) {
       box.innerHTML = '<div class="text-white-50 py-3"><span class="spinner-border spinner-border-sm"></span> 正在讀取規則庫…</div>';
       return;
@@ -760,13 +782,31 @@
       return;
     }
     const q = ((document.getElementById("customRulesCatalogFilter") || {}).value || "").trim().toLowerCase();
-    const have = new Set(rulesOf("anime", "xpath").map((r) => String(r.name).toLowerCase()));
+    const installedMap = new Map();
+    rulesOf("anime", "xpath").forEach((r) => installedMap.set(String(r.name).toLowerCase(), r));
+
+    const updatableNames = catalogState.list
+      .filter((r) => isCatalogRuleNewer(r, installedMap.get(String(r.name).toLowerCase())))
+      .map((r) => r.name);
+
+    if (updateBar && updatableNames.length > 0) {
+      updateBar.hidden = false;
+      const btnAll = document.createElement("button");
+      btnAll.type = "button";
+      btnAll.className = "btn btn-sm btn-warning fw-semibold";
+      btnAll.dataset.act = "catalog-update-all";
+      btnAll.textContent = `一鍵更新全部可更新規則（${updatableNames.length} 條）`;
+      updateBar.appendChild(btnAll);
+    }
+
     const list = catalogState.list.filter((r) => !q || String(r.name).toLowerCase().includes(q));
     if (!list.length) {
       box.innerHTML = '<div class="text-white-50 py-3">沒有符合的規則</div>';
       return;
     }
     list.forEach((r) => {
+      const installed = installedMap.get(String(r.name).toLowerCase());
+      const hasUpdate = isCatalogRuleNewer(r, installed);
       const row = document.createElement("label");
       row.className = "custom-catalog-row" + (r.supported ? "" : " is-unsupported");
       const cb = document.createElement("input");
@@ -783,14 +823,60 @@
       meta.textContent = [r.version ? `v${r.version}` : "", date && !isNaN(date) ? `更新 ${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}` : "", r.supported ? "" : r.note || "本站無法使用"]
         .filter(Boolean).join(" · ");
       row.append(cb, name, meta);
-      if (have.has(String(r.name).toLowerCase())) {
+      if (hasUpdate) {
+        const badge = document.createElement("span");
+        badge.className = "badge bg-warning text-dark";
+        badge.textContent = installed.version && r.version ? `有新版本 v${installed.version} → v${r.version}` : "有新版本";
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "btn btn-xs btn-sm btn-outline-warning py-0 px-2";
+        upBtn.dataset.act = "catalog-update-one";
+        upBtn.dataset.name = r.name;
+        upBtn.textContent = "更新";
+        row.append(badge, upBtn);
+      } else if (installed) {
         const tag = document.createElement("span");
         tag.className = "badge bg-secondary";
-        tag.textContent = "已匯入";
+        tag.textContent = "已匯入（最新）";
         row.appendChild(tag);
       }
       box.appendChild(row);
     });
+  }
+
+  async function updateCatalogRules(targetNames) {
+    if (!Array.isArray(targetNames) || !targetNames.length) return;
+    const msg = document.getElementById("customRulesCatalogMsg");
+    if (msg) {
+      msg.className = "small mt-2 text-white-50";
+      msg.textContent = `更新中（0 / ${targetNames.length}）…`;
+    }
+    const remoteByName = new Map((catalogState && catalogState.list || []).map((r) => [r.name, r]));
+    const ok = [];
+    const fail = [];
+    for (const n of targetNames) {
+      try {
+        const res = await fetch(`/api/rules/catalog/${encodeURIComponent(n)}`);
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.rule) throw new Error((data && data.error) || `HTTP ${res.status}`);
+        const remote = remoteByName.get(n);
+        const rule = fromImported({ ...data.rule, type: "anime", version: (data.source && data.source.version) || (remote && remote.version) || undefined }, "anime");
+        rule.name = n;
+        if (remote && remote.lastUpdate) rule.catalogLastUpdate = remote.lastUpdate;
+        ok.push(rule);
+      } catch (e) {
+        fail.push(`${n}：${e.message}`);
+      }
+      if (msg) msg.textContent = `更新中（${ok.length + fail.length} / ${targetNames.length}）…`;
+    }
+    const [added, updated] = ok.length ? upsertRules(ok) : [0, 0];
+    if (ok.length) refreshAll();
+    await loadCatalog();
+    const msgNow = document.getElementById("customRulesCatalogMsg");
+    if (msgNow) {
+      msgNow.className = "small mt-2 " + (fail.length ? "text-warning" : "text-success");
+      msgNow.textContent = `更新完成：更新 ${updated} 條${added ? `、新增 ${added} 條` : ""}${fail.length ? `；失敗 ${fail.length} 條（${fail.join("；")}）` : ""}`;
+    }
   }
 
   async function importFromCatalog() {
@@ -1223,6 +1309,21 @@ ${note}
         catalogState = null;
         loadCatalog();
         break;
+      case "catalog-refresh":
+        loadCatalog(true);
+        break;
+      case "catalog-update-one":
+        if (btn && btn.dataset.name) updateCatalogRules([btn.dataset.name]);
+        break;
+      case "catalog-update-all": {
+        const installedMap = new Map();
+        rulesOf("anime", "xpath").forEach((r) => installedMap.set(String(r.name).toLowerCase(), r));
+        const names = (catalogState && catalogState.list || [])
+          .filter((r) => isCatalogRuleNewer(r, installedMap.get(String(r.name).toLowerCase())))
+          .map((r) => r.name);
+        updateCatalogRules(names);
+        break;
+      }
       case "catalog-do":
         importFromCatalog();
         break;
