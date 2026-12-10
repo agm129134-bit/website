@@ -64,6 +64,7 @@
     <!-- 專案自己的全站樣式；下方 <style> 是只給 ACG 頁面用的樣式 -->
     <!-- Custom Styles -->
     <link rel="stylesheet" href="css/style.css?v=20261210_p3b">
+    <link rel="stylesheet" href="css/three-3d.css?v=20261210_p3c">
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
     <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
     <link rel="stylesheet" href="css/reading-desk.css?v=20261210_p3b">
@@ -778,9 +779,38 @@
         </div>
     </nav>
 
-    <!-- ========== 主內容區：由上到下依序是 輪播 -> 四個功能入口 -> 觀看歷史 -> 每週放送表 ========== -->
+    <!-- ========== 主內容區：頂部分頁切換「每週放送表（預設）」與「動畫盒（想看）」 ========== -->
     <main class="container-fluid px-lg-4 py-4">
+        <div class="wl-acg-view-tabs" role="tablist" aria-label="ACG 專區檢視切換">
+            <button type="button" class="wl-acg-view-tab is-active" id="btnAcgTabCalendar" role="tab" aria-selected="true" aria-controls="acgCalendarWrap">
+                <i class="bi bi-calendar-week" aria-hidden="true"></i>每週放送表
+            </button>
+            <button type="button" class="wl-acg-view-tab" id="btnAcgTabAnimeBox" role="tab" aria-selected="false" aria-controls="acgAnimeBoxSection">
+                <i class="bi bi-disc" aria-hidden="true"></i>動畫盒（想看）
+            </button>
+        </div>
 
+        <!-- 階段 3C：動畫 BD／DVD 盒（Bangumi「想看」收藏，≥2010 BD 盒、<2010 DVD 盒） -->
+        <section class="wl-animebox-panel" id="acgAnimeBoxSection" role="tabpanel" aria-labelledby="btnAcgTabAnimeBox" hidden>
+            <div class="wl-animebox-toolbar">
+                <div>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-disc me-1" aria-hidden="true"></i>動畫盒（Bangumi 想看收藏）</h5>
+                    <div class="small text-muted">播出年份 ≥ 2010 為 BD 盒、&lt; 2010 為 DVD 盒；點擊盒子掀蓋查看作品並開劇院搜尋。</div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAnimeBoxRefresh">
+                        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>重新整理
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnAnimeBoxModeToggle">
+                        <i class="bi bi-grid me-1" aria-hidden="true"></i>切換 2D 清單
+                    </button>
+                </div>
+            </div>
+            <div class="alert alert-warning rounded-0 mb-0 py-2 px-3 small" id="wlAnimeBoxStatus" role="status" hidden></div>
+            <div id="wlAnimeBoxBody"></div>
+        </section>
+
+        <div id="acgCalendarWrap" role="tabpanel" aria-labelledby="btnAcgTabCalendar">
         <!-- 輪播區說明：標題列右邊有三顆數量按鈕（全部／前10／前5），onclick 呼叫 acg.js 的 setCarouselDisplayLimit()。-->
         <!-- #carouselDateText 是日期說明文字；#carouselIndicators（小圓點）與 #carouselInner（投影片）一開始是空的，載入後由 acg.js 的 renderCarouselItems() 填入；資料來自 Bangumi 的 calendar API。 -->
         <!-- 1. Bootstrap 5 Carousel 輪播圖 (本日放送新番動態展示) -->
@@ -967,6 +997,7 @@
                 </div>
             </div>
         </section>
+        </div>
 
     </main>
 
@@ -2087,12 +2118,16 @@
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
     <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
     <!-- App Logic JS -->
-    <script src="js/app.js?v=20261210_p3b2"></script>
-    <script src="js/appearance.js?v=20261210_p2"></script>
+    <script src="js/app.js?v=20261210_p4"></script>
+    <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：繼續閱讀資料（getRecentReading，ACG 頁的 Ctrl+K 也用）與 Ctrl+K 全站搜尋 -->
     <script src="js/continue-reading.js?v=20261210_p1"></script>
     <script src="js/reading-desk.js?v=20261210_p3b"></script>
     <script src="js/ai-summary.js?v=20261210_p3b"></script>
+    <script src="js/three-stage.js?v=20261210_p3c"></script>
+    <script src="js/three-book.js?v=20261210_p3c"></script>
+    <script src="js/three-tower.js?v=20261210_p3c"></script>
+    <script src="js/three-anime-box.js?v=20261210_p3c"></script>
     <script src="js/command-palette.js?v=20261210_p2"></script>
     <!-- 階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理 -->
     <script src="js/notifications.js?v=20261210_p4"></script>
