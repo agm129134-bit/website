@@ -455,7 +455,11 @@
     let otherHost = "";
     try { if (site && site.publicBaseUrl && new URL(site.publicBaseUrl).origin !== location.origin) otherHost = new URL(site.publicBaseUrl).host; } catch (e) {}
     const renderForm = () => {
-      const shareUrl = ps.code ? `${shareBase}/shelf.html?c=${encodeURIComponent(ps.code)}` : "";
+      // 連結只在「已儲存為啟用」且有代碼時才有效；關閉中的舊代碼打開會顯示「找不到」，所以不顯示，改成說明怎麼做
+      const shareUrl = ps.enabled && ps.code ? `${shareBase}/shelf.html?c=${encodeURIComponent(ps.code)}` : "";
+      const linkHint = shareUrl ? "" : (ps.code
+        ? "公開書架目前是關閉的，之前的連結打開會顯示「找不到」。勾選「啟用唯讀公開書架」並按「儲存設定」，原本的連結就會恢復。"
+        : "勾選「啟用唯讀公開書架」、選好要公開的分類，再按「儲存設定」，這裡就會出現可以分享的連結。");
       const catsHtml = PUBLIC_CATS.map((c) => `
         <div class="form-check form-check-inline">
           <input class="form-check-input" type="checkbox" id="psCat_${c.id}" data-ps-cat="${c.id}" ${ps.categories && ps.categories[c.id] ? "checked" : ""} />
@@ -474,6 +478,10 @@
           <div class="form-text">單一書籤可在編輯視窗使用「公開書架覆寫」強制公開或隱藏。</div>
           <p class="small text-warning-emphasis mb-0 mt-1" id="psNoCatWarn" role="note" hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 還沒勾選任何分類：公開書架會是空的（除非個別書籤設了「強制公開」）。</p>
         </div>
+        ${linkHint ? `<div class="mb-3">
+          <div class="fw-semibold small mb-1">公開書架連結</div>
+          <p class="small text-muted mb-0" id="psLinkHint"><i class="bi bi-link-45deg" aria-hidden="true"></i> ${esc(linkHint)}</p>
+        </div>` : ""}
         <div class="mb-3" ${shareUrl ? "" : "hidden"}>
           <label class="form-label fw-semibold small">公開書架連結</label>
           <div class="input-group input-group-sm mb-2">
