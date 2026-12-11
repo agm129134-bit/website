@@ -35,6 +35,7 @@ const { handlePacksRoute, syncSystemPacks } = require('./api/packs');
 const { handlePublicShelfRoute } = require('./api/public-shelf');
 const { handleAiRoute } = require('./api/ai');
 const { handlePushRoute } = require('./api/push');
+const { handleAnnouncementsRoute, scheduleAnnouncementPush } = require('./api/announcements');
 
 // PORT 優先吃環境變數（Docker / 雲端平台會設定），沒有就用 8090。
 // 期末專案使用 8090 端口（避開 8000、3000 與課堂的 8080，避免端口衝突）
@@ -93,14 +94,25 @@ function readRepoUrl() {
 const REPO_URL = readRepoUrl();
 if (process.env.REPO_URL && !REPO_URL) console.warn('⚠️  REPO_URL 格式不正確（需為 https://github.com/擁有者/倉庫），已忽略');
 
-// GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長、倉庫網址；不回站長帳號名稱）
+// 階段 6 第 34 項：展示站／暫時性檔案系統提醒（Render 免費方案或 EPHEMERAL_DATA=1）與站務通知文字（SITE_NOTICE，最多 300 字）
+const EPHEMERAL_DATA = Boolean(process.env.RENDER) || String(process.env.EPHEMERAL_DATA || '').trim() === '1';
+const SITE_NOTICE = String(process.env.SITE_NOTICE || '').trim().slice(0, 300);
+
+// GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長、倉庫網址、展示站清空提醒、站務通知；不回站長帳號名稱）
 function handleSiteInfoRoute(req, res) {
     if (req.method !== 'GET') {
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL, ownerConfigured: OWNER_CONFIGURED, repoUrl: REPO_URL }));
+    return res.end(JSON.stringify({
+        ok: true,
+        publicBaseUrl: PUBLIC_BASE_URL,
+        ownerConfigured: OWNER_CONFIGURED,
+        repoUrl: REPO_URL,
+        ephemeral: EPHEMERAL_DATA,
+        siteNotice: SITE_NOTICE
+    }));
 }
 
 // handleHealthRoute(req, res)：健康檢查端點（給 UptimeRobot 等外部監控用）。
@@ -139,7 +151,8 @@ function handleHealthRoute(req, res) {
 // API 路由前綴對照表 (依序比對，命中即交由對應模組處理)
 const API_ROUTES = [
     [['/api/health'], handleHealthRoute], // 健康檢查（給 UptimeRobot 監控用）
-    [['/api/site-info'], handleSiteInfoRoute], // 站台公開網址（階段 6 第 25 項，分享連結用）
+    [['/api/site-info'], handleSiteInfoRoute], // 站台公開網址與展示站提醒（階段 6 第 25、34 項）
+    [['/api/announcements'], handleAnnouncementsRoute], // 站務公告（公開、免登入；階段 6 第 35 項）
     [['/api/kazumi'], handleKazumiRoute], // 動漫後端模組
     [['/api/manga'], handleMangaRoute],   // Tachimanga 條漫
     [['/api/novel'], handleNovelRoute],   // Legado 沉浸小說
@@ -316,6 +329,8 @@ function startServer(port) {
 
         // 啟動訂閱背景排程（僅 ENABLE_SCHEDULER=true 時啟用）
         startSubscriptionScheduler();
+        // 階段 6 第 35 項：延遲數秒推播尚未推送過的新站務公告
+        scheduleAnnouncementPush();
     });
 }
 

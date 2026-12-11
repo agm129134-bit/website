@@ -1,0 +1,179 @@
+// 【總說明】api/announcements.js：階段 6 第 35 項站務公告（公開 API + 啟動推播）。
+//  1. 啟動時讀取一次專案根目錄的 announcements.json 並快取（檔案不存在或格式壞掉回空陣列並印 console.warn）。
+//  2. GET /api/announcements（公開、免登入）：依日期新到舊，最多回 50 筆；若設了環境變數 SITE_NOTICE，
+//     在最前面插入一筆 { id: "site-notice-<短雜湊>", type: "deploy", title: "站務通知", body, date: 今天 }。
+//  3. 伺服器啟動後延遲數秒檢查未推播過的公告 id，透過 api/push.js 的 sendAnnouncementPush 推播給未關閉
+//     「站務公告」開關的已登記裝置，並把已推過的 id 記在 data/announcements-pushed.json。
+//     第一次啟動（檔案不存在）只把現有 id 全部記為已推、不發送，避免新部署收到一堆舊公告。
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { sendAnnouncementPush } = require('./push');
+
+const ANNOUNCEMENTS_FILE = path.join(__dirname, '..', 'announcements.json');
+const PUSHED_FILE = path.join(__dirname, '..', 'data', 'announcements-pushed.json');
+const VALID_TYPES = new Set(['feature', 'fix', 'deploy']);
+const MAX_ITEMS = 50;
+const PUSH_DELAY_MS = 4000;
+
+function todayDateStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function readSiteNotice() {
+    return String(process.env.SITE_NOTICE || '').trim().slice(0, 300);
+}
+
+function buildSiteNoticeEntry() {
+    const notice = readSiteNotice();
+    if (!notice) return null;
+    const hash = crypto.createHash('sha256').update(notice).digest('hex').slice(0, 10);
+    return {
+        id: `site-notice-${hash}`,
+        date: todayDateStr(),
+        type: 'deploy',
+        title: '站務通知',
+        body: notice
+    };
+}
+
+// 啟動時讀一次 announcements.json 並快取
+function loadFileAnnouncements() {
+    try {
+        if (!fs.existsSync(ANNOUNCEMENTS_FILE)) {
+            console.warn('⚠️  [站務公告] 找不到 announcements.json，回傳空清單。');
+            return [];
+        }
+        const raw = fs.readFileSync(ANNOUNCEMENTS_FILE, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+            console.warn('⚠️  [站務公告] announcements.json 格式錯誤（必須是陣列），回傳空清單。');
+            return [];
+        }
+        const normalized = [];
+        for (const item of parsed) {
+            if (!item || typeof item !== 'object') continue;
+            const id = String(item.id || '').trim().slice(0, 80);
+            const title = String(item.title || '').trim().slice(0, 120);
+            const type = String(item.type || '').trim();
+            if (!id || !title || !VALID_TYPES.has(type)) continue;
+            normalized.push({
+                id,
+                date: String(item.date || '').trim().slice(0, 20),
+                type,
+                title,
+                body: String(item.body || '').trim().slice(0, 1000)
+            });
+        }
+        // 依日期新到舊排序（同日期維持原檔案順序）
+        normalized.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        return normalized.slice(0, MAX_ITEMS);
+    } catch (e) {
+        console.warn('⚠️  [站務公告] 讀取 announcements.json 失敗，回傳空清單：', e.message);
+        return [];
+    }
+}
+
+const cachedFileAnnouncements = loadFileAnnouncements();
+
+function getAnnouncements() {
+    const noticeEntry = buildSiteNoticeEntry();
+    const list = noticeEntry ? [noticeEntry, ...cachedFileAnnouncements] : cachedFileAnnouncements.slice();
+    return list.slice(0, MAX_ITEMS);
+}
+
+// ==========================================
+// HTTP 路由：GET /api/announcements（公開、免登入）
+// ==========================================
+function handleAnnouncementsRoute(req, res) {
+    const pathname = req.url.split('?')[0];
+    if (pathname !== '/api/announcements') {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ ok: false, error: '找不到該 API 端點' }));
+    }
+    if (req.method !== 'GET') {
+        res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
+        return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ ok: true, items: getAnnouncements() }));
+}
+
+// ==========================================
+// 啟動後推播未推送過的新公告
+// ==========================================
+function savePushedIds(ids) {
+    const dir = path.dirname(PUSHED_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const unique = Array.from(new Set(ids.map((x) => String(x || '').trim()).filter(Boolean)));
+    fs.writeFileSync(PUSHED_FILE, JSON.stringify(unique, null, 2), 'utf8');
+}
+
+async function pushPendingAnnouncements() {
+    const items = getAnnouncements();
+    if (!fs.existsSync(PUSHED_FILE)) {
+        // 第一次啟動（記錄檔不存在）：只把現有公告 id 全部記為已推、不送出，避免新部署收到一堆舊公告
+        try {
+            savePushedIds(items.map((x) => x.id));
+            console.log(`📢 [站務公告] 首次初始化推播紀錄，已記錄 ${items.length} 筆既有公告（不重送舊公告）。`);
+        } catch (e) {
+            console.warn('⚠️  [站務公告] 無法建立 data/announcements-pushed.json：', e.message);
+        }
+        return;
+    }
+
+    let pushedIds;
+    try {
+        const parsed = JSON.parse(fs.readFileSync(PUSHED_FILE, 'utf8'));
+        if (!Array.isArray(parsed)) throw new Error('紀錄檔內容不是陣列');
+        pushedIds = parsed.map((x) => String(x || '').trim()).filter(Boolean);
+    } catch (e) {
+        console.warn('⚠️  [站務公告] 讀取 data/announcements-pushed.json 失敗，跳過本次推播：', e.message);
+        return;
+    }
+
+    const pushedSet = new Set(pushedIds);
+    // 由舊到新依序推播，讓最新的一則排在最後顯示
+    const pending = items.filter((item) => !pushedSet.has(item.id)).reverse();
+    if (!pending.length) return;
+
+    for (const item of pending) {
+        try {
+            const summary = await sendAnnouncementPush(item);
+            if (summary.users > 0) {
+                console.log(`📢 [站務公告] 已推播「${item.title}」：送達 ${summary.sent} 台裝置，失敗 ${summary.failed} 台（移除 ${summary.removed} 台失效裝置）。`);
+            }
+        } catch (e) {
+            console.warn(`⚠️  [站務公告] 推播「${item.title}」失敗：`, e.message);
+        }
+        pushedIds.push(item.id);
+        pushedSet.add(item.id);
+        try {
+            savePushedIds(pushedIds);
+        } catch (e) {
+            console.warn('⚠️  [站務公告] 寫入 data/announcements-pushed.json 失敗：', e.message);
+        }
+    }
+}
+
+let scheduled = false;
+function scheduleAnnouncementPush() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(() => {
+        pushPendingAnnouncements().catch((err) => {
+            console.warn('⚠️  [站務公告] 背景推播流程異常：', err && err.message ? err.message : err);
+        });
+    }, PUSH_DELAY_MS);
+}
+
+module.exports = {
+    handleAnnouncementsRoute,
+    scheduleAnnouncementPush,
+    getAnnouncements,
+    pushPendingAnnouncements
+};

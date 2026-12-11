@@ -110,7 +110,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261211_feedback" />
+    <link rel="stylesheet" href="css/style.css?v=20261211_p6_32_35" />
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
     <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
     <link rel="stylesheet" href="css/reading-desk.css?v=20261211_pick2" />
@@ -5555,9 +5555,11 @@ node server.js</pre>
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <!-- 共用站台資訊（/api/site-info 只打一次），要在 app.js／shelves.js／learn.js／feedback.js 之前 -->
-    <script src="js/site-info.js?v=20261211_dedupe2"></script>
-    <script src="js/app.js?v=20261211_selfhost"></script>
+    <!-- 共用站台資訊（/api/site-info 只打一次），要在 app.js／shelves.js／learn.js／feedback.js／ephemeral-notice.js 之前 -->
+    <script src="js/site-info.js?v=20261211_p6_32_35"></script>
+    <!-- 階段 6 第 34 項：展示站（Render / EPHEMERAL_DATA）資料清空提醒條 -->
+    <script src="js/ephemeral-notice.js?v=20261211_p6_32_35"></script>
+    <script src="js/app.js?v=20261211_p6_32_35"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261211_feedback"></script>
@@ -5572,16 +5574,16 @@ node server.js</pre>
     <script src="js/three-tower.js?v=20261211_kinds"></script>
     <script src="js/three-anime-box.js?v=20261210_p3cfix"></script>
     <script src="js/shelves.js?v=20261211_dedupe2"></script>
-    <!-- 階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理 -->
-    <script src="js/notifications.js?v=20261210_p4"></script>
-    <!-- 階段 4：Web Push（通知權限、裝置管理；Service Worker 是根目錄的 sw.js） -->
-    <script src="js/push.js?v=20261210_p4m"></script>
+    <!-- 階段 2＋6：通知鈴鐺、站務公告、新書到館時間軸與訂閱資料夾管理 -->
+    <script src="js/notifications.js?v=20261211_p6_32_35"></script>
+    <!-- 階段 4＋6：Web Push（通知權限、站務公告推播開關、裝置管理；Service Worker 是根目錄的 sw.js） -->
+    <script src="js/push.js?v=20261211_p6_32_35"></script>
     <!-- 音樂動態島避開導覽列按鈕（實際量測重疊才移到導覽列下方） -->
     <script src="js/island-dodge.js?v=20261210_1"></script>
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
-    <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
-    <script src="js/tour.js?v=20261211_p6desk"></script>
+    <!-- 階段 1＋6：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
+    <script src="js/tour.js?v=20261211_p6_32_35"></script>
     <!-- 階段 1：匯入書籤（瀏覽器書籤 HTML／本站 JSON，先預覽再匯入；取代 app.js 舊的 JSON 匯入） -->
     <script src="js/bookmark-import.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->

@@ -359,9 +359,10 @@ async function seamlessNavigateTo(url, isPopState = false) {
     if (document.getElementById("dockerDropdownWrapper") && typeof window.checkDockerStatus === "function") {
       window.checkDockerStatus();
     }
-    // 導覽列與 body 換掉了：重新套用站長提示、回報問題選單項目與頁尾（js/feedback.js）
+    // 導覽列與 body 換掉了：重新套用站長提示、回報問題選單項目與頁尾（js/feedback.js）、展示站提醒條（js/ephemeral-notice.js）
     if (typeof window.initOwnerSetupHint === "function") window.initOwnerSetupHint();
     if (window.WLFeedback && typeof window.WLFeedback.refresh === "function") window.WLFeedback.refresh();
+    if (window.WLEphemeralNotice && typeof window.WLEphemeralNotice.refresh === "function") window.WLEphemeralNotice.refresh();
     // 階段 2：同步新頁面的通知鈴鐺未讀數與首頁「新書到館」時間軸
     if (window.NotificationsCenter && typeof window.NotificationsCenter.init === "function") {
       window.NotificationsCenter.init();
