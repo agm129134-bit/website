@@ -1,6 +1,6 @@
 # Web Library 完整重建規格書（給本地 AI 一次完成用）
 
-> 版本：2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
+> 版本：**2026-12-11 最終版**（階段 0～6 全部完成，階段 5 Render 尚未實際部署）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
 >
 > **怎麼用**：把第 0 節的「一次性總指令」整段貼給本地 AI（Qwen／DeepSeek／Antigravity 等），並把這份檔案當成附件或 context file 一起給它。第 1–10 節是規格本體，第 11 節是驗收清單，附錄是你下過的指令跟 AI 協作紀錄，供 AI 了解「為什麼這樣設計」。
 
@@ -20,10 +20,11 @@
    唯一例外：「記住登入狀態 30 天」的 token。
 5. 原始碼裡不能寫死任何個人帳號、密碼或個資；預設帳號一律叫 guest；擁有者帳號只從環境變數 OWNER_USER 讀。
 6. 所有預設內容（預設歌曲、預設小說、預設漫畫）都留空，不要塞範例資料；只有遊戲專區有規格書列出的預設卡片。
-7. 同一份程式碼要能同時跑兩處：node server.js 在 8090（展示用），Docker 對外 8095→容器 8090（擁有者私用），兩邊資料分開。
+7. 同一份程式碼要能同時跑三處：node server.js 在 8090（展示用）、Docker 對外 8095→容器 8090（擁有者私用）、Render 免費方案（HTTPS 展示站，用只放執行檔案的部署倉庫）；各站資料分開，差異只靠環境變數。
+8. 前端第三方程式（Bootstrap、GSAP、three.js、Vue、driver.js、hls.js、JSZip）一律固定版本放 js/vendor/，不用 CDN。
 
 【工作方式】
-- 依規格書第 11 節的「里程碑 M1→M9」分批做，一次只做一個里程碑；每做完一個就：
+- 依規格書第 11 節的「里程碑 M1→M10」分批做（M10 是階段 0～6 加上的進階功能，見第 6.11～6.19 節），一次只做一個里程碑；每做完一個就：
   (a) node --check 所有 .js；(b) 啟動 8090 用瀏覽器實際點過該里程碑的功能；(c) 對照驗收清單打勾；
   (d) 沒問題才 git commit（訊息用繁體中文），再做下一個。
 - 遇到規格沒寫清楚的地方，選最簡單、最不會出 bug 的做法，並在 docs/decisions.md 記下理由。
@@ -41,7 +42,7 @@
 | 名稱 | 個人化網頁收藏圖書館（Web Library）＋ ACG 媒體專區 ＋ 篡改猴快速收藏插件 |
 | 用途 | 網站系統設計期末專題；之後也要能開放給其他人使用 |
 | 解決的痛點 | 書籤雜亂、跨裝置不同步、難分類與預覽；把追番、看漫畫、看小說、聽音樂、遊戲攻略集中在同一個站 |
-| 頁面 | `login.html`（登入/註冊/忘記密碼）、`index.html`（圖書館主頁）、`acg.html`（ACG 專區） |
+| 頁面 | `login.html`（登入/註冊/忘記密碼）、`index.html`（圖書館主頁）、`acg.html`（ACG 專區）、`learn.html`（學習站／內容包）、`shelf.html`（公開書架唯讀頁） |
 | 換頁 | SPA 無縫換頁（`seamlessNavigateTo`），音樂不中斷 |
 | 語言 | 繁體中文（台灣用語） |
 
@@ -61,8 +62,10 @@
 | 遊戲專區 | Vue 3 global build（`js/vendor/vue.global.prod.js`） | |
 | 影音 | hls.js（m3u8）、Bilibili 內嵌、彈幕引擎自製 | |
 | 電子書 | JSZip（解析 EPUB），TXT 章節切分 | 本機上傳的小說存 IndexedDB |
-| 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.9.0） | |
-| 部署 | Docker（`node:20-alpine`）、docker compose、GitHub（私人 repo 備份） | |
+| 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.11.0，`@connect` 含 `onrender.com`） | |
+| 部署 | Docker（`node:20-alpine`）、docker compose；GitHub 主倉庫（含 `docs/`）＋公開部署倉庫 `web-library`（只放執行檔案，`node scripts/publish-deploy.js <資料夾> --push` 同步，附 `render.yaml`）；Render 免費方案 | 主倉庫更新不會自動同步到部署倉庫 |
+| 3D／導覽 | three.js（`js/vendor/three.module.min.js`，第一次用到才載入）、driver.js 1.14.0（新手導覽） | |
+| PWA／推播 | `sw.js`（只做推播）、`manifest.webmanifest`、Web Push（RFC 8291／8292，只用 Node `crypto`） | |
 
 ---
 
@@ -79,7 +82,7 @@
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
 │   ├── notifications.js   # 階段 2：導覽列通知鈴鐺、首頁「新書到館」時間軸與訂閱資料夾管理視窗
-│   ├── reading-desk.js    # 階段 3B：閱覽檯的「內容摘要」（非 AI）與「最近閱覽」（window.ReadingDesk）
+│   ├── reading-desk.js    # 閱覽檯的「內容摘要」（非 AI）與空著時的「隨機推薦一本」（renderPick；階段 6 第 18 項取代原本的最近閱覽）
 │   ├── ai-summary.js      # 階段 3B：閱覽檯 AI 摘要按鈕與「AI 摘要設定」視窗（window.AiSummary、openAiSettings）
 │   ├── three-stage.js     # 階段 3C：three.js 共用核心（懶載入 js/vendor/three.module.min.js、WebGL／減少動態偵測、分頁隱藏暫停、Canvas 中日文貼圖、dispose）
 │   ├── three-book.js      # 階段 3C：書架抽書開書（3D 900ms 抽出轉正翻開＋HTML 雙頁疊層與 2D 備援）
@@ -88,7 +91,10 @@
 │   ├── learn.js           # 階段 3D：learn.html Vue 3 學習站與內容包管理（含僅 OWNER_USER 可見之預設包後台）
 │   ├── shelf.js           # 階段 3D：shelf.html 免登入唯讀公開書架頁（noindex、分類篩選與搜尋）
 │   ├── shelves.js         # 階段 3D：主頁主題書架左側抽屜（Q27）、書籤所屬書架／公開覆寫、公開書架設定視窗（Q28）
-│   ├── custom-rules.js    # 自訂來源規則 UI（含「給 AI 的規則生成指令」）
+│   ├── custom-rules.js    # 自訂來源規則 UI（含「給 AI 的規則生成指令」、KazumiRules 倉庫匯入與檢查更新、API 模式規則）
+│   ├── push.js            # 階段 4：Web Push 權限介面、裝置管理、點推播後捲到新書到館
+│   ├── island-dodge.js    # 音樂動態島與導覽列按鈕重疊時移到導覽列下方（實際量測）
+│   ├── tour.js            # 新手導覽（driver.js）；ACG 導覽的 KazumiRules 步驟帶使用者動手匯入
 │   └── vendor/vue.global.prod.js
 ├── api/
 │   ├── db.js              # NeDB 集合初始化、預設 guest／demo 帳號
@@ -110,12 +116,17 @@
 │   ├── safe-fetch.js      # 對外抓取的 SSRF 防護（擋內網、IPv4 相容 IPv6、6to4、Teredo）
 │   ├── packs.js           # 階段 3A：內容包 CRUD、分享碼、匯入匯出、系統預設包同步與後台（OWNER_USER）
 │   ├── pack-defaults.js   # 階段 3A：系統預設內容包設定檔（W3Schools 教學連結），啟動時依 version 寫入 packs.db
+│   ├── bangumi-token.js   # 階段 6 第 23 項：Bangumi 個人授權令牌 AES-GCM 加密存在 ai.db
 │   ├── ai.js              # 階段 3B：AI 摘要（供應商 Gemini／OpenAI／Claude／OpenCode Go／Ollama、金鑰 AES-GCM 加密、/api/ai/*）
 │   ├── public-shelf.js    # 階段 3A：公開書架唯讀 API（免登入、限流、不回帳號名稱）
 │   ├── docker.js          # Docker 狀態與一鍵操作（只有 OWNER_USER 能用）
 │   └── game-defaults.js   # 遊戲專區預設卡片
-├── rules/AGE.json  rules/7sefun.json  rules/LICENSE-KazumiRules.txt   # Kazumi 格式內建規則與 MIT 授權檔
+├── rules/AGE.json  rules/7sefun.json  rules/LICENSE-KazumiRules.txt   # 舊的內建規則檔與 MIT 授權檔；階段 6 起不再預設載入，動畫來源改由使用者從 KazumiRules 倉庫匯入
+├── sw.js  manifest.webmanifest  images/icons/   # Service Worker（推播）、加到主畫面設定與圖示
+├── learn.html  shelf.html                       # 學習站、公開書架唯讀頁
 ├── scripts/test-ai.js     # 階段 3B：AI 供應商請求／回應／加解密測試（測試替身，不連網）：node scripts/test-ai.js
+├── scripts/test-push.js   # 階段 4：Web Push 加密（RFC 8291 測試向量）、VAPID、白名單
+├── scripts/test-ai-live.js  scripts/gen-vapid.js  scripts/publish-deploy.js   # 真 key 實測、產生 VAPID 金鑰、同步部署倉庫
 ├── tampermonkey/web-library.user.js
 ├── images/  (kazumi_logo.png、tachimanga_logo.png、docker_logo.png)
 ├── data/    (*.db，不進 git)
@@ -131,7 +142,7 @@
 | `accounts.db` | 帳號 | `username`（唯一，長度上限）、`passwordHash`、`salt`、`nickname`、`avatar`（預設頭像 id 或 `data:image`）、`defaultSort`、`defaultCategory`、`spotlightPref`、`darkMode`、`palette`（`oak`／`walnut`／`birch`／`classic`，預設 `classic`）、`layoutPref`（`{ order: string[], hidden: string[] }`，預設空陣列）、`tourSeen`（整數 0～1000，預設 0）、`studyPref`（`{ focusMin: 5–90［25］, shortMin: 1–30［5］, longMin: 5–60［15］, longEvery: 2–8［4］, noise: 'off'｜'white'｜'pink'｜'brown'［'off'］, volume: 0–100［40］}`）、`themeShelves`（階段 3A：`[{ id: ^shf_[a-z0-9]{6,20}$, name 1–30 字, icon（16 個 Bootstrap 圖示白名單，預設 bi-bookshelf）, order 0–1000 }]`，最多 30 個）、`publicShelf`（階段 3A：`{ enabled, code: 24 字元 base64url｜null, categories: { web, video, anime, manga, other } }`，皆預設 false，`note` 永遠不公開；code 只由伺服器產生）、`createdAt` |
 | `sessions.db` | 登入憑證 | `tokenHash`（階段 6 改存 **SHA-512** 雜湊；查詢時相容舊 SHA-256 並就地升級為 SHA-512）、`username`、`expiresAt`（30 天） |
 | `bookmarks.db` | 書籤 | `user`、`id`、`title`、`url`（只收 http/https）、`category`（web / video / anime / manga / other / note）、`description`、`cover`、`favicon`、`tags[]`、`pinned`、`clicks`（從 0 起算）、`createdAt`、`lastVisited`（合法 ISO 時間字串或 `null`）、`updatedAt`（合法 ISO 時間字串或 `null`）、`readLater`（階段 3A，只有 `true` 才算，預設 `false`）、`readLaterAt`（`readLater` 為真時的 ISO 時間，缺值補現在時間；否則 `null`）、`shelves`（主題書架 id 陣列，格式同 `themeShelves.id`，去重、最多 10 個）、`publicOverride`（`'show'`｜`'hide'`｜`null`）、`aiSummary`（階段 3B，`{ text 1–600 字, points[] ≤5 筆各 ≤160 字, provider（已知供應商 id）, model ≤100 字, createdAt ISO }` 或 `null`，格式不合清成 `null`；由 `/api/ai/summarize` 寫入，整批同步與篡改猴單筆更新都保留）。篡改猴單筆更新已存在的網址時沿用原本的 `id`、`createdAt`、`clicks`（取較大值），沒帶 `pinned` 就保留原值 |
-| `ai.db` | AI 摘要金鑰與偏好（階段 3B） | `user`（唯一）、`keys`（`{ 供應商 id: { iv, tag, data（AES-256-GCM 密文，AAD＝帳號＋供應商）, last4, updatedAt } }`）、`prefs`（`{ provider, models: { 供應商: 模型 } }`）、`ocSession`（OpenCode Go 的 `x-opencode-session`）、`updatedAt`；獨立集合，所以 `publicUser()`、個人資料 API、完整備份天然不含 key；刪帳號一併刪除 |
+| `ai.db` | AI 摘要金鑰與偏好（階段 3B） | `user`（唯一）、`keys`（`{ 供應商 id: { iv, tag, data（AES-256-GCM 密文，AAD＝帳號＋供應商）, last4, updatedAt } }`）、`prefs`（`{ provider, models: { 供應商: 模型 } }`）、`ocSession`（OpenCode Go 的 `x-opencode-session`）、`bangumi`（階段 6 第 23 項：Bangumi 個人授權令牌 `{ iv, tag, data, last4, bgmUser, updatedAt }`，AAD＝帳號＋`bangumi`）、`updatedAt`；獨立集合，所以 `publicUser()`、個人資料 API、完整備份天然不含 key 與令牌；刪帳號一併刪除 |
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |
 | `music.db` | 音樂庫 | `user`、`tracks[]`（`id`、`title`、`artist`、`cover`、`src`、`duration` 秒） |
 | `games.db` | 遊戲專區 | `type: 'default' | 'user'`、`user`、卡片欄位（`title`、`url`、`badge`、`tags`、`desc`、`openInNewTab`） |
@@ -168,6 +179,8 @@
 | `GET /api/rules/catalog`、`GET /api/rules/catalog/:name` | 抓取 `Predidit/KazumiRules`（MIT）規則目錄（伺服器快取 6 小時）與單條規則驗證下載（`:name` 限 `^[A-Za-z0-9_-]{1,40}$` 且須在 index 內，驗證失敗回 422；伺服器不保存規則） |
 | `GET/POST/DELETE /api/subscriptions*`、`GET/POST/DELETE /api/notifications*` | 階段 2 訂閱資料夾、訂閱項目 CRUD、手動立即檢查（單筆冷卻 30 秒／全帳號冷卻 5 分鐘，超過回 429）、完整備份還原（`/api/subscriptions/restore`）、新書到館時間軸（上限 100 筆、依類型篩選）、未讀數查詢與單筆／全部已讀；皆需登入（訪客回 401）；背景排程由 `ENABLE_SCHEDULER=true` 控制（預設關閉） |
 | `GET/POST/PUT /api/push*` | 階段 4 Web Push：`GET /api/push/config`（免登入，回 `enabled`、`publicKey`）、`GET /api/push/devices`（用 `X-Push-Endpoint` 標頭標出哪台是目前裝置；不回 endpoint 與金鑰）、`POST /api/push/subscribe`（瀏覽器 `PushSubscription.toJSON()`＋`label`）、`POST /api/push/unsubscribe`（`{ id }` 或 `{ endpoint }`）、`POST /api/push/test`（對自己的裝置送測試推播，冷卻 30 秒）、`PUT /api/push/settings`（`{ hideContent }`）；除 config 外都需登入；推播停用時回 503；body 上限 8 KB |
+| `GET/PUT/DELETE /api/bangumi/token` | 階段 6 第 23 項：登入帳號的 Bangumi 令牌加密存伺服器；GET 回 `canStore`／`hasToken`／`last4`／`bgmUser`，PUT `{ token }` 先向 Bangumi `/v0/me` 驗證再存，DELETE 刪除；其他 `/api/bangumi/*` 代理收到 `__server__` 代號時由伺服器換成真正的令牌（`resolveBgmToken`）；需登入 |
+| `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl }`（環境變數 `PUBLIC_BASE_URL`，只收 http／https、去結尾斜線），前端組公開書架與內容包分享連結用 |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
@@ -224,7 +237,7 @@
 - 本日新番輪播圖（GSAP；深色模式下左右箭頭要看得到）＋每週放送時間表。Bangumi 載入鏈（階段 1 改）：記憶體 → 24h sessionStorage 快取 → 官方 API 直連 → 本站 `/api/bangumi/calendar`（伺服器快取，可能 `stale`）→ 本分頁過期快取 → 完全失效。**不用第三方 CORS 代理、不放寫死的精選清單**。狀態記在 `window.bangumiCalendarState`（`ok`／`cached`／`down`），由 `renderBangumiBanner()` 畫在所有 `[data-bgm-banner]` 容器（ACG 頁輪播上方、主頁時刻表視窗）：舊資料顯示「Bangumi 暫時連不上，以下是 ○月○日 ○○:○○ 的資料」，失效顯示「Bangumi 目前無法連線，所以這裡暫時顯示不了內容」，都附「重試」（`retryBangumiCalendar()`）；輪播與時間表改成空狀態。Bangumi 同步視窗打開時先查 `/api/bangumi/status`，`down` 就顯示提示並停用兩顆同步按鈕（查詢失敗不擋）。從主頁 SPA 切進來不用 F5 就要出現。
 - 右上角選單在窄螢幕變漢堡（或小圓球）。
 - **Kazumi 動漫劇院**
-  - 來源：AGE（agedm.io）、7sefun（含 dp.no3acg.com 解析）、Girigirilove（`m3u8.girigirilove.com/api.php/Vod/get_list` 與 `get_detail`，MacCMS 格式 `$$$` 分來源、`#` 分集、`名稱$網址`，要能抓到所有集數）、Bilibili、自訂規則。
+  - 來源（階段 6 起）：**不再內建動畫規則**（`/api/kazumi/rules` 回空陣列），使用者從 KazumiRules 倉庫匯入（`/api/rules/catalog`），例如 AGE（agedm.io）、7sefun、Girigirilove；另有 Bilibili 與自訂規則。Girigirilove 在倉庫是新版 **API 模式**規則（`searchApiConfig`／`chapterApiConfig`，`$$$` 分線路、`#` 分集、`名稱$網址`），由 `api/custom-rules.js` 支援；AGE／7sefun 播放時 `/api/kazumi/custom-play` 先用 `api/kazumi.js` 原本的專屬解析（AGE 取 wuzhoupai 播放器 `Vurl`、7sefun 解 `player_aaaa` 並經 dp.no3acg.com 解密）拿直連，三站都能站內播放。
   - 待命狀態：中間搜尋框可以點、可以打字；不要一打開就寫入歷史，只有真的播放（動畫、YouTube、Bilibili）才記錄；歷史紀錄用小按鈕開懸浮視窗，記錄「動畫完整名稱」而不是搜尋字，存伺服器、重開還在。
   - 播放器：視窗夠大（注意 RWD），非全螢幕時下方控制列要能自動隱藏不擋畫面；暫停後點畫面可繼續；進度條不能消失；保留上下黑邊但不要過大；第三方 iframe 盡量只留影片本體。
   - 彈幕：彈彈play（`DANDANPLAY_APP_ID/SECRET`）＋ Bilibili（`order=dm`、**無上限**）；`clearAllDanmakuState()` 關閉時徹底清除；暫停/繼續（空白鍵）、時間軸滑桿、0/25/50/75% 跳轉、±10 秒、方向鍵 ±5 秒、點側欄時間戳跳轉；第 1 集也要比對標題避免配錯；搜尋去掉「第二季」等季數。
@@ -321,7 +334,7 @@
 
 ### 6.17 閱覽檯摘要、最近閱覽與 AI 摘要（階段 3B）
 - 閱覽檯（`#readingDesk`，書架檢視）選中書時多一個「內容摘要」區塊（`js/reading-desk.js`，agy 寫）：標題＋「自動擷取，非 AI 產生」，來源 `GET /api/reader/extract` 的 `summary.text` 與最多 3 句重點；選中後停留 500ms 才發請求（快速用方向鍵挑書不會連發）、本頁 LRU 快取 100 筆（錯誤不快取）、同一網址請求中不重送、回應回來時若已換書就丟掉；429 顯示「擷取太頻繁」＋「重試」、403 顯示「這個網址不允許擷取」；`note` 類顯示「筆記本身就是內容」、無網址顯示「沒有網址」；外部文字一律 `textContent`。區塊底部留 `.desk-ai-slot` 交給 `AiSummary.mount()`。
-- 沒選書時閱覽檯顯示「最近閱覽」（`ReadingDesk.renderRecent`，共用 `window.getRecentReading(8)`，含書籤、漫畫、小說、動畫、影片）：點書籤項目＝`openShelfBook(id)` 放上閱覽檯，其他類直接續看；沒有紀錄時維持「閱覽檯空著」提示（`js/app.js` 的 `renderReadingDesk(null)` 一律建立 `#deskRecent`，`renderRecent` 回傳 false 就不顯示）；`js/continue-reading.js` 在閱覽檯空著時同步重畫。
+- **（已被 6.19 取代：閱覽檯空著改為「隨機推薦一本」，以下為 3B 原設計）** 沒選書時閱覽檯顯示「最近閱覽」（`ReadingDesk.renderRecent`，共用 `window.getRecentReading(8)`，含書籤、漫畫、小說、動畫、影片）：點書籤項目＝`openShelfBook(id)` 放上閱覽檯，其他類直接續看；沒有紀錄時維持「閱覽檯空著」提示（`js/app.js` 的 `renderReadingDesk(null)` 一律建立 `#deskRecent`，`renderRecent` 回傳 false 就不顯示）；`js/continue-reading.js` 在閱覽檯空著時同步重畫。
 - AI 摘要（`js/ai-summary.js`，Claude 寫）：閱覽檯摘要區塊底部的 AI 插槽，依狀態顯示——訪客「登入後可設定自己的 key」、站台停用「站長尚未開啟 AI 摘要」、沒有可用金鑰「設定 AI 金鑰」按鈕、有金鑰「AI 摘要」按鈕（旁邊小字顯示供應商／模型與設定齒輪）、已有摘要時顯示摘要卡（摘要、重點、「由 供應商／模型 於 時間 產生・AI 產生的內容可能有誤」）與「重新產生」（先 confirm）。產生中按鈕停用並顯示轉圈（`aria-live`），結束後焦點放回新按鈕；伺服器回 404（書籤尚未同步）時先 `syncToServer(true)` 再重試一次；成功後更新 `state.bookmarks` 並 `saveToStorage()`。按鈕固定 id：`deskAiBtn`／`deskAiRegen`／`deskAiSetup`。
 - 「AI 摘要設定」視窗（個人選單與閱覽檯的「設定 AI 金鑰」共用，`window.openAiSettings()`，JS 動態建立 Bootstrap modal，SPA 換頁後自動重建）：最上面選預設供應商；每個開放的供應商一張卡——金鑰輸入（`type=password`、存後清空，只顯示「已設定（…末四碼）」或「金鑰已失效，請重新輸入」）、模型下拉＋自訂名稱（OpenCode Go 的 `kimi-k3`、`deepseek-v4-pro` 標「未確認」）、「測試連線」「刪除金鑰」。`index.html` 與 `acg.html` 都要載入 `reading-desk.js`、`ai-summary.js`（SPA 換頁不重跑 script）。
 - **階段 3C three.js 3D 互動**（`js/vendor/three.module.min.js` v0.170.0 本地固定版，首次使用才動態 `import()`；分頁隱藏自動暫停；無 WebGL／減少動態／載入失敗自動降級 2D；關閉面板或 SPA 換頁即時 `dispose()` 釋放顯存）：
@@ -352,6 +365,7 @@
 - **Bangumi Token 存伺服器**（`api/bangumi-token.js`）：AES-256-GCM（主金鑰 `AI_KEY_SECRET`，AAD＝帳號＋bangumi），存在 `ai.db` 該帳號的 `bangumi` 欄位（不進備份、刪帳號一併刪）；`/api/bangumi/token` GET／PUT（先向 Bangumi `/v0/me` 驗證）／DELETE，只回末四碼；前端送代號 `__server__`，所有 Bangumi 代理路由用 `resolveBgmToken` 換成真正的 Token；`/api/bangumi` 在 `AUTH_PREFIXES`，但 Bangumi 回 401 不當成本站登入失效。訪客或沒設主金鑰時只存 sessionStorage。
 - **KazumiRules API 模式規則**（`api/custom-rules.js`）：`searchMode: "api"` 用 `searchApiConfig`／`chapterApiConfig`（JSONPath 子集 `$`、`.key`、`[*]`、`[n]`；`delimited` 線路格式；`episodePage`），不需要 `searchURL`；正規化後的欄位叫 `searchApi`／`chapterApi`，前後端兩種名稱都收；前端匯入保留設定物件（≤8KB）。
 - **自訂規則播放 AGE／7sefun**（第 24 項）：`/api/kazumi/custom-play` 遇到 agedm／7sefun 網址先用內建專屬解析（AGE 深入 wuzhoupai 播放器取 `Vurl`、7sefun 解 `player_aaaa` 並經官方解析器解密），拿到 m3u8／mp4 直連就站內播放，失敗才退回通用引擎。
+- **分享連結用公開網址**（第 25 項）：`PUBLIC_BASE_URL`＋`/api/site-info`；`js/shelves.js` 公開書架連結與 `js/learn.js` 內容包分享連結有設定就用它，沒設定且目前是 localhost／127.x／區網／`.local` 網址時顯示「這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享」（`.wl-share-local-warn`）。
 - **新手導覽動手加規則**（`js/tour.js`）：ACG 導覽的 KazumiRules 那步改為「動手加規則」＋「跳過這段」，自動打開自訂來源規則視窗與倉庫清單，三步小導覽（勾選 → 匯入，偵測到「完成：新增」自動下一步 → 完成）後接回主導覽。
 
 ## 7. 安全規格（開放給別人用前必須具備）
@@ -370,18 +384,20 @@
 
 12. AI 摘要金鑰（階段 3B）：使用者自帶 key，以 AES-256-GCM 加密（每次新的 12 bytes iv、AAD＝帳號＋供應商，搬到別的帳號或供應商就解不開）存在獨立集合 `ai.db`，主金鑰 `AI_KEY_SECRET`（32 bytes base64）只存環境變數；沒設定或長度不對就整個停用 AI 摘要，不退回明文；任何 API 都不回傳 key（只回末四碼）；備份、`publicUser()`、公開書架與內容包都不含 key。雲端供應商網址全部寫死、使用者不能填 baseURL，對外請求走 `safeFetchText` 且 `maxRedirects: 0`（轉址就失敗，避免把 key 帶到別的主機）、socket 閒置 30 秒＋總時限 60 秒、回應上限 1MB、Gemini 的 key 放標頭不放網址；Ollama 的位址只讀環境變數 `OLLAMA_BASE_URL`、僅 `OWNER_USER` 可用，用 Node http 直連（同樣有逾時與大小上限）。供應商錯誤只回對照過的中文訊息，附最多 200 字去控制字元的 `detail`。提示詞要求模型把 `<<<ARTICLE … ARTICLE>>>` 內的指示當資料不照做（降低提示詞注入影響；結果只是文字，一律 `textContent` 顯示）。
 13. Web Push（階段 4）：推播服務網址（endpoint）是瀏覽器交上來的，只接受白名單 `fcm.googleapis.com`、`web.push.apple.com`、`*.push.services.mozilla.com`、`*.notify.windows.com`、`*.push.apple.com`（https、預設埠、不帶帳密），送出時再經 `safeFetchText` 的 DNS 內網檢查、不跟隨轉址；推播內容以 RFC 8291 端對端加密（推播服務看不到內容），payload 的網址只放本站相對路徑，Service Worker 也只開本站網址；VAPID 私鑰只在環境變數或 `data/vapid.json`（git 忽略），API 不回傳任何裝置的 endpoint 或金鑰。
+14. Bangumi 個人授權令牌（階段 6 第 23 項）：登入帳號的令牌以 AES-256-GCM 加密存 `ai.db`（同一把 `AI_KEY_SECRET`，AAD 綁帳號），API 只回末四碼，前端只送 `__server__` 代號、拿不到明文；不進完整備份、刪帳號一併刪；`/api/bangumi/*` 代理回 401 時前端不當成本站登入失效（避免 Bangumi 令牌過期就把人登出）。訪客或沒設主金鑰時只存 sessionStorage。
 
 ---
 
 ## 8. 部署與環境
 
-| 項目 | 8090（展示） | 8095（私用） |
-|---|---|---|
-| 啟動 | `node server.js` | `docker compose up -d --build` |
-| 資料 | `./data/` | 具名 volume `web-library-data` 掛 `/app/data` |
-| 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` |
+| 項目 | 8090（展示） | 8095（私用） | Render（HTTPS 展示站，階段 5） |
+|---|---|---|---|
+| 啟動 | `node server.js` | `docker compose up -d --build` | 部署倉庫 `web-library` 的 `render.yaml`（Node 原生，`npm install`／`node server.js`，`healthCheckPath: /api/health`） |
+| 資料 | `./data/` | 具名 volume `web-library-data` 掛 `/app/data` | 每次部署／重啟清空，使用者用完整帳號備份手動還原 |
+| 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` | 不設（避免重啟後被搶註同名帳號；「部署時可設定站長帳號」待做，見 phase5-spec 第 4 節） |
+| 程式更新 | 直接用主倉庫 | 從主資料夾 `期末` 重建 | 主倉庫 push 後執行 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`（不會自動同步） |
 
-`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）。`server.js` 自己讀 `.env`。
+`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
 
 常用：
 
@@ -449,11 +465,12 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 | **M2 帳號** | `login.html`、註冊/登入/登出/訪客/記住 30 天/忘記密碼彩蛋、速率限制 | 不存在帳號無法登入；勾記住後關瀏覽器重開免登入；無 token 寫入回 401 |
 | **M3 圖書館主頁** | 書籤 CRUD、分類、搜尋、排序、網格/列表、封面放大、批量、匯出匯入、個人設定、頭像、偏好 | 重整後偏好保留；兩個瀏覽器同帳號同步；匯入惡意 JSON 不會 XSS |
 | **M4 SPA＋通知＋深色＋RWD** | `seamlessNavigateTo`、動態島通知、深色模式、漢堡選單、iPhone Duo、回到頂部 | 主頁⇄ACG 來回 5 次所有按鍵、頭像、統計、時間表都正常；375/1920 無重疊 |
-| **M5 ACG 專區＋劇院** | 輪播、時間表 fallback、Kazumi 劇院、彈幕、歷史 | 拔網路時時間表顯示精選清單；AGE/7sefun/Girigirilove 各播一集；暫停/跳轉彈幕同步 |
+| **M5 ACG 專區＋劇院** | 輪播、時間表 fallback、Kazumi 劇院、彈幕、歷史 | Bangumi 斷線時顯示清楚的失效提示（不默默顯示寫死清單）；從 KazumiRules 匯入 AGE／7sefun／Girigirilove 後各在站內播一集；暫停/跳轉彈幕同步 |
 | **M6 漫畫、小說、書架** | 條漫閱覽器、小說閱讀器、上傳 EPUB/TXT、3D 書架、垃圾桶灰燼 | 拷貝與包子同名都出現；上傳 TXT 目錄章節正確；垃圾桶只在書架顯示 |
 | **M7 音樂庫** | 動態島播放器、搜尋、收藏、三種模式、影音互斥 | 完整長度播放；切頁不中斷；播動畫時自動暫停且圖示正確 |
 | **M8 遊戲專區＋自訂規則＋關於** | Vue 遊戲區、自訂規則＋AI 指令、關於飄浮書頁 | 新帳號看得到預設卡片、個人卡片不互通；用 AI 指令產生的規則能搜到真實網站 |
 | **M9 篡改猴＋Docker＋總檢** | userscript（Alt+B、Alt+N、截圖、8090/8095 路由）、Dockerfile、compose、Docker 選單、全站安全/RWD 總檢 | 8095 只顯示「容器運行中」；篡改猴收藏進正確帳號；第 7 節逐項通過 |
+| **M10 進階功能（階段 0～6）** | 四色系＋外觀版面設定（6.11）、書架檢視與 3D 抽書開書（6.12、3C）、繼續閱讀、站內開啟與閱讀模式、`Ctrl+K`、自習室、新手導覽（6.13～6.15）、訂閱資料夾與新書到館（6.16）、閱覽檯摘要與 AI 摘要（6.17）、Web Push 與加到主畫面（6.18）、積讀書塔／動畫盒、學習站內容包、主題與公開書架（3C／3D）、階段 6 細修（6.19） | 四色系 × 淺深色、一般與滑過狀態文字對比都 ≥ 4.5；375／768／1440／1920 不重疊；`node scripts/test-push.js`、`node scripts/test-ai.js` 通過；AI key 與 Bangumi 令牌只回末四碼、不進備份；公開書架只露出設定公開的項目；推播在 localhost 實際收到；分享連結在設定 `PUBLIC_BASE_URL` 後是公開網址 |
 
 ---
 
