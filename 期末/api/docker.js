@@ -5,6 +5,7 @@
 //  - POST /api/docker/action  執行 up / update / start / stop / restart / down
 //  - GET  /api/docker/owner   讀取 .env 的 DOCKER_OWNER_USER（8095 的站長帳號）
 //  - POST /api/docker/owner   設定／清除 DOCKER_OWNER_USER，容器已建立時接著 docker compose up -d 套用
+//  - POST /api/docker/ollama  開關 8095 的本地 AI（.env 的 AI_PROVIDERS 加／減 ollama、DOCKER_OLLAMA_BASE_URL）
 // 原理：用 Node 的 child_process.exec 在伺服器上執行 "docker compose ..." 指令，把輸出回傳給前端。
 // 安全重點：action 只接受白名單裡的值（switch 比對），不會把使用者輸入直接拼進指令，避免命令注入。
 /**
@@ -91,31 +92,56 @@ async function requireDockerAccess(req, res) {
 // 只改專案根目錄 .env 的 DOCKER_OWNER_USER 那一行，其他設定（金鑰等）原封不動；docker-compose.yml 會把它映射成容器內的 OWNER_USER。
 // 權限跟其他 Docker API 一樣（requireDockerAccess）。帳號名稱的清洗規則同上面的 OWNER_USER。
 const ENV_PATH = path.join(ROOT_DIR, '.env');
-const OWNER_KEY_RE = /^[ \t]*DOCKER_OWNER_USER[ \t]*=.*$/m;
 const cleanOwner = (v) => String(v || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
+const envKeyRe = (key) => new RegExp(`^[ \\t]*${key}[ \\t]*=.*$`, 'm');
+const CLOUD_PROVIDERS = 'gemini,openai,claude,opencode-go'; // AI_PROVIDERS 留空時的預設（同 api/ai.js）
+const DEFAULT_DOCKER_OLLAMA = 'http://host.docker.internal:11434';
 
-function readDockerOwner() {
-    let text = '';
-    try { text = fs.readFileSync(ENV_PATH, 'utf8'); } catch { return ''; }
-    const m = text.match(OWNER_KEY_RE);
-    return m ? cleanOwner(m[0].split('=').slice(1).join('=').replace(/^\s*(['"])(.*)\1\s*$/, '$2')) : '';
+function readEnvText() {
+    try { return fs.readFileSync(ENV_PATH, 'utf8'); } catch { return ''; }
 }
 
-function writeDockerOwner(owner) {
-    let text = '';
-    try { text = fs.readFileSync(ENV_PATH, 'utf8'); } catch { text = ''; }
+// 讀 .env 某個 key 的值（去前後引號）；沒有回空字串
+function readEnvValue(key) {
+    const m = readEnvText().match(envKeyRe(key));
+    return m ? m[0].split('=').slice(1).join('=').trim().replace(/^(['"])(.*)\1$/, '$2') : '';
+}
+
+// 只改 .env 裡指定的幾行，其他行原封不動（保留原本的換行格式）；沒有的 key 加在檔尾
+function writeEnvValues(pairs, comment) {
+    let text = readEnvText();
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
-    const line = `DOCKER_OWNER_USER=${owner}`;
-    if (OWNER_KEY_RE.test(text)) {
-        text = text.replace(OWNER_KEY_RE, line);
-    } else {
+    const missing = [];
+    for (const [key, value] of pairs) {
+        const re = envKeyRe(key);
+        if (re.test(text)) text = text.replace(re, () => `${key}=${value}`);
+        else missing.push(`${key}=${value}`);
+    }
+    if (missing.length) {
         if (text && !text.endsWith('\n')) text += eol;
-        text += `${eol}# Docker（8095）的站長帳號：由網頁 Docker 選單設定${eol}${line}${eol}`;
+        text += `${eol}# ${comment}${eol}${missing.join(eol)}${eol}`;
     }
     // 先寫暫存檔再改名，寫到一半當掉也不會留下半個 .env
     const tmp = ENV_PATH + '.tmp';
     fs.writeFileSync(tmp, text, 'utf8');
     fs.renameSync(tmp, ENV_PATH);
+}
+
+const readDockerOwner = () => cleanOwner(readEnvValue('DOCKER_OWNER_USER'));
+
+function readOllamaSetting() {
+    const providers = readEnvValue('AI_PROVIDERS').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
+    const url = readEnvValue('DOCKER_OLLAMA_BASE_URL');
+    return { enabled: providers.includes('ollama') && !!url, url };
+}
+
+// 宿主機上的 Ollama 有沒有在跑（只看本機 127.0.0.1:11434，1.5 秒逾時）；給選單提示用
+function probeHostOllama() {
+    return new Promise((resolve) => {
+        const r = require('http').get({ host: '127.0.0.1', port: 11434, path: '/api/version', timeout: 1500 }, (resp) => { resp.resume(); resolve(resp.statusCode === 200); });
+        r.on('timeout', () => { r.destroy(); resolve(false); });
+        r.on('error', () => resolve(false));
+    });
 }
 
 function readSmallJson(req, limit = 4096) {
@@ -130,36 +156,55 @@ function readSmallJson(req, limit = 4096) {
     });
 }
 
-async function handleOwnerRoute(req, res) {
+// 改完 .env 後：容器已建立才 up -d 重建套用；還沒建立就等下次「一鍵部署」時自動帶入
+function applyEnvChange(res, extra) {
+    exec('docker ps -a --filter "name=web-library" --format "{{.Names}}"', { cwd: ROOT_DIR, timeout: 5000 }, (psErr, psOut) => {
+        if (psErr || !String(psOut || '').trim()) {
+            return sendJson(res, 200, { success: true, ...extra, applied: false, output: psErr ? 'Docker 沒有在執行，已存進 .env，下次部署時套用。' : '容器還沒建立，已存進 .env，部署時會自動套用。' });
+        }
+        const cmd = `${COMPOSE_BASE} up -d`;
+        exec(cmd, { cwd: ROOT_DIR }, (err, stdout, stderr) => {
+            const output = [stdout, stderr].filter(Boolean).join('\n').trim();
+            sendJson(res, 200, { success: !err, ...extra, applied: !err, command: cmd, output: output || (err ? err.message : '已重建容器'), error: err ? err.message : null });
+        });
+    });
+}
+
+// GET /api/docker/owner：回 8095 的站長與本地 AI 設定（給 Docker 選單顯示）
+// POST /api/docker/owner { owner }：設定／清除站長
+// POST /api/docker/ollama { enabled }：開關本地 AI（AI_PROVIDERS 加／減 ollama；開啟時位址沒設就填 host.docker.internal）
+async function handleOwnerRoute(req, res, pathname) {
     if (IS_IN_CONTAINER) {
         return sendJson(res, 403, { success: false, code: 'DOCKER_DISABLED', message: '容器內無法設定，請在本機開啟 http://localhost:8090 操作' });
     }
-    if (req.method === 'GET') return sendJson(res, 200, { success: true, owner: readDockerOwner() });
+    if (req.method === 'GET') {
+        return sendJson(res, 200, { success: true, owner: readDockerOwner(), ollama: { ...readOllamaSetting(), hostRunning: await probeHostOllama() } });
+    }
 
     let data;
     try { data = await readSmallJson(req); } catch (err) { return sendJson(res, 400, { success: false, message: err.message }); }
+
+    if (pathname === '/api/docker/ollama') {
+        const enabled = data.enabled === true;
+        const current = readEnvValue('AI_PROVIDERS').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
+        const base = (current.length ? current : CLOUD_PROVIDERS.split(',')).filter((p) => p !== 'ollama');
+        const pairs = [['AI_PROVIDERS', (enabled ? [...base, 'ollama'] : base).join(',')]];
+        if (enabled && !readEnvValue('DOCKER_OLLAMA_BASE_URL')) pairs.push(['DOCKER_OLLAMA_BASE_URL', DEFAULT_DOCKER_OLLAMA]);
+        try { writeEnvValues(pairs, 'Docker（8095）本地 AI：由網頁 Docker 選單設定'); } catch (err) {
+            return sendJson(res, 500, { success: false, message: `寫入 .env 失敗：${err.message}` });
+        }
+        return applyEnvChange(res, { ollama: readOllamaSetting() });
+    }
+
     const raw = String(data.owner == null ? '' : data.owner).trim();
     const owner = cleanOwner(raw);
     if (raw && !owner) return sendJson(res, 400, { success: false, message: '帳號名稱只能用英數字、底線、連字號或中文' });
     if (owner.length > 32) return sendJson(res, 400, { success: false, message: '帳號名稱最多 32 個字' });
     if (owner === 'default') return sendJson(res, 400, { success: false, message: '不能用 default 當站長帳號' });
-    try {
-        writeDockerOwner(owner);
-    } catch (err) {
+    try { writeEnvValues([['DOCKER_OWNER_USER', owner]], 'Docker（8095）的站長帳號：由網頁 Docker 選單設定'); } catch (err) {
         return sendJson(res, 500, { success: false, message: `寫入 .env 失敗：${err.message}` });
     }
-
-    // 容器已建立才重建套用；還沒建立就等下次「一鍵部署」時自動帶入
-    exec('docker ps -a --filter "name=web-library" --format "{{.Names}}"', { cwd: ROOT_DIR, timeout: 5000 }, (psErr, psOut) => {
-        if (psErr || !String(psOut || '').trim()) {
-            return sendJson(res, 200, { success: true, owner, applied: false, output: psErr ? 'Docker 沒有在執行，已存進 .env，下次部署時套用。' : '容器還沒建立，已存進 .env，部署時會自動套用。' });
-        }
-        const cmd = `${COMPOSE_BASE} up -d`;
-        exec(cmd, { cwd: ROOT_DIR }, (err, stdout, stderr) => {
-            const output = [stdout, stderr].filter(Boolean).join('\n').trim();
-            sendJson(res, 200, { success: !err, owner, applied: !err, command: cmd, output: output || (err ? err.message : '已重建容器'), error: err ? err.message : null });
-        });
-    });
+    return applyEnvChange(res, { owner });
 }
 
 // handleDockerRoute(req, res)：Docker API 的總處理器。
@@ -182,7 +227,8 @@ async function handleDockerRoute(req, res) {
     const pathname = url.pathname;
 
     // 已知的兩個路由先驗證身分，未通過就到此為止（不會執行任何 docker 指令）。
-    const isOwnerRoute = pathname === '/api/docker/owner' && (req.method === 'GET' || req.method === 'POST');
+    const isOwnerRoute = (pathname === '/api/docker/owner' && (req.method === 'GET' || req.method === 'POST')) ||
+        (pathname === '/api/docker/ollama' && req.method === 'POST');
     const isKnownRoute = (pathname === '/api/docker/status' && req.method === 'GET') ||
         (pathname === '/api/docker/action' && req.method === 'POST') || isOwnerRoute;
     if (isKnownRoute) {
@@ -193,7 +239,7 @@ async function handleDockerRoute(req, res) {
         }
     }
 
-    if (isOwnerRoute) return handleOwnerRoute(req, res);
+    if (isOwnerRoute) return handleOwnerRoute(req, res, pathname);
 
     // 【GET /api/docker/status】查詢狀態。
     // 回傳 JSON：success、running(是否運行中)、exists(容器是否存在)、status(中文狀態)、details。

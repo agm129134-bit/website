@@ -15459,18 +15459,60 @@ window.executeDockerAction = async function (action) {
 };
 
 // 階段 5：Docker 選單「設定站長帳號」——讀／寫 .env 的 DOCKER_OWNER_USER（8095 的站長），容器已建立時後端會接著 up -d 套用
+let dockerEnvInfo = null; // 最近一次 GET /api/docker/owner 的結果（站長＋本地 AI 設定）
 async function loadDockerOwner() {
   const sub = document.getElementById("dockerOwnerSub");
+  const aiSub = document.getElementById("dockerOllamaSub");
   try {
     const res = await fetch("/api/docker/owner");
     if (!res.ok) return null;
     const data = await res.json();
+    dockerEnvInfo = data;
     if (sub) sub.textContent = data.owner ? `目前：${data.owner}` : "目前：未設定";
+    if (aiSub && data.ollama) {
+      const state = data.ollama.enabled ? "已開啟" : "已關閉";
+      aiSub.textContent = data.ollama.enabled && !data.ollama.hostRunning ? `${state} · 這台電腦的 Ollama 沒在執行` : `${state}（只給站長）`;
+    }
     return data.owner || "";
   } catch (_) {
     return null;
   }
 }
+
+window.toggleDockerOllama = async function () {
+  if ((await loadDockerOwner()) === null || !dockerEnvInfo || !dockerEnvInfo.ollama) {
+    showToast("只有在本機直接開 http://localhost:8090（或站長登入）時才能設定", "bi-shield-lock text-warning");
+    return;
+  }
+  const { enabled, hostRunning } = dockerEnvInfo.ollama;
+  const next = !enabled;
+  const msg = next
+    ? `開啟 8095 的本地 AI（Ollama）？\n只有站長帳號（目前：${dockerEnvInfo.owner || "未設定"}）能用。容器會自動重建（約數秒）。\n\n另外 Ollama 要在這台電腦開著，並設定環境變數 OLLAMA_HOST=0.0.0.0 後重開 Ollama，容器才連得到。`
+    : "關閉 8095 的本地 AI（Ollama）？容器會自動重建（約數秒）。";
+  if (!confirm(msg)) return;
+  showToast("正在儲存並重建容器…", "bi-hourglass-split text-info");
+  try {
+    const res = await fetch("/api/docker/ollama", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: next }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      showToast(`設定失敗：${data.message || data.error || `HTTP ${res.status}`}`, "bi-exclamation-triangle-fill text-warning");
+      return;
+    }
+    let text = next ? "本地 AI 已開啟" : "本地 AI 已關閉";
+    text += data.applied ? "，8095 已重建套用" : `（${data.output}）`;
+    if (next && !dockerEnvInfo.owner) text += "。提醒：還沒設定站長帳號，沒有人能用";
+    else if (next && !hostRunning) text += "。這台電腦的 Ollama 目前沒在執行";
+    showToast(text, "bi-check-circle-fill text-success");
+    loadDockerOwner();
+    window.checkDockerStatus();
+  } catch (e) {
+    showToast(`設定失敗：${e.message}`, "bi-exclamation-triangle-fill text-warning");
+  }
+};
 
 window.setDockerOwner = async function () {
   const current = await loadDockerOwner();

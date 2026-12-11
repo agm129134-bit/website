@@ -54,3 +54,4 @@
   - c：沒有站長時只「提示」，不擋任何操作：伺服器啟動 log 印出設定方式；`/api/site-info` 多回 `ownerConfigured`（只回有沒有設，不回帳號名稱）；網頁使用者選單顯示一行小字提示（純文字指向 README「站長帳號」，不寫死倉庫網址，避免個人資料進原始碼）。
 - **Render 的 `OWNER_USER` 維持留空**（Q6）。
 - **（2026-12-11 使用者追加）Docker 選單加「設定站長帳號」**：輸入名稱後後端只改 `.env` 的 `DOCKER_OWNER_USER` 一行，容器已建立就 `docker compose up -d` 重建套用；權限沿用 Docker 選單（沒站長時只限本機直接開 8090，有站長時只限站長），容器內停用；留空＝清除。8090 本身的 `OWNER_USER` 改了要重開 node，網頁無法自己重開，仍改 `.env`。
+- **（2026-12-11 使用者追加）Docker 選單加「本地 AI（Ollama）」開關**：改 `.env` 的 `AI_PROVIDERS`（加／減 `ollama`）與 `DOCKER_OLLAMA_BASE_URL`（沒設就填 host.docker.internal），`up -d` 套用；選單顯示宿主機 Ollama 有沒有在跑。Ollama 仍要使用者自己設 `OLLAMA_HOST=0.0.0.0` 並重開（會對區網開放，留給使用者決定）。

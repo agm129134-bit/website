@@ -560,6 +560,25 @@
                     </div>
                   </a>
                 </li>
+                <!-- 階段 5：8095 本地 AI（Ollama）開關（改 .env 的 AI_PROVIDERS／DOCKER_OLLAMA_BASE_URL 並重建；js/app.js 的 toggleDockerOllama） -->
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
+                    onclick="
+                      toggleDockerOllama();
+                      return false;
+                    "
+                  >
+                    <i class="bi bi-cpu text-success"></i>
+                    <div>
+                      <div class="fw-semibold">本地 AI（Ollama）</div>
+                      <div class="text-muted" style="font-size: 0.72rem" id="dockerOllamaSub">
+                        只給站長使用
+                      </div>
+                    </div>
+                  </a>
+                </li>
                 <li><hr class="dropdown-divider" /></li>
                 <!-- 自主發想 UX 強化：運行中一鍵跳轉 Docker 服務 -->
                 <li>
@@ -5489,7 +5508,7 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261211_p5dockowner"></script>
+    <script src="js/app.js?v=20261211_p5ollama"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261210_p2"></script>

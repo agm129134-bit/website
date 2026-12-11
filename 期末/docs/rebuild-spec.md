@@ -192,7 +192,8 @@
 | `GET /api/manga/search`、`/chapters`、`/pages`、`/proxy`、`/api/manga/custom-*` | 漫畫 |
 | `GET /api/novel/search`、`/chapters`、`/content`、`/api/novel/custom-*` | 小說 |
 | `GET /api/docker/status`、`POST /api/docker/action` | Docker 狀態/啟動/關閉/更新/移除（只限 OWNER_USER；未設定時停用） |
-| `GET/POST /api/docker/owner` | 階段 5：讀／設定 `.env` 的 `DOCKER_OWNER_USER`（8095 的站長；`{ owner }`，空字串＝清除，清洗規則同 `OWNER_USER`、最多 32 字、不可為 default），只改那一行（保留換行格式，先寫 `.env.tmp` 再改名），容器已建立就接著 `docker compose -p web-library up -d` 套用；權限同其他 Docker API，容器內停用。前端是 Docker 選單的「設定站長帳號」（`setDockerOwner`，打開選單時顯示目前站長） |
+| `GET/POST /api/docker/owner` | 階段 5：讀／設定 `.env` 的 `DOCKER_OWNER_USER`（8095 的站長；`{ owner }`，空字串＝清除，清洗規則同 `OWNER_USER`、最多 32 字、不可為 default），只改那一行（保留換行格式，先寫 `.env.tmp` 再改名），容器已建立就接著 `docker compose -p web-library up -d` 套用；權限同其他 Docker API，容器內停用。前端是 Docker 選單的「設定站長帳號」（`setDockerOwner`，打開選單時顯示目前站長）。GET 另回 `ollama: { enabled, url, hostRunning }`（`hostRunning` 只探測宿主機 127.0.0.1:11434，1.5 秒逾時） |
+| `POST /api/docker/ollama` | 階段 5：`{ enabled }` 開關 8095 本地 AI：`.env` 的 `AI_PROVIDERS` 加／減 `ollama`（原本留空就以四家雲端為底），開啟時 `DOCKER_OLLAMA_BASE_URL` 沒設就填 `http://host.docker.internal:11434`；之後同上 `up -d` 套用。前端是 Docker 選單的「本地 AI（Ollama）」（`toggleDockerOllama`，顯示已開啟／已關閉、Ollama 沒在執行時提示） |
 
 靜態檔只提供根目錄 `*.html / *.ico / *.svg` 與 `css/ js/ images/ tampermonkey/`，**絕不能把整個專案資料夾公開**（`data/`、`server.js`、`.env` 不可下載）。
 
