@@ -9224,16 +9224,38 @@ html:not([data-bs-theme="dark"]) .btn-outline-success {
 @media (min-width: 992px) {
   .wl-ephemeral-notice { margin-left: 1.5rem; margin-right: 1.5rem; }
 }
-/* 992～1791px 時動態島固定在導覽列下方（top: 68px，約到 106px），提示條往下讓出那個位置才不會被蓋住文字 */
-@media (min-width: 992px) and (max-width: 1791.98px) {
-  .wl-ephemeral-notice { margin-top: 3.25rem; }
+/* 動態島和導覽列按鈕重疊時會被 js/island-dodge.js 移到導覽列下方（同時在 body 加 island-below-nav），
+   提示條往下讓出它的高度，才不會被蓋住文字 */
+body.island-below-nav .wl-ephemeral-notice { margin-top: 3.25rem; }
+/* 登入頁沒有導覽列：body 原本是橫向置中的 flex，有提示條時改直向，提示條在登入卡片上方 */
+body.wl-has-ephemeral-notice { flex-direction: column; }
+.wl-ephemeral-notice--standalone {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 1.25rem;
+}
+/* 平板以上：文字整段置中，關閉鈕固定在右側 */
+@media (min-width: 768px) {
+  .wl-ephemeral-notice .wl-ephemeral-notice-inner {
+    position: relative;
+    justify-content: center;
+    padding-right: 3rem;
+    padding-left: 3rem;
+  }
+  .wl-ephemeral-notice .wl-ephemeral-notice-body { flex: 0 1 auto; text-align: center; }
+  .wl-ephemeral-notice .wl-ephemeral-notice-extra { justify-content: center; }
+  .wl-ephemeral-notice .wl-ephemeral-notice-close {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
 }
 .wl-ephemeral-notice-inner {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
-  max-width: 1600px;
-  margin: 0 auto;
   padding: 0.55rem 1.25rem;
   font-size: 0.84rem;
   line-height: 1.5;

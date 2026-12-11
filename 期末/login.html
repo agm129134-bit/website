@@ -44,7 +44,7 @@
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
     <script>if (typeof gsap !== "undefined") gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => { gsap.globalTimeline.timeScale(20); return () => gsap.globalTimeline.timeScale(1); });</script>
     <!-- Custom Style Sheet -->
-    <link rel="stylesheet" href="css/style.css?v=20261211_s6b">
+    <link rel="stylesheet" href="css/style.css?v=20261212_notice">
 
     <style>
         /* 登入頁專用樣式：置中的卡片、品牌圖示、登入／註冊分頁藥丸列、輸入框與按鈕外觀。
@@ -476,6 +476,9 @@
     <!-- Bootstrap 的 JS（彈窗、Toast 需要它）；下面是本頁自己的邏輯 -->
     <!-- Bootstrap 5.3 JS Bundle -->
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
+    <!-- 展示站（Render / EPHEMERAL_DATA）資料清空提醒條：登入卡片上方（js/site-info.js 取 /api/site-info） -->
+    <script src="js/site-info.js?v=20261211_p6_32_35"></script>
+    <script src="js/ephemeral-notice.js?v=20261212_notice"></script>
 
     <script>
         // 1. 徹底掃除本機歷史 localStorage 殘留，杜絕任何硬碟持久化依賴 (遵守全域無 localStorage 鐵律)

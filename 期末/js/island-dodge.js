@@ -20,6 +20,7 @@
     if (!box || !nav) return;
     if (window.innerWidth < 992) {
       box.style.top = "";
+      document.body.classList.remove("island-below-nav");
       return;
     }
     // 先放回預設位置量測，再決定要不要移下去
@@ -31,6 +32,8 @@
       return overlaps(islandRect, el.getBoundingClientRect());
     });
     if (hit) box.style.top = Math.round(nav.getBoundingClientRect().bottom + GAP) + "px";
+    // 讓導覽列下方的元素（展示站提示條 .wl-ephemeral-notice）知道要讓出動態島的位置
+    document.body.classList.toggle("island-below-nav", hit);
   }
 
   function schedule() {
