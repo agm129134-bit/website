@@ -1828,7 +1828,9 @@ function renderShelf(container, items, skipAnimation) {
     if (!list.length) return;
     const meta = BOOKMARK_CATEGORY_META[cat];
     html += `<div class="shelf-group" role="group" aria-label="${escapeHtml(meta.label)}，${list.length} 冊"><div class="shelf-lead"><div class="shelf-divider" data-cat="${cat}" aria-hidden="true"><span class="shelf-divider-code">${SHELF_CALL_NUMBERS[cat]}</span><span class="shelf-divider-name">${escapeHtml(meta.label)}</span><span class="shelf-divider-count">${list.length}</span></div>${renderShelfBook(list[0], rovingId)}</div>`;
-    list.slice(1).forEach((it) => {
+    list.slice(1).forEach((it, i) => {
+      // 第 27 項：置頂的書排最前面，和一般的書之間放一個書擋，看得出是兩組
+      if (list[i].pinned && !it.pinned) html += '<span class="shelf-pin-sep" role="separator" aria-label="以上為置頂" title="以上為置頂"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i></span>';
       html += renderShelfBook(it, rovingId);
     });
     html += "</div>";
@@ -2277,7 +2279,15 @@ function renderBookmarks(skipAnimation = false) {
     ? "col-12 bookmark-col"
     : "col-12 col-md-6 col-xl-4 bookmark-col";
 
-  items.forEach((item) => {
+  items.forEach((item, idx) => {
+    // 第 27 項：置頂和一般書籤之間加一條分隔（置頂在任何排序下都排最前面）
+    if (idx > 0 && items[idx - 1].pinned && !item.pinned) {
+      const sep = document.createElement("div");
+      sep.className = "col-12 bookmark-pin-sep";
+      sep.setAttribute("role", "separator");
+      sep.innerHTML = '<span><i class="bi bi-pin-angle-fill" aria-hidden="true"></i> 以上為置頂</span>';
+      container.appendChild(sep);
+    }
     const col = document.createElement("div");
     col.className = colClass;
 

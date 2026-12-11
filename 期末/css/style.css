@@ -9097,3 +9097,37 @@ html:not([data-bs-theme="dark"]) .btn-outline-success {
   --bs-btn-color: #146c43;
   --bs-btn-border-color: #146c43;
 }
+
+/* 第 27 項：置頂與一般書籤之間的分隔 */
+.shelf-pin-sep {
+  --bh: calc(var(--book-max) * 0.62);
+  flex: none;
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 14px;
+  height: var(--bh);
+  /* 和書本同一套算法站在層板上（見 .shelf-book） */
+  margin: calc(var(--shelf-row) - var(--shelf-plank) - var(--bh)) 6px var(--shelf-plank);
+  padding-top: 6px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #c89b3c, #8a6420);
+  box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.25);
+  color: #fff7e0;
+  font-size: 0.62rem;
+}
+.bookmark-pin-sep {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--bs-secondary-color, #6c757d);
+  font-size: 0.8rem;
+}
+.bookmark-pin-sep::before,
+.bookmark-pin-sep::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed currentColor;
+  opacity: 0.5;
+}
