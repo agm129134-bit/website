@@ -7135,9 +7135,7 @@ body.shelf-view-mode .reading-desk {
     overflow-y: auto;
   }
 
-  .reading-desk .desk-close {
-    display: none;
-  }
+  /* 第 26 項：桌機關書後閱覽檯會保留剛看的書，要有 × 才能收起、回到隨機推薦，所以桌機也顯示 */
 }
 
 /* 窄螢幕：閱覽檯變成底部抽屜，點書才滑上來 */
