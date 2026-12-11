@@ -327,7 +327,7 @@
 - 白噪音：Web Audio 即時產生白／粉紅（Paul Kellet 濾波）／棕（隨機漫步）噪音，4 秒循環、淡入淡出，不下載音檔。與音樂庫互斥：開白噪音會暫停音樂（圖示變回播放）；`islandAudio` 開始播放時白噪音停（`islandAudio` 不在 DOM 裡，事件要直接掛在它上面）。書架色系有檯燈光暈，減少動態時不做呼吸動畫。
 
 ### 6.14 新手導覽（階段 1，`js/tour.js`）
-- driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 1`：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，訪客 sessionStorage）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
+- driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 3`（第一步不框元素、說明網站用途；書架沒有書籤時略過依賴書籤的步驟、改框「立即新增收藏」）：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，訪客 sessionStorage）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
 - 11 步：搜尋、分類與工具、檢視切換、閱覽檯（書架色系）、新增書籤、繼續閱讀、全站搜尋、個人選單、ACG 特藏室、音樂庫、結尾（提到自習室）。看不到的元素（被版面隱藏、收在漢堡選單、沒有紀錄的繼續閱讀）自動跳過。氣泡 `.wl-tour` 吃主題變數；減少動態時不做動畫。
 
 ### 6.15 規則一鍵匯入（階段 1）
@@ -549,3 +549,9 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - Claude 子代理：平行 QA（帳號、首頁、ACG、API 四區）、程式碼審查、Playwright 實測。
 
 > **請求內容一律收原始位元組再一次解碼**（第 15 項）：`req.on('data')` 不可用 `body += chunk`，中文字跨塊會變 U+FFFD；用 `chunks.push(chunk)` ＋ `Buffer.concat(chunks).toString('utf8')`（回歸測試 `scripts/test-body-utf8.js`）。閱讀模式／摘要（第 17 項）：解析前移除參考文獻等非正文元素、參考文獻標題後截斷、摘要排除表格列與存檔樣板句；維基百科用 REST `page/summary`。
+
+### 站務公告與展示站提醒（階段 6 第 34、35 項）
+- `/api/site-info` 多回 `ephemeral`（有 `RENDER` 環境變數或 `EPHEMERAL_DATA=1`）與 `siteNotice`（`SITE_NOTICE`，最多 300 字）。`js/ephemeral-notice.js` 在首頁與 ACG 頁導覽列下方顯示可關閉的提示條：「這是展示站：重新部署或閒置一段時間後，帳號、書籤與推播訂閱都會清空…」，有 siteNotice 時多一行；關閉時把當下的 siteNotice 存進 localStorage `wl_ephemeral_notice_closed`，內容變了就再顯示。992～1791px 時動態島在導覽列下方，提示條 `margin-top: 3.25rem` 讓位。
+- 站務公告：倉庫根的 `announcements.json`（陣列，`id`、`date`、`type` 為 `feature`／`fix`／`deploy`、`title`、`body`），跟著程式碼部署；**每次加功能或修 bug 要加一筆**。`api/announcements.js` 啟動時讀一次快取，`GET /api/announcements`（公開）依日期新到舊最多 50 筆，有 SITE_NOTICE 時最前面加一筆 `site-notice-<sha256 前 10 碼>`。
+- 鈴鐺（`js/notifications.js`）新類型「站務」（`bi-megaphone`），浮層有「全部／站務」分頁；訪客也看得到；已讀一律存 localStorage `wl_announcements_read_v1`（最多 200 筆）。網址帶 `?push=announcements` 時自動開浮層並切到站務。
+- 推播：伺服器啟動 4 秒後找出沒推過的公告，用 `api/push.js` 的 `sendAnnouncementPush` 推給沒關「站務公告」開關（`announcements`，預設 true）的裝置；已推 id 記在 `data/announcements-pushed.json`（gitignore），檔案不存在（第一次啟動、Render 重新部署後）只記錄不推。
