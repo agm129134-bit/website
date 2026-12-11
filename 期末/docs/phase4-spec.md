@@ -1,5 +1,7 @@
 # 階段 4 規格：Web Push（後端＋Service Worker＋通知權限介面）
 
+> **最終狀態（2026-12-11）**：已完成並部署到 8095（推播已在 Chrome 實測收到）。Q8 改決議（手機／平板，manifest 與 iPhone 加到主畫面教學）也已完成。限制：手機要用 HTTPS 網址才能推播，實際要等 Render 部署後才能在手機上使用。
+
 > 日期：2026-12-10｜依據：`docs/phase0-spec.md` 文末「後續階段」表第 4 列、第二輪（`ENABLE_SCHEDULER`）、第五輪（Render 定位為展示站、資料可能遺失）、第七輪（開工前確認細節）；`docs/handoff-antigravity.md` 第 1.5 節分工。
 > 負責：Claude（另一個對話）。同時 Antigravity 在做 3C／3D，**本階段不碰** `js/app.js` 閱覽檯、`acg.html` 主體、three.js／Vue 相關檔案。
 > 分支：`claude/phase4-webpush`（用 git worktree 開在獨立資料夾，不切換主資料夾的分支，以免影響 Antigravity），做完測試、審查後才合併 main。

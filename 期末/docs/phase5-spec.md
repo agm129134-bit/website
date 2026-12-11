@@ -1,5 +1,7 @@
 # 階段 5 規格：新 GitHub 倉庫＋Render 免費方案部署＋UptimeRobot
 
+> **最終狀態（2026-12-11）**：已完成公開部署倉庫 [web-library](https://github.com/agm129134-bit/web-library)（`render.yaml`、部署用 README）、同步腳本 `scripts/publish-deploy.js`、篡改猴 1.11.0 允許 `onrender.com`、`PUBLIC_BASE_URL`。**尚未完成**：在 Render 建立服務與填 VAPID／`PUBLIC_BASE_URL`、UptimeRobot 監控、部署驗證、第 4 節「自架 Docker 版」與「部署時可設定站長帳號」。主倉庫更新不會自動同步到部署倉庫，要手動執行同步腳本。
+
 > 日期：2026-12-10｜負責：Claude｜依據：`docs/phase0-spec.md`「後續階段」表第 5 列、第二輪與第五輪決議、`docs/handoff-antigravity.md` 第 6 節。
 > **狀態：Q1～Q8 已決議（2026-12-10）**：Q1、Q2、Q3、Q5、Q7、Q8 採「建議」；**Q4 改為 Node 原生，Build 指令 `npm install`、Start 指令 `node server.js`**；**Q6 改為 `OWNER_USER` 留空**（重新討論時發現：Render 重啟會清空帳號資料，設了站長帳號名稱的話，任何人都能在你重新註冊前搶註同名帳號拿到站長權限）。Q9 待確認。
 
