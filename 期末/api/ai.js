@@ -57,6 +57,9 @@ const MAX_OUTPUT_TOKENS = 2048;
 const RESPONSE_MAX_BYTES = 1024 * 1024;
 const IDLE_TIMEOUT_MS = 30000;
 const TOTAL_TIMEOUT_MS = 60000;
+// Ollama 第一次呼叫要先把模型載進顯示卡（大模型可能要一兩分鐘），逾時放寬；用完會立刻卸載（見 unloadOllamaModel）
+const OLLAMA_IDLE_TIMEOUT_MS = 180000;
+const OLLAMA_TOTAL_TIMEOUT_MS = 240000;
 const BODY_LIMIT = 16 * 1024;
 
 const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
@@ -292,7 +295,7 @@ function buildProviderRequest(provider, model, key, opts = {}) {
     }
     const ollamaBase = readOllamaBase();
     if (!ollamaBase) throw new AiError(403, '站長沒有設定 Ollama');
-    return { ...base, url: `${ollamaBase}/v1/chat/completions`, headers: json, body: JSON.stringify(payload), trusted: true };
+    return { ...base, timeoutMs: OLLAMA_IDLE_TIMEOUT_MS, url: `${ollamaBase}/v1/chat/completions`, headers: json, body: JSON.stringify(payload), trusted: true };
 }
 
 function cleanText(s, max) {
@@ -388,17 +391,30 @@ function parseSummaryOutput(raw) {
     return { text, points };
 }
 
+// 用完 Ollama 立刻把模型從顯示卡卸載（keep_alive: 0），不佔著 VRAM（本機 Ollama 和 ComfyUI 等共用同一張顯示卡）
+function unloadOllamaModel(model) {
+    const base = readOllamaBase();
+    if (!base || !model) return;
+    transport({
+        url: `${base}/api/generate`, method: 'POST', trusted: true, timeoutMs: 10000, maxBytes: RESPONSE_MAX_BYTES,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ model, keep_alive: 0 })
+    }).catch(() => { /* 卸載失敗不影響結果，Ollama 預設 5 分鐘後也會自己卸載 */ });
+}
+
 async function callProvider(provider, model, key, opts) {
     const request = buildProviderRequest(provider, model, key, opts);
     let res;
     try {
-        res = await withDeadline(transport(request), TOTAL_TIMEOUT_MS);
+        res = await withDeadline(transport(request), provider === 'ollama' ? OLLAMA_TOTAL_TIMEOUT_MS : TOTAL_TIMEOUT_MS);
     } catch (err) {
         if (err instanceof AiError) throw err;
         if (err instanceof UnsafeUrlError) throw new AiError(502, 'AI 服務網址被安全機制擋下');
         if (/逾時|timeout/i.test(String(err && err.message))) throw new AiError(504, 'AI 回應逾時');
         if (/轉址/.test(String(err && err.message))) throw new AiError(502, 'AI 服務回應了轉址，為了保護金鑰已停止');
         throw new AiError(502, '連不上 AI 服務', cleanText(err && err.message, 200));
+    } finally {
+        if (provider === 'ollama') unloadOllamaModel(model);
     }
     return parseProviderResponse(provider, res.status, res.text);
 }
