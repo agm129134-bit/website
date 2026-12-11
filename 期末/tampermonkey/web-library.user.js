@@ -4,7 +4,7 @@
 
 // @namespace    http://tampermonkey.net/
 
-// @version      1.11.0
+// @version      1.12.0
 
 // @description  完美相容 YouTube、Bangumi、動漫劇院全域影片/彈幕雙向秒級同步橋樑 (解決跨域 iframe 暫停/跳轉割裂)、自由拖曳移動位置、開關懸浮球與 Alt + B 快捷鍵收藏！Alt + N 開啟快捷記事本 (可附畫面截圖) 一鍵存進圖書館。
 
@@ -420,10 +420,48 @@
         GM_setValue("wl_tokens", JSON.stringify(tokens));
     }
 
+    // 可以存的伺服器：預設候選＋曾登入過的 Web Library 站（wl_tokens 的每個 origin），只留有登入憑證的
+    function wlTargets() {
+        const urls = [...wlCandidateUrls()];
+        Object.keys(wlReadTokens()).forEach((origin) => {
+            const u = origin + "/api/user/bookmarks";
+            if (!urls.includes(u)) urls.push(u);
+        });
+        return urls.filter((u) => wlTokenFor(u));
+    }
+
+    function wlTargetLabel(url) {
+        try {
+            const u = new URL(url);
+            const who = (wlReadTokens()[u.origin] || {}).user;
+            let name = u.port === "8095" ? "Docker 8095" : u.port === "8090" ? "本機 8090" : /onrender\.com$/i.test(u.hostname) ? "Render（" + u.hostname.split(".")[0] + "）" : u.host;
+            if (u.hostname === "127.0.0.1") name += "（127.0.0.1）";
+            return who ? `${name}・${who}` : name;
+        } catch (e) { return url; }
+    }
+
+    // 使用者上次選的存放位置；還有登入憑證就用它，否則用第一個可用的
+    function wlPreferredTarget() {
+        const targets = wlTargets();
+        const last = GM_getValue("wl_last_target", "");
+        return targets.includes(last) ? last : (targets[0] || "");
+    }
+
     // 在 Web Library 網站本身執行時：讀出目前登入者的 token 並記下來
+    // 1.12.0（待修清單第 28 項）：除了預設的 8090／8095，也認得 Render 等其他 Web Library 站——
+    // 頁面有 <meta name="apple-mobile-web-app-title" content="Web Library">，而且主機在 @connect 白名單裡
+    // （localhost、127.0.0.1、*.onrender.com；不在白名單的主機 GM_xmlhttpRequest 也連不到，綁了沒用）
+    function wlIsAllowedHost(hostname) {
+        return hostname === "localhost" || hostname === "127.0.0.1" || /(^|\.)onrender\.com$/i.test(hostname);
+    }
+    function wlIsWebLibraryPage() {
+        return !!document.querySelector('meta[name="apple-mobile-web-app-title"][content="Web Library"]');
+    }
+
     (function wlBindTokenFromSite() {
         const origin = window.location.origin;
-        if (!wlCandidateUrls().some(u => wlOriginOf(u) === origin)) return;
+        const known = wlCandidateUrls().some(u => wlOriginOf(u) === origin);
+        if (!known && !(wlIsAllowedHost(window.location.hostname) && wlIsWebLibraryPage())) return;
         let user = null;
         try { user = JSON.parse(sessionStorage.getItem("currentUser") || "null"); } catch (e) {}
         if (!user || !user.token) {
@@ -1603,6 +1641,18 @@
 
 
 
+        // 1.12.0：存到哪一台（8090／8095／Render…），開視窗時才填入選項（登入狀態可能變了）
+        const targetLabel = document.createElement("label");
+        targetLabel.textContent = "存到";
+        targetLabel.htmlFor = "wl-input-target";
+        targetLabel.style.cssText = "display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px;";
+        body.appendChild(targetLabel);
+        const targetSelect = document.createElement("select");
+        targetSelect.id = "wl-input-target";
+        targetSelect.style.cssText = "width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; background: #ffffff !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; margin-bottom: 16px;";
+        targetSelect.addEventListener("change", () => { if (targetSelect.value) GM_setValue("wl_last_target", targetSelect.value); });
+        body.appendChild(targetSelect);
+
         // 底部按鈕
 
         const foot = document.createElement("div");
@@ -1717,6 +1767,8 @@
         submitBtn.addEventListener("click", () => {
 
             const now = Date.now();
+            const target = targetSelect.value;
+            if (target) GM_setValue("wl_last_target", target);
 
             submitBookmark({
 
@@ -1740,7 +1792,7 @@
 
                 createdAt: new Date().toISOString()
 
-            });
+            }, target);
 
         });
 
@@ -1820,6 +1872,27 @@
 
             const meta = detectPageMetadata();
 
+            // 1.12.0：填入「存到」選項（有登入過的站），預設上次選的
+            const sel = document.getElementById("wl-input-target");
+            if (sel) {
+                const targets = wlTargets();
+                sel.replaceChildren();
+                if (!targets.length) {
+                    const o = document.createElement("option");
+                    o.value = "";
+                    o.textContent = "（還沒有登入過任何 Web Library 網站）";
+                    sel.appendChild(o);
+                } else {
+                    targets.forEach((u) => {
+                        const o = document.createElement("option");
+                        o.value = u;
+                        o.textContent = wlTargetLabel(u);
+                        sel.appendChild(o);
+                    });
+                    sel.value = wlPreferredTarget();
+                }
+            }
+
             document.getElementById("wl-input-title").value = meta.title;
 
             document.getElementById("wl-input-category").value = meta.category;
@@ -1863,7 +1936,7 @@
      * (但目標主機要列在上方 @connect 白名單)。
      */
     // 6. 送出資料 (具備 8090 / 8095 多埠號自動容錯感知探測架構)
-    function submitBookmark(payload) {
+    function submitBookmark(payload, targetUrl) {
         const btn = document.getElementById("wl-submit-btn");
         if (btn) {
             btn.disabled = true;
@@ -1872,7 +1945,8 @@
 
         // 候選端點：本機 8090 → Docker 8095 (兩邊資料各自獨立)；設定面板的自訂網址優先。
         // 只送給「已綁定登入憑證」的伺服器 (曾在該站登入過)，沒綁定的伺服器反正會回 401，直接跳過。
-        const candidateUrls = wlCandidateUrls().filter(u => wlTokenFor(u));
+        // 1.12.0：收藏視窗選了存放位置就只送那一台（失敗不自動改送別台，免得存錯地方）
+        const candidateUrls = targetUrl && wlTokenFor(targetUrl) ? [targetUrl] : wlTargets();
         if (candidateUrls.length === 0) {
             handleLocalFallback(payload, "🔑 尚未綁定 Web Library 帳號：請先在瀏覽器開啟並登入 Web Library 網站一次 (訪客收藏不會存到伺服器)。收藏已複製到剪貼簿。");
             return;
@@ -1940,7 +2014,7 @@
                             btn.disabled = false;
                             btn.textContent = "確認收藏";
                         }
-                        const portLabel = url.includes(":8095/") ? "Docker 8095" : url.includes(":8090/") ? "Port 8090" : new URL(url).host;
+                        const portLabel = wlTargetLabel(url);
                         showNotice(`🎉 成功收藏至 Web Library！(${portLabel})`);
                         const modal = document.getElementById("wl-collector-modal");
                         if (modal) modal.style.setProperty("display", "none", "important");
@@ -2313,7 +2387,9 @@
         };
 
         // 與收藏面板相同的候選端點順序，且只送給已綁定登入憑證的伺服器
-        const candidates = wlCandidateUrls().filter(u => wlTokenFor(u));
+        // 1.12.0：記事本存到收藏視窗上次選的位置（失敗才換下一台）
+        const preferred = wlPreferredTarget();
+        const candidates = preferred ? [preferred, ...wlTargets().filter(u => u !== preferred)] : [];
 
         wlNoteUi.status.textContent = "傳送中…";
         // 逐個伺服器嘗試；用 continue 代表「這台不行，換下一台」，成功則 return 結束整個函式

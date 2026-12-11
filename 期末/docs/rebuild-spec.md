@@ -62,7 +62,7 @@
 | 遊戲專區 | Vue 3 global build（`js/vendor/vue.global.prod.js`） | |
 | 影音 | hls.js（m3u8）、Bilibili 內嵌、彈幕引擎自製 | |
 | 電子書 | JSZip（解析 EPUB），TXT 章節切分 | 本機上傳的小說存 IndexedDB |
-| 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.11.0，`@connect` 含 `onrender.com`） | |
+| 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.12.0，`@connect` 含 `onrender.com`；收藏視窗有「存到」下拉選單，列出曾登入過的站——預設 8090／8095，以及頁面有 `apple-mobile-web-app-title=Web Library` 且主機在白名單的站（例如 Render）——預設上次選的，只送選定那台、失敗不改送別台；Alt+N 記事本存到同一個位置） | |
 | 部署 | Docker（`node:20-alpine`）、docker compose；GitHub 主倉庫（含 `docs/`）＋公開部署倉庫 `web-library`（只放執行檔案，`node scripts/publish-deploy.js <資料夾> --push` 同步，附 `render.yaml`）；Render 免費方案 | 主倉庫更新不會自動同步到部署倉庫 |
 | 3D／導覽 | three.js（`js/vendor/three.module.min.js`，第一次用到才載入）、driver.js 1.14.0（新手導覽） | |
 | PWA／推播 | `sw.js`（只做推播）、`manifest.webmanifest`、Web Push（RFC 8291／8292，只用 Node `crypto`） | |
