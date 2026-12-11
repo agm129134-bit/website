@@ -14652,6 +14652,50 @@ const GAME_HUB_OWNER_KEY = "web_library_games_owner";
 
 // 伺服器給的預設卡片清單快取（從 /api/user/games 取得，存於 games.db）
 let gameHubDefaults = [];
+// 目前登入者是否為站長（從 /api/user/games/admin/status 取得，永遠回 200）
+let gameHubIsOwner = false;
+let gameHubDraftSeq = 1;
+
+// 站長後台徽章樣式選項（涵蓋 api/game-defaults.js 實際用到的柔色框樣式與常用實心樣式）
+const GAME_HUB_BADGE_CLASSES = [
+  { value: "bg-danger text-white", label: "紅色（實心）" },
+  { value: "bg-primary text-white", label: "藍色（實心）" },
+  { value: "bg-warning text-dark", label: "黃色（實心）" },
+  { value: "bg-success text-white", label: "綠色（實心）" },
+  { value: "bg-info text-dark", label: "青色（實心）" },
+  { value: "bg-secondary text-white", label: "灰色（實心）" },
+  { value: "bg-danger-subtle text-danger border border-danger-subtle", label: "淺紅（柔色框）" },
+  { value: "bg-info-subtle text-info border border-info-subtle", label: "淺青（柔色框）" },
+  { value: "bg-success-subtle text-success border border-success-subtle", label: "淺綠（柔色框）" },
+  { value: "bg-warning-subtle text-warning border border-warning-subtle", label: "淺黃（柔色框）" },
+];
+
+function createEmptyGameHubAdminForm() {
+  return {
+    id: "",
+    title: "",
+    url: "",
+    badge: "",
+    badgeClass: "bg-primary text-white",
+    tagsText: "",
+    desc: "",
+    openInNewTab: false,
+  };
+}
+
+function cloneGameHubCardForDraft(card) {
+  return {
+    _draftKey: "d_" + (gameHubDraftSeq++),
+    id: String((card && card.id) || "").trim(),
+    title: String((card && card.title) || "").trim(),
+    url: String((card && card.url) || "").trim(),
+    badge: String((card && card.badge) || "").trim(),
+    badgeClass: String((card && card.badgeClass) || "").trim(),
+    tags: Array.isArray(card && card.tags) ? card.tags.map((t) => String(t)) : [],
+    desc: String((card && card.desc) || "").trim(),
+    openInNewTab: !!(card && card.openInNewTab),
+  };
+}
 
 // 取得目前登入使用者名稱（優先順序：sessionStorage currentUser -> localStorage rememberedUser -> state.currentUser）
 // 轉小寫去空白；若為訪客（guest / 訪客）或未登入則回傳 null（只存本分頁 sessionStorage，不寫伺服器）
@@ -14671,6 +14715,7 @@ function getGameHubUser() {
 // 登入者會同步更新 sessionStorage 快取；訪客只拉取預設卡片
 async function pullGameHubFromServer() {
   const user = getGameHubUser();
+  gameHubIsOwner = false;
 
   // sessionStorage 的工作副本屬於誰：換了帳號（或登出變訪客）就先清掉，避免看到前一個人的自訂卡
   const ownerTag = user || "guest";
@@ -14697,6 +14742,17 @@ async function pullGameHubFromServer() {
     const hiddenList = Array.isArray(data.hidden) ? data.hidden : [];
     sessionStorage.setItem(GAME_HUB_CUSTOM_KEY, JSON.stringify(customList));
     sessionStorage.setItem(GAME_HUB_HIDDEN_KEY, JSON.stringify(hiddenList));
+  }
+
+  // 檢查站長狀態（一律回 200，非站長或訪客為 false，不會在 console 留 403）
+  try {
+    const statusRes = await fetch("/api/user/games/admin/status");
+    if (statusRes.ok) {
+      const statusData = await statusRes.json();
+      gameHubIsOwner = !!(statusData && statusData.success && statusData.isOwner);
+    }
+  } catch (e) {
+    gameHubIsOwner = false;
   }
 }
 
@@ -14774,6 +14830,16 @@ const gameHubComponent = {
       defaults: gameHubDefaults,
       hiddenIds: readGameHubList(GAME_HUB_HIDDEN_KEY),
       customGames: readGameHubList(GAME_HUB_CUSTOM_KEY),
+      isOwner: gameHubIsOwner,
+      adminMode: false,
+      adminDraft: [],
+      adminDirty: false,
+      adminBusy: false,
+      adminFormOpen: false,
+      adminEditIndex: -1,
+      adminForm: createEmptyGameHubAdminForm(),
+      exportContent: "",
+      exportFilename: "game-defaults.js",
     };
   },
   computed: {
@@ -14796,13 +14862,31 @@ const gameHubComponent = {
             g.tags.some((t) => String(t).toLowerCase().includes(term))),
       );
     },
+    // 站長後台徽章樣式下拉清單（若既有卡片有非表列樣式，保留該選項以免編輯時遺失）
+    adminBadgeClassOptions() {
+      const cur = String((this.adminForm && this.adminForm.badgeClass) || "").trim();
+      if (cur && !GAME_HUB_BADGE_CLASSES.some((opt) => opt.value === cur)) {
+        return [...GAME_HUB_BADGE_CLASSES, { value: cur, label: `自訂樣式 (${cur})` }];
+      }
+      return GAME_HUB_BADGE_CLASSES;
+    },
   },
   methods: {
-    // 從 sessionStorage 重新讀資料；clearKeyword 為 true 時順便清空搜尋框（打開視窗時用）
+    // 從 sessionStorage 重新讀資料；clearKeyword 為 true 時順便清空搜尋框並回到清單模式（打開視窗時用）
     reload(clearKeyword = false) {
       this.defaults = gameHubDefaults;
       this.hiddenIds = readGameHubList(GAME_HUB_HIDDEN_KEY);
       this.customGames = readGameHubList(GAME_HUB_CUSTOM_KEY);
+      this.isOwner = gameHubIsOwner;
+      if (clearKeyword || !this.isOwner) {
+        this.adminMode = false;
+        this.adminDraft = [];
+        this.adminDirty = false;
+        this.adminFormOpen = false;
+        this.adminEditIndex = -1;
+        this.adminForm = createEmptyGameHubAdminForm();
+        this.exportContent = "";
+      }
       if (clearKeyword) this.keyword = "";
     },
     // itch.io、unityroom、B站小遊戲禁止被 iframe 嵌入，只能另開分頁
@@ -14829,6 +14913,261 @@ const gameHubComponent = {
     },
     resetDefaults() {
       window.resetDefaultGames();
+    },
+    // ===== 站長後台：管理全站預設卡片 =====
+    enterAdminMode() {
+      if (!this.isOwner) return;
+      this.adminDraft = (Array.isArray(this.defaults) ? this.defaults : []).map(cloneGameHubCardForDraft);
+      this.adminDirty = false;
+      this.adminFormOpen = false;
+      this.adminEditIndex = -1;
+      this.adminForm = createEmptyGameHubAdminForm();
+      this.exportContent = "";
+      this.exportFilename = "game-defaults.js";
+      this.adminMode = true;
+    },
+    exitAdminMode() {
+      if (this.adminDirty && !confirm("您有尚未儲存的變更，確定要放棄並回到遊戲清單嗎？")) {
+        return;
+      }
+      this.adminMode = false;
+      this.adminFormOpen = false;
+      this.adminEditIndex = -1;
+      this.adminForm = createEmptyGameHubAdminForm();
+      this.adminDirty = false;
+      this.exportContent = "";
+    },
+    openAdminCreateForm() {
+      this.adminEditIndex = -1;
+      this.adminForm = createEmptyGameHubAdminForm();
+      this.adminFormOpen = true;
+    },
+    openAdminEditForm(idx) {
+      const card = this.adminDraft[idx];
+      if (!card) return;
+      this.adminEditIndex = idx;
+      this.adminForm = {
+        id: card.id || "",
+        title: card.title || "",
+        url: card.url || "",
+        badge: card.badge || "",
+        badgeClass: card.badgeClass || "bg-primary text-white",
+        tagsText: Array.isArray(card.tags) ? card.tags.join(", ") : "",
+        desc: card.desc || "",
+        openInNewTab: !!card.openInNewTab,
+      };
+      this.adminFormOpen = true;
+    },
+    cancelAdminForm() {
+      this.adminFormOpen = false;
+      this.adminEditIndex = -1;
+      this.adminForm = createEmptyGameHubAdminForm();
+    },
+    submitAdminForm() {
+      const title = String(this.adminForm.title || "").trim();
+      const url = String(this.adminForm.url || "").trim();
+      if (!title) {
+        showToast("請填寫卡片標題", "bi-exclamation-triangle text-warning");
+        return;
+      }
+      if (!url || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+        showToast("網址必須以 http:// 或 https:// 開頭", "bi-exclamation-triangle text-warning");
+        return;
+      }
+      if (this.adminEditIndex < 0 && this.adminDraft.length >= 100) {
+        showToast("全站預設卡片最多 100 張", "bi-exclamation-triangle text-warning");
+        return;
+      }
+
+      const tags = String(this.adminForm.tagsText || "")
+        .split(/[,，]+/)
+        .map((t) => t.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 20);
+
+      const isEdit = this.adminEditIndex >= 0 && this.adminEditIndex < this.adminDraft.length;
+      const prevCard = isEdit ? this.adminDraft[this.adminEditIndex] : null;
+      const nextCard = {
+        _draftKey: prevCard ? prevCard._draftKey : "d_" + (gameHubDraftSeq++),
+        id: isEdit ? String(this.adminForm.id || "").trim() : "",
+        title: title.slice(0, 100),
+        url: url.slice(0, 2000),
+        badge: String(this.adminForm.badge || "").trim().slice(0, 100),
+        badgeClass: String(this.adminForm.badgeClass || "").trim().slice(0, 200),
+        tags,
+        desc: String(this.adminForm.desc || "").trim().slice(0, 500),
+        openInNewTab: !!this.adminForm.openInNewTab,
+      };
+
+      if (isEdit) {
+        this.adminDraft.splice(this.adminEditIndex, 1, nextCard);
+      } else {
+        this.adminDraft.push(nextCard);
+      }
+      this.adminDirty = true;
+      this.adminFormOpen = false;
+      this.adminEditIndex = -1;
+      this.adminForm = createEmptyGameHubAdminForm();
+    },
+    moveAdminCard(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= this.adminDraft.length) return;
+      const list = [...this.adminDraft];
+      const temp = list[idx];
+      list[idx] = list[target];
+      list[target] = temp;
+      this.adminDraft = list;
+      if (this.adminEditIndex === idx) this.adminEditIndex = target;
+      else if (this.adminEditIndex === target) this.adminEditIndex = idx;
+      this.adminDirty = true;
+    },
+    deleteAdminCard(idx) {
+      const card = this.adminDraft[idx];
+      if (!card) return;
+      if (!confirm(`確定要刪除預設卡片「${card.title}」嗎？（按下「儲存變更」後才會正式生效）`)) {
+        return;
+      }
+      this.adminDraft.splice(idx, 1);
+      if (this.adminEditIndex === idx) {
+        this.adminFormOpen = false;
+        this.adminEditIndex = -1;
+        this.adminForm = createEmptyGameHubAdminForm();
+      } else if (this.adminEditIndex > idx) {
+        this.adminEditIndex -= 1;
+      }
+      this.adminDirty = true;
+    },
+    async saveAdminDefaults() {
+      if (this.adminBusy) return;
+      if (this.adminFormOpen && !confirm("目前尚有未套用的表單編輯，直接儲存不會包含該表單內的修改，確定繼續儲存嗎？")) {
+        return;
+      }
+      this.adminBusy = true;
+      try {
+        const payloadDefaults = this.adminDraft.map((c) => {
+          const item = {
+            id: c.id || "",
+            title: c.title,
+            url: c.url,
+            badge: c.badge,
+            badgeClass: c.badgeClass,
+            tags: Array.isArray(c.tags) ? c.tags : [],
+            desc: c.desc,
+          };
+          if (c.openInNewTab) item.openInNewTab = true;
+          return item;
+        });
+
+        const res = await fetch("/api/user/games/admin/defaults", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ defaults: payloadDefaults }),
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok || !data || !data.success) {
+          const errMsg = (data && data.error) || `儲存失敗 (${res.status})`;
+          showToast(escapeHtml(errMsg), "bi-x-circle text-danger");
+          return;
+        }
+
+        const saved = Array.isArray(data.defaults) ? data.defaults : [];
+        gameHubDefaults = saved;
+        this.defaults = saved;
+        this.adminDraft = saved.map(cloneGameHubCardForDraft);
+        this.adminDirty = false;
+        this.adminFormOpen = false;
+        this.adminEditIndex = -1;
+        this.adminForm = createEmptyGameHubAdminForm();
+        this.exportContent = "";
+        showToast("已更新全站預設卡片", "bi-check-circle-fill text-success");
+      } catch (e) {
+        showToast("儲存失敗：" + escapeHtml((e && e.message) || "連線錯誤"), "bi-x-circle text-danger");
+      } finally {
+        this.adminBusy = false;
+      }
+    },
+    async resetAdminDefaults() {
+      if (this.adminBusy) return;
+      if (!confirm("確定要將全站預設卡片還原成 api/game-defaults.js 的原始內容嗎？這會立刻覆蓋目前資料庫中的全站預設卡片。")) {
+        return;
+      }
+      this.adminBusy = true;
+      try {
+        const res = await fetch("/api/user/games/admin/reset", { method: "POST" });
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok || !data || !data.success) {
+          const errMsg = (data && data.error) || `還原失敗 (${res.status})`;
+          showToast(escapeHtml(errMsg), "bi-x-circle text-danger");
+          return;
+        }
+
+        const resetList = Array.isArray(data.defaults) ? data.defaults : [];
+        gameHubDefaults = resetList;
+        this.defaults = resetList;
+        this.adminDraft = resetList.map(cloneGameHubCardForDraft);
+        this.adminDirty = false;
+        this.adminFormOpen = false;
+        this.adminEditIndex = -1;
+        this.adminForm = createEmptyGameHubAdminForm();
+        this.exportContent = "";
+        showToast("已還原成程式檔預設卡片", "bi-arrow-counterclockwise text-success");
+      } catch (e) {
+        showToast("還原失敗：" + escapeHtml((e && e.message) || "連線錯誤"), "bi-x-circle text-danger");
+      } finally {
+        this.adminBusy = false;
+      }
+    },
+    async exportAdminDefaults() {
+      if (this.adminBusy) return;
+      if (this.adminDirty) {
+        showToast("提醒：匯出內容為目前已儲存的資料庫版本，若要包含剛才的修改請先按「儲存變更」", "bi-info-circle text-info");
+      }
+      this.adminBusy = true;
+      try {
+        const res = await fetch("/api/user/games/admin/export");
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok || !data || !data.success) {
+          const errMsg = (data && data.error) || `匯出失敗 (${res.status})`;
+          showToast(escapeHtml(errMsg), "bi-x-circle text-danger");
+          return;
+        }
+
+        this.exportFilename = data.filename || "game-defaults.js";
+        this.exportContent = String(data.content || "");
+      } catch (e) {
+        showToast("匯出失敗：" + escapeHtml((e && e.message) || "連線錯誤"), "bi-x-circle text-danger");
+      } finally {
+        this.adminBusy = false;
+      }
+    },
+    async copyExportContent() {
+      if (!this.exportContent) return;
+      try {
+        await navigator.clipboard.writeText(this.exportContent);
+        showToast("已複製程式檔內容到剪貼簿", "bi-clipboard-check text-success");
+      } catch (e) {
+        showToast("無法自動複製，請手動選取文字框內容複製", "bi-exclamation-triangle text-warning");
+      }
+    },
+    downloadExportContent() {
+      if (!this.exportContent) return;
+      try {
+        const blob = new Blob([this.exportContent], { type: "application/javascript;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = this.exportFilename || "game-defaults.js";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("已開始下載 " + escapeHtml(this.exportFilename || "game-defaults.js"), "bi-download text-success");
+      } catch (e) {
+        showToast("下載失敗：" + escapeHtml((e && e.message) || "瀏覽器不支援"), "bi-x-circle text-danger");
+      }
     },
   },
 };
