@@ -1,6 +1,6 @@
 # Web Library 完整重建規格書（給本地 AI 一次完成用）
 
-> 版本：**2026-12-11 最終版**（階段 0～6 全部完成，階段 5 Render 尚未實際部署）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
+> 版本：**2026-12-11 最終版**（階段 0～6 全部完成，Render 已於 2026-12-11 部署：https://web-library-qufr.onrender.com）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
 >
 > **怎麼用**：把第 0 節的「一次性總指令」整段貼給本地 AI（Qwen／DeepSeek／Antigravity 等），並把這份檔案當成附件或 context file 一起給它。第 1–10 節是規格本體，第 11 節是驗收清單，附錄是你下過的指令跟 AI 協作紀錄，供 AI 了解「為什麼這樣設計」。
 
@@ -403,6 +403,8 @@
 **站長帳號（階段 5，phase5-spec 4.1）**：三種部署都可設，都不強制。`node server.js` 讀 `.env` 的 `OWNER_USER`；Docker 用 `DOCKER_OWNER_USER`（compose 映射成容器內 `OWNER_USER`，同一份 `.env` 不會讓本機 node 也變站長模式）；Render 在後台填。`node scripts/setup-env.js` 問答產生 `.env`（node／Docker、站長、Ollama、公開網址、排程；`AI_KEY_SECRET` 與 VAPID 自動產生，已有 `.env` 要回答 y 才覆蓋，舊檔備份成 `.env.bak` 並沿用舊金鑰）。沒設站長時：伺服器啟動 log 印設定方式、使用者選單顯示一行純文字提示，指向 README「站長帳號」。
 
 `.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`OWNER_USER`（node 自架的站長）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
+
+**Render 實際部署（2026-12-11）**：服務 `web-library`（免費方案、Blueprint 管理），網址 https://web-library-qufr.onrender.com ；GitHub 只安裝 Render App 給 `web-library` 倉庫，部署倉庫一 push 就自動重新部署（主倉庫改完 → `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`）。後台環境變數：VAPID 三個（金鑰備份在主倉庫外的 `F:/網站系統設計/render-vapid-keys.txt`）、`PUBLIC_BASE_URL`；`OWNER_USER` 未設。
 
 常用：
 
