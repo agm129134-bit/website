@@ -15,6 +15,8 @@
   const COLLAPSED_LIMIT = 8;
   const ANNOUNCEMENT_READ_KEY = "wl_announcements_read_v1";
   const ANNOUNCEMENT_READ_MAX = 200;
+  // 使用者在「新書到館」按 × 刪掉的站務公告 id（存在這台瀏覽器；伺服器上的公告本身不會被刪）
+  const ANNOUNCEMENT_HIDDEN_KEY = "wl_announcements_hidden_v1";
 
   const TYPE_META = {
     all: { label: "全部", icon: "bi-grid", badge: "全部" },
@@ -83,6 +85,30 @@
     } catch (e) {
       return [];
     }
+  }
+
+  function readAnnouncementHiddenIds() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ANNOUNCEMENT_HIDDEN_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string" && x) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // 刪掉一則公告：記進隱藏清單（最多 200 筆，留最新的），從畫面移除；刪掉的也算已讀，不再計入未讀數
+  function deleteAnnouncement(id) {
+    if (!id) return;
+    try {
+      const ids = readAnnouncementHiddenIds().filter((x) => x !== id);
+      ids.push(id);
+      localStorage.setItem(ANNOUNCEMENT_HIDDEN_KEY, JSON.stringify(ids.slice(-ANNOUNCEMENT_READ_MAX)));
+    } catch (e) {}
+    state.announcements = (state.announcements || []).filter((a) => a.id !== id);
+    state.expandedAnnouncementIds.delete(id);
+    updateBadgeUI();
+    renderArrivalsSection();
+    if (state.popoverOpen) renderPopoverBody();
   }
 
   function writeAnnouncementReadIds(ids) {
@@ -237,8 +263,9 @@
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || !data.ok || !Array.isArray(data.items)) return;
       const readSet = new Set(readAnnouncementReadIds());
+      const hiddenSet = new Set(readAnnouncementHiddenIds());
       state.announcements = data.items
-        .filter((a) => a && typeof a.id === "string" && a.id)
+        .filter((a) => a && typeof a.id === "string" && a.id && !hiddenSet.has(a.id))
         .map((a) => {
           const kindLabel = ANNOUNCEMENT_KIND_LABEL[a.type] || "";
           const dateStr = String(a.date || "").trim();
@@ -874,18 +901,18 @@
         });
         card.appendChild(mainBtn);
 
-        if (!item.isAnnouncement) {
-          const delBtn = el("button", "arrivals-card-del");
-          delBtn.type = "button";
-          delBtn.title = "移除這則通知";
-          delBtn.setAttribute("aria-label", "移除這則通知");
-          delBtn.appendChild(el("i", "bi bi-x-lg"));
-          delBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            deleteNotification(item.id);
-          });
-          card.appendChild(delBtn);
-        }
+        // 一般通知刪伺服器上的紀錄；站務公告只在這台瀏覽器隱藏（deleteAnnouncement）
+        const delBtn = el("button", "arrivals-card-del");
+        delBtn.type = "button";
+        delBtn.title = "刪除這則通知";
+        delBtn.setAttribute("aria-label", `刪除通知：${item.title}`);
+        delBtn.appendChild(el("i", "bi bi-x-lg"));
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (item.isAnnouncement) deleteAnnouncement(item.id);
+          else deleteNotification(item.id);
+        });
+        card.appendChild(delBtn);
 
         list.appendChild(card);
       });
