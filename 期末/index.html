@@ -110,7 +110,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261211_pinsep" />
+    <link rel="stylesheet" href="css/style.css?v=20261211_feedback" />
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
     <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
     <link rel="stylesheet" href="css/reading-desk.css?v=20261211_pick2" />
@@ -812,6 +812,17 @@
                     id="resetDemoBtn"
                     ><i class="bi bi-arrow-counterclockwise text-muted"></i>
                     重置清空資料</a
+                  >
+                </li>
+                <!-- 回報問題與 GitHub 倉庫（js/feedback.js：有倉庫網址才顯示） -->
+                <li data-wl-feedback="report" hidden>
+                  <a class="dropdown-item d-flex align-items-center gap-2" href="#" onclick="window.WLFeedback && WLFeedback.open(); return false;"
+                    ><i class="bi bi-bug"></i> 回報問題</a
+                  >
+                </li>
+                <li data-wl-feedback="repo" hidden>
+                  <a class="dropdown-item d-flex align-items-center gap-2" href="#" target="_blank" rel="noopener"
+                    ><i class="bi bi-github"></i> GitHub 倉庫</a
                   >
                 </li>
                 <!-- 階段 5：沒有設定站長帳號（OWNER_USER）時才顯示的提示，只提示不擋操作（js/app.js 的 initOwnerSetupHint） -->
@@ -5511,7 +5522,9 @@
     <script src="js/app.js?v=20261211_pinsep"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
-    <script src="js/command-palette.js?v=20261210_p2"></script>
+    <script src="js/command-palette.js?v=20261211_feedback"></script>
+    <!-- 回報問題與 GitHub 倉庫連結（js/feedback.js；倉庫網址來自 /api/site-info） -->
+    <script src="js/feedback.js?v=20261211_feedback"></script>
     <!-- 階段 1：繼續閱讀卡片 -->
     <script src="js/continue-reading.js?v=20261211_pick"></script>
     <script src="js/reading-desk.js?v=20261211_pick2"></script>

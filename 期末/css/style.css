@@ -9131,3 +9131,24 @@ html:not([data-bs-theme="dark"]) .btn-outline-success {
   border-top: 1px dashed currentColor;
   opacity: 0.5;
 }
+
+/* 回報問題與 GitHub 倉庫的頁尾（js/feedback.js 加在 body 最後） */
+.wl-site-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.25rem 1rem 1.75rem;
+  font-size: 0.85rem;
+  color: var(--bs-secondary-color, #6c757d);
+}
+.wl-site-footer a,
+.wl-site-footer .btn-link {
+  color: inherit;
+  font-size: inherit;
+  text-decoration: none;
+}
+.wl-site-footer a:hover,
+.wl-site-footer .btn-link:hover {
+  text-decoration: underline;
+}

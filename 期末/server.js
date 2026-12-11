@@ -84,14 +84,26 @@ const OWNER_CONFIGURED = (() => {
     return !!u && u !== 'default';
 })();
 
-// GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長；不回站長帳號名稱）
+// 「回報問題」與「GitHub 倉庫」連結要用的倉庫網址：環境變數 REPO_URL（只收 https://github.com/<擁有者>/<倉庫>），
+// 沒設時用 Render 自動提供的 RENDER_GIT_REPO_SLUG（「擁有者/倉庫」）。都沒有就回空字串，前端隱藏這兩個入口。
+// 不把網址寫死在程式碼裡（原始碼不放個人資料；別人 fork 後也會指到他自己的倉庫）
+function readRepoUrl() {
+    const raw = String(process.env.REPO_URL || '').trim() ||
+        (process.env.RENDER_GIT_REPO_SLUG ? `https://github.com/${String(process.env.RENDER_GIT_REPO_SLUG).trim()}` : '');
+    const m = raw.replace(/\/+$/, '').replace(/\.git$/i, '').match(/^https:\/\/github\.com\/([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);
+    return m ? `https://github.com/${m[1]}/${m[2]}` : '';
+}
+const REPO_URL = readRepoUrl();
+if (process.env.REPO_URL && !REPO_URL) console.warn('⚠️  REPO_URL 格式不正確（需為 https://github.com/擁有者/倉庫），已忽略');
+
+// GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長、倉庫網址；不回站長帳號名稱）
 function handleSiteInfoRoute(req, res) {
     if (req.method !== 'GET') {
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL, ownerConfigured: OWNER_CONFIGURED }));
+    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL, ownerConfigured: OWNER_CONFIGURED, repoUrl: REPO_URL }));
 }
 
 // handleHealthRoute(req, res)：健康檢查端點（給 UptimeRobot 等外部監控用）。

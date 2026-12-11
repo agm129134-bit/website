@@ -53,6 +53,8 @@ services:
       - VAPID_SUBJECT=${VAPID_SUBJECT:-}
       # 分享連結用的公開網址（階段 6 第 25 項；留空＝用瀏覽器目前的網址）
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+      # 「回報問題」與「GitHub 倉庫」連結用的倉庫網址（見 .env.example）
+      - REPO_URL=${REPO_URL:-}
 
 # 頂層 volumes：宣告上面用到的具名 volume，由 Docker 管理實際儲存位置。
 volumes:
