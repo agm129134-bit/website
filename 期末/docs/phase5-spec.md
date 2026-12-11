@@ -51,5 +51,5 @@
 - **站長設定採 a＋b＋c，都不強制**：
   - a：`.env.example` 加 `OWNER_USER`（給 `node server.js` 自架用；8090 展示站保持留空）、`render.yaml` 列出 `OWNER_USER`（`sync: false`，可不填）、部署倉庫 README 補「自架（node／Docker）」與「站長帳號」說明。
   - b：`node scripts/setup-env.js` 問答產生 `.env`（部署方式 node／Docker、站長帳號、`AI_KEY_SECRET` 自動產生、是否用 Ollama 與位址、VAPID 自動產生、`PUBLIC_BASE_URL`）；**已有 `.env` 時預設不覆蓋**（要使用者明確回答 y）。
-  - c：沒有站長時只「提示」，不擋任何操作：伺服器啟動 log 印出設定方式；`/api/site-info` 多回 `ownerConfigured`（只回有沒有設，不回帳號名稱）；網頁使用者選單顯示一行小字提示，連到部署倉庫 README 的說明。
+  - c：沒有站長時只「提示」，不擋任何操作：伺服器啟動 log 印出設定方式；`/api/site-info` 多回 `ownerConfigured`（只回有沒有設，不回帳號名稱）；網頁使用者選單顯示一行小字提示（純文字指向 README「站長帳號」，不寫死倉庫網址，避免個人資料進原始碼）。
 - **Render 的 `OWNER_USER` 維持留空**（Q6）。
