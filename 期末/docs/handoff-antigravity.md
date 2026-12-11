@@ -1,6 +1,6 @@
 # 交接檔：給 Antigravity 接手做完剩下的階段（2026-12-10）
 
-> 寫給接手的 Antigravity。專案在 `F:\網站系統設計\website\期末`（git repo 根目錄是 `F:\網站系統設計\website`，main 已推到 GitHub `origin`）。所有介面文字、註解、commit 訊息用**繁體中文（台灣用語）**。
+> 寫給接手的 Antigravity。專案在 `D:\網頁圖書館\website\期末`（git repo 根目錄是 `D:\網頁圖書館\website`，main 已推到 GitHub `origin`）。所有介面文字、註解、commit 訊息用**繁體中文（台灣用語）**。
 > 目標：做完階段 3C、3D、4、5、6，最後整理文件。每一段開工前都要先和使用者確認細節（見第 3 節）。
 
 
@@ -8,10 +8,15 @@
 
 main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建（之後一律從主資料夾 `期末` 執行 `docker compose up -d --build`；Claude 的 worktree 已移除）。
 
+**2026-12-11 專案搬到 D 槽**：工作位置改成 `D:\網頁圖書館`（F 槽隨身碟那份是舊的，之後由使用者自己刪）。
+- `D:\網頁圖書館\website`：主倉庫，用 sparse-checkout 只取出 `期末`（上課的資料夾仍在 git 歷史裡，只是不放到硬碟上；commit／push 照常，不會刪到它們）。NTFS 不用再加 `safe.directory`。
+- `D:\網頁圖書館\web-library-deploy`：部署倉庫；`render-vapid-keys.txt`、`帳號備份\`、`宣傳與設計\` 也在 `D:\網頁圖書館`。
+- 8095 Docker 的資料在 volume，從 `D:\網頁圖書館\website\期末` 執行 `docker compose up -d --build` 會接回同一個容器與資料。
+
 **2026-12-11 最新狀態（Claude）**：
 - 階段 6 待修清單第 1～14 項（Antigravity）、第 18～25 項（Claude）已完成並合併 main，8095 已重建；**第 15、16、17 項尚未處理**（見 `docs/phase0-spec.md` 第七輪）。
 - README 與規格書已改成最終版：`docs/rebuild-spec.md`（技術棧、目錄、資料模型、API、三站台部署、安全第 14 條、里程碑 M10）、各 `docs/phaseN-spec.md` 開頭補了「最終狀態」。
-- 公開部署倉庫 `web-library` 已同步到 main `c7eadd7`（部署倉庫 `67f9929`）。主倉庫之後有改動，要在 `期末` 執行 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push` 才會同步（先不加 `--push` 檢查 diff）。
+- 公開部署倉庫 `web-library` 已同步到 main `e412190`（部署倉庫 `190f91b`）。主倉庫之後有改動，要在 `期末` 執行 `node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push` 才會同步（先不加 `--push` 檢查 diff）。
 - 「部署時可設定站長帳號」與自架 Docker 說明已完成（2026-12-11，`docs/phase5-spec.md` 4.1：`.env.example` 的 `OWNER_USER`、`scripts/setup-env.js`、`/api/site-info` 的 `ownerConfigured`、使用者選單提示、部署倉庫 README）。
 - **Render 已部署（2026-12-11）**：https://web-library-qufr.onrender.com ，GitHub 自動部署（同步腳本 push 部署倉庫後 Render 會自己更新）。流程不變：在主倉庫改，改完跑同步腳本。
 - UptimeRobot 已建立（2026-12-11）：HTTP 監控 `https://web-library-qufr.onrender.com/api/health`，每 5 分鐘，掛掉寄 Email。
@@ -26,7 +31,7 @@ main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建�
    - 20 動態島蓋在 3D 面板上（CSS 一條規則）。
    - 15、16、17 也在清單上（書名 U+FFFD、學習站 403、維基百科摘要挑到參考文獻）。
 2. **階段 5 剩下的部分**（規格 `docs/phase5-spec.md`，Q1～Q8 已決議；Q9 決議：由 AI 代為操作使用者已登入的 Chrome，**每一步建立／送出前先問使用者**，金鑰與密碼一律由使用者自己貼）：
-   - 已完成：公開倉庫 https://github.com/agm129134-bit/web-library （本機 clone 在 `F:\網站系統設計\web-library-deploy`）、同步腳本 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`、`render.yaml`（Node 原生、`npm install`／`node server.js`、`AI_KEY_SECRET` 由 Render 自動產生、`ENABLE_SCHEDULER=true`、VAPID 三個變數 `sync: false`）、篡改猴 1.11.0 允許 `onrender.com`。
+   - 已完成：公開倉庫 https://github.com/agm129134-bit/web-library （本機 clone 在 `D:\網頁圖書館\web-library-deploy`）、同步腳本 `node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push`、`render.yaml`（Node 原生、`npm install`／`node server.js`、`AI_KEY_SECRET` 由 Render 自動產生、`ENABLE_SCHEDULER=true`、VAPID 三個變數 `sync: false`）、篡改猴 1.11.0 允許 `onrender.com`。
    - 待做：Render 後台 New → Blueprint 選 `web-library` 倉庫建立服務（`OWNER_USER` **不設**）；用 `node scripts/gen-vapid.js` 產生 VAPID 金鑰存到本機檔案，**請使用者自己貼**進 Render；部署後驗證 `/api/health`、登入、書籤、ACG、學習站、公開書架、AI 摘要、手機 Web Push（https）、manifest；UptimeRobot（使用者沒帳號就請他自己註冊）每 5 分鐘打 `https://<服務>.onrender.com/api/health`；最後更新 `docs/rebuild-spec.md` 第 8 節與 README。
 3. 主倉庫有改動要同步到 Render 時，先 commit／push 主倉庫，再跑上面的同步腳本。
 

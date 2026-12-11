@@ -103,7 +103,7 @@ docker compose up -d --build    # http://localhost:8095
 部署用的是另一個只放執行檔案的倉庫 [web-library](https://github.com/agm129134-bit/web-library)（含 `render.yaml`）。主倉庫更新後在 `期末` 執行：
 
 ```bash
-node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push
+node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push
 ```
 
 免費方案每次重啟會清空資料，需要用完整帳號備份手動還原。
