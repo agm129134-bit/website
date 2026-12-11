@@ -398,6 +398,7 @@ const state = {
   sortMode: "newest",
   viewMode: sessionStorage.getItem("web_library_view_mode") || "shelf", // 'shelf' | 'grid' | 'list' (持久化視圖偏好；classic 色系沒有書架，shelf 會當成 grid)
   shelfOpenId: null, // 書架檢視：目前放在閱覽檯上的書籤 id
+  deskKeepId: null, // 第 26 項：桌機關掉 3D 書頁後，閱覽檯繼續放著剛看的那本（按閱覽檯的 × 才回到隨機推薦）
   currentUser: sessionStorage.getItem("web_library_user") || "guest",
   isBatchMode: false,
   selectedBookmarkIds: new Set(),
@@ -1811,6 +1812,7 @@ function renderShelf(container, items, skipAnimation) {
   });
 
   if (state.shelfOpenId && !items.some((it) => it.id === state.shelfOpenId)) state.shelfOpenId = null;
+  if (state.deskKeepId && !items.some((it) => it.id === state.deskKeepId)) state.deskKeepId = null;
 
   // 重畫會換掉所有書本：記下焦點所在的書／閱覽檯按鈕，畫完再放回去
   const active = document.activeElement;
@@ -1842,7 +1844,8 @@ function renderShelf(container, items, skipAnimation) {
     if (again) again.focus({ preventScroll: true });
   }
 
-  renderReadingDesk(state.shelfOpenId ? items.find((it) => it.id === state.shelfOpenId) : null, { keepFocus: true });
+  const deskId = state.shelfOpenId || state.deskKeepId;
+  renderReadingDesk(deskId ? items.find((it) => it.id === deskId) || null : null, { keepFocus: true });
 
   const prevIds = container._renderedIds;
   const viewChanged = container._renderedView !== "shelf";
@@ -2010,14 +2013,18 @@ window.closeReadingDesk = function (opts) {
   const desk = document.getElementById("readingDesk");
   const openId = state.shelfOpenId;
   state.shelfOpenId = null;
+  // 第 26 項：桌機上是關掉 3D 書頁（不是按閱覽檯的 ×）時，閱覽檯繼續放著這本，使用者才看得到它的摘要；
+  // 手機的閱覽檯是底部抽屜，關書就一起收起來。按閱覽檯的 × 才回到「隨機推薦一本」。
+  const keepItem = fromThreeBook && openId && !shelfIsSheet() ? state.bookmarks.find((b) => b.id === openId) : null;
+  state.deskKeepId = keepItem ? openId : null;
   if (desk) desk.classList.remove("is-open");
   document.querySelectorAll("#bookmarkContainer .shelf-book.is-open").forEach((b) => {
     b.classList.remove("is-open");
     b.setAttribute("aria-expanded", "false");
   });
-  renderReadingDesk(null);
+  renderReadingDesk(keepItem || null);
   const status = document.getElementById("readingDeskStatus");
-  if (status) status.textContent = "已收起閱覽檯";
+  if (status) status.textContent = keepItem ? `已闔上書，閱覽檯保留：${keepItem.title || "（未命名）"}` : "已收起閱覽檯";
   if (openId && !fromThreeBook) {
     const book = document.querySelector(`#bookmarkContainer .shelf-book[data-id="${CSS.escape(openId)}"]`);
     if (book) book.focus({ preventScroll: true });
@@ -2086,7 +2093,7 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
   body.innerHTML = `
     <div class="desk-head">
       <span class="desk-kicker">閱覽檯 · 索書號 ${escapeHtml(shelfCallNumber(item))}</span>
-      <button type="button" class="btn-close desk-close" aria-label="收起閱覽檯" onclick="closeReadingDesk()"></button>
+      <button type="button" class="btn-close desk-close" aria-label="收起閱覽檯，改回隨機推薦" title="收起，改回隨機推薦" onclick="closeReadingDesk()"></button>
     </div>
     <button type="button" class="desk-cover" onclick="openImagePreview(${jsArg(coverSrc)}, ${jsArg(item.title)})" aria-label="放大預覽封面">
       <img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='${fallbackCover}'">
@@ -2248,8 +2255,9 @@ function renderBookmarks(skipAnimation = false) {
     container._renderedView = getEffectiveViewMode();
     const shelfLayout = document.getElementById("shelfLayout");
     if (shelfLayout) shelfLayout.classList.add("is-empty");
-    if (state.shelfOpenId) renderReadingDesk(null);
+    if (state.shelfOpenId || state.deskKeepId) renderReadingDesk(null);
     state.shelfOpenId = null;
+    state.deskKeepId = null;
     revealBookmarkCols([]); // 清掉舊卡片的捲動觸發器
     return;
   }
