@@ -130,7 +130,9 @@ function cleanAiSummary(raw) {
     const createdAt = sanitizeIsoTimestamp(raw.createdAt);
     if (!text || !VALID_AI_PROVIDERS.has(provider) || !createdAt) return null;
     const points = (Array.isArray(raw.points) ? raw.points : []).map(p => strip(p, 160)).filter(Boolean).slice(0, 5);
-    return { text, points, provider, model: strip(raw.model, 100), createdAt };
+    const out = { text, points, provider, model: strip(raw.model, 100), createdAt };
+    if (raw.mode === 'explain') out.mode = 'explain'; // 動畫／漫畫／影片的「AI 解說」
+    return out;
 }
 
 /**

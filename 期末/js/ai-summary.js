@@ -82,6 +82,13 @@
     return p && p.hasKey && !p.keyBroken ? p : null;
   }
 
+  // 動畫／漫畫／影片的書籤改成「AI 解說」（後端 api/ai.js 的 explainKindOf 用同一套分類判斷，改提示詞）
+  function isExplainItem(item) {
+    const cat = typeof window.getBookmarkCategory === "function" ? window.getBookmarkCategory(item) : item && item.category;
+    return cat === "anime" || cat === "manga" || cat === "video";
+  }
+  const aiLabel = (item) => (isExplainItem(item) ? "AI 解說" : "AI 摘要");
+
   // ---------- 閱覽檯插槽 ----------
   function mount(slot, item) {
     if (!slot || !item) return;
@@ -133,7 +140,7 @@
       wrap.append(
         el("button", { type: "button", class: "btn btn-sm btn-outline-secondary desk-ai-btn", id: "deskAiBtn", disabled: true },
           el("span", { class: "spinner-border spinner-border-sm me-1", "aria-hidden": "true" }), "產生中…"),
-        el("p", { class: "desk-ai-note", role: "status", "aria-live": "polite", text: "AI 摘要產生中，可能需要 10～60 秒，請不要離開這本書。" }),
+        el("p", { class: "desk-ai-note", role: "status", "aria-live": "polite", text: `${aiLabel(item)}產生中，可能需要 10～60 秒，請不要離開這本書。` }),
       );
       return wrap;
     }
@@ -142,7 +149,7 @@
 
     if (!status) {
       if (!item.aiSummary) {
-        wrap.append(el("button", { type: "button", class: "btn btn-sm btn-outline-secondary desk-ai-btn", id: "deskAiBtn", disabled: true }, el("i", { class: "bi bi-stars me-1", "aria-hidden": "true" }), "AI 摘要"));
+        wrap.append(el("button", { type: "button", class: "btn btn-sm btn-outline-secondary desk-ai-btn", id: "deskAiBtn", disabled: true }, el("i", { class: "bi bi-stars me-1", "aria-hidden": "true" }), aiLabel(item)));
       }
       return wrap;
     }
@@ -170,7 +177,7 @@
         el("i", { class: "bi bi-arrow-repeat me-1", "aria-hidden": "true" }), "重新產生"));
     } else {
       row.append(el("button", { type: "button", class: "btn btn-sm btn-primary desk-ai-btn", id: "deskAiBtn", onclick: () => generate(item, false) },
-        el("i", { class: "bi bi-stars me-1", "aria-hidden": "true" }), "AI 摘要"));
+        el("i", { class: "bi bi-stars me-1", "aria-hidden": "true" }), aiLabel(item)));
     }
     row.append(el("span", { class: "desk-ai-model", text: `${def.label}${model ? "／" + model : ""}` }));
     row.append(el("button", { type: "button", class: "btn btn-link btn-sm desk-ai-gear", id: "deskAiSetup", "aria-label": "AI 摘要設定", onclick: () => window.openAiSettings() },
@@ -180,8 +187,9 @@
   }
 
   function buildSummaryCard(s) {
-    const card = el("section", { class: "desk-ai-card", "aria-label": "AI 摘要" });
-    card.append(el("h4", { class: "desk-ai-title" }, el("i", { class: "bi bi-stars me-1", "aria-hidden": "true" }), "AI 摘要"));
+    const label = s.mode === "explain" ? "AI 解說" : "AI 摘要";
+    const card = el("section", { class: "desk-ai-card", "aria-label": label });
+    card.append(el("h4", { class: "desk-ai-title" }, el("i", { class: "bi bi-stars me-1", "aria-hidden": "true" }), label));
     card.append(el("p", { class: "desk-ai-text", text: s.text }));
     if (Array.isArray(s.points) && s.points.length) {
       const ul = el("ul", { class: "desk-ai-points" });
@@ -390,7 +398,73 @@
     return card;
   }
 
-  window.AiSummary = { mount };
+  // ---------- ACG 區的「AI 解說」（不是書籤：POST /api/ai/explain，結果不存伺服器，這頁記在記憶體） ----------
+  const explainCache = new Map(); // "kind|title" → aiSummary
+  let explainModal = null;
+
+  function ensureExplainModal() {
+    if (explainModal && explainModal.isConnected) return explainModal;
+    explainModal = el("div", { class: "modal fade", id: "aiExplainModal", tabindex: "-1", "aria-labelledby": "aiExplainTitle", "aria-hidden": "true" },
+      el("div", { class: "modal-dialog modal-dialog-centered modal-dialog-scrollable" },
+        el("div", { class: "modal-content" },
+          el("div", { class: "modal-header" },
+            el("h5", { class: "modal-title text-truncate", id: "aiExplainTitle" }, "AI 解說"),
+            el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "關閉" })),
+          el("div", { class: "modal-body", id: "aiExplainBody" }))));
+    document.body.append(explainModal);
+    return explainModal;
+  }
+
+  async function explain(info) {
+    const kind = info && info.kind;
+    const title = String((info && info.title) || "").trim();
+    if (!title || !["anime", "manga", "video"].includes(kind)) return;
+    const modal = ensureExplainModal();
+    const body = modal.querySelector("#aiExplainBody");
+    modal.querySelector("#aiExplainTitle").textContent = `AI 解說：${title}`;
+    bootstrap.Modal.getOrCreateInstance(modal).show();
+
+    const key = `${kind}|${title}`;
+    const showCard = (s, withRegen) => {
+      const nodes = [buildSummaryCard(s)];
+      if (withRegen) {
+        nodes.push(el("button", { type: "button", class: "btn btn-sm btn-outline-secondary mt-2", onclick: () => { explainCache.delete(key); explain(info); } },
+          el("i", { class: "bi bi-arrow-repeat me-1", "aria-hidden": "true" }), "重新產生"));
+      }
+      body.replaceChildren(...nodes);
+    };
+    if (explainCache.has(key)) return showCard(explainCache.get(key), true);
+
+    body.replaceChildren(el("p", { class: "text-muted", text: "讀取 AI 設定中…" }));
+    await loadStatus(true);
+    if (!status) return body.replaceChildren(note("無法讀取 AI 設定，請稍後再試。", "desk-ai-error"));
+    if (status.loginRequired) return body.replaceChildren(note("登入後可設定自己的 AI 金鑰，用 AI 解說作品。"));
+    if (!status.enabled) return body.replaceChildren(note(status.reason === "no-secret" ? "站長尚未開啟 AI 摘要。" : "這個站台沒有開放任何 AI 供應商。"));
+    const def = usableDefault();
+    if (!def) {
+      return body.replaceChildren(
+        note("設定自己的 API key 後，就能用 AI 解說作品。"),
+        el("button", { type: "button", class: "btn btn-sm btn-primary", onclick: () => { bootstrap.Modal.getOrCreateInstance(modal).hide(); window.openAiSettings(); } },
+          el("i", { class: "bi bi-key me-1", "aria-hidden": "true" }), "設定 AI 金鑰"));
+    }
+    body.replaceChildren(
+      el("p", { class: "desk-ai-note", role: "status", "aria-live": "polite" },
+        el("span", { class: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }),
+        `${def.label}${def.model ? "／" + def.model : ""} 正在解說，可能需要 10～60 秒…`));
+    try {
+      const r = await api("/api/ai/explain", "POST", { kind, title, desc: String(info.desc || "").slice(0, 3000) });
+      if (r.data && r.data.ok && r.data.aiSummary) {
+        explainCache.set(key, r.data.aiSummary);
+        if (modal.querySelector("#aiExplainTitle").textContent === `AI 解說：${title}`) showCard(r.data.aiSummary, true);
+      } else {
+        body.replaceChildren(note((r.data && r.data.error) || "AI 解說失敗，請稍後再試", "desk-ai-error"));
+      }
+    } catch (_) {
+      body.replaceChildren(note("連不上伺服器，請稍後再試", "desk-ai-error"));
+    }
+  }
+
+  window.AiSummary = { mount, explain };
   // 提早載入一次狀態，讓閱覽檯第一次選書時就能直接畫出正確的按鈕
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => loadStatus());
   else loadStatus();

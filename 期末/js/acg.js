@@ -304,6 +304,9 @@
                             <button class="btn btn-outline-light px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-url="${escapeHtml(bgmUrl)}" data-cover="${escapeHtml(cover)}" onclick="collectBangumiFromElement(this)">
                                 <i class="bi bi-bookmark-plus"></i> 收藏至圖書館
                             </button>
+                            <button class="btn btn-outline-warning px-3 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-desc="${escapeHtml(anime.summary || "")}" onclick="window.AiSummary && AiSummary.explain({ kind: 'anime', title: this.dataset.title, desc: this.dataset.desc })" title="用 AI 解說這部動畫在講什麼">
+                                <i class="bi bi-stars"></i> AI 解說
+                            </button>
                         </div>
                     </div>
                 </div>

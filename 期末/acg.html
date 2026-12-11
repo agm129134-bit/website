@@ -1187,6 +1187,9 @@
                                 <i class="bi bi-search"></i>
                             </button>
                         </div>
+                        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-2 flex-shrink-0" onclick="var t = window.currentAnimeTitle || document.getElementById('animePlayerTitle').textContent; if (window.AiSummary &amp;&amp; t &amp;&amp; t !== '動漫劇院播放器') AiSummary.explain({ kind: 'anime', title: t })" title="用 AI 解說這部動畫在講什麼">
+                            <i class="bi bi-stars"></i> <span class="d-none d-md-inline">AI 解說</span>
+                        </button>
                         <button type="button" class="btn btn-sm btn-outline-secondary px-2 flex-shrink-0" id="danmakuToggleBtn" title="切換彈幕開關">
                             <i class="bi bi-chat-square-dots text-muted"></i> <span class="d-none d-md-inline" id="danmakuToggleBtnText">彈幕: 關</span>
                         </button>
@@ -1715,7 +1718,10 @@
                                 <span class="badge bg-secondary border border-secondary text-white" id="mangaSelectedChapterCount">共 0 話</span>
                             </div>
                         </div>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="backToMangaSearchResults()"><i class="bi bi-arrow-left"></i> 重選作品</button>
+                        <div class="d-flex flex-column gap-2 flex-shrink-0">
+                            <button class="btn btn-sm btn-outline-warning" onclick="window.AiSummary && AiSummary.explain({ kind: 'manga', title: document.getElementById('mangaSelectedTitle').textContent, desc: '作者：' + document.getElementById('mangaSelectedAuthor').textContent })" title="用 AI 解說這部漫畫在講什麼"><i class="bi bi-stars"></i> AI 解說</button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="backToMangaSearchResults()"><i class="bi bi-arrow-left"></i> 重選作品</button>
+                        </div>
                     </div>
 
                     <!-- 搜尋結果卡片清單 / 章節選集容器 -->
@@ -2141,7 +2147,7 @@
     <!-- 階段 1：繼續閱讀資料（getRecentReading，ACG 頁的 Ctrl+K 也用）與 Ctrl+K 全站搜尋 -->
     <script src="js/continue-reading.js?v=20261211_pick"></script>
     <script src="js/reading-desk.js?v=20261211_pick2"></script>
-    <script src="js/ai-summary.js?v=20261210_p3b"></script>
+    <script src="js/ai-summary.js?v=20261211_explain"></script>
     <script src="js/three-stage.js?v=20261210_p3c"></script>
     <script src="js/three-book.js?v=20261210_p3c"></script>
     <script src="js/three-tower.js?v=20261211_kinds"></script>
@@ -2163,7 +2169,7 @@
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
     <script src="js/site-viewer.js?v=20261210_p6"></script>
     <!-- ACG Dedicated Module JS -->
-    <script src="js/acg.js?v=20261210_p1"></script>
+    <script src="js/acg.js?v=20261211_explain"></script>
     <!-- 使用者自訂來源規則 (動畫 Kazumi 規則 / 漫畫 XPath 規則 / 搜尋跳轉) -->
     <script src="js/custom-rules.js?v=20261211_api"></script>
 
