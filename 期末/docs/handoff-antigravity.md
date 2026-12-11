@@ -14,13 +14,13 @@ main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建�
 - 8095 Docker 的資料在 volume，從 `D:\網頁圖書館\website\期末` 執行 `docker compose up -d --build` 會接回同一個容器與資料。
 
 **2026-12-11 最新狀態（Claude）**：
-- 階段 6 待修清單第 1～14 項（Antigravity）、第 18～25 項（Claude）已完成並合併 main，8095 已重建；**第 15、16、17 項尚未處理**（見 `docs/phase0-spec.md` 第七輪）。
+- 階段 6 待修清單第 1～40 項已全部完成並合併 main（見 `docs/phase0-spec.md` 第七輪）。
 - README 與規格書已改成最終版：`docs/rebuild-spec.md`（技術棧、目錄、資料模型、API、三站台部署、安全第 14 條、里程碑 M10）、各 `docs/phaseN-spec.md` 開頭補了「最終狀態」。
 - 公開部署倉庫 `web-library` 已同步到 main `e412190`（部署倉庫 `190f91b`）。主倉庫之後有改動，要在 `期末` 執行 `node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push` 才會同步（先不加 `--push` 檢查 diff）。
 - 「部署時可設定站長帳號」與自架 Docker 說明已完成（2026-12-11，`docs/phase5-spec.md` 4.1：`.env.example` 的 `OWNER_USER`、`scripts/setup-env.js`、`/api/site-info` 的 `ownerConfigured`、使用者選單提示、部署倉庫 README）。
 - **Render 已部署（2026-12-11）**：https://web-library-qufr.onrender.com ，GitHub 自動部署（同步腳本 push 部署倉庫後 Render 會自己更新）。流程不變：在主倉庫改，改完跑同步腳本。
 - UptimeRobot 已建立（2026-12-11）：HTTP 監控 `https://web-library-qufr.onrender.com/api/health`，每 5 分鐘，掛掉寄 Email。
-- 待修清單第 1～27 項全部完成（2026-12-11）。
+- 待修清單第 1～40 項全部完成（2026-12-12；第 30～40 項：iPhone 播放器版面、ACG／漫畫 AI 解說、空書架導覽、移除多餘的 localStorage.currentUser、展示站提示條、站務公告與推播、篡改猴 1.13.0 Esc 與預覽圖、公開書架說明、回報標題自動長高、觀看紀錄封面）。之後每次加功能或修 bug，在 `announcements.json` 加一筆站務公告（使用者說不用發的就不加）。
 - 剩下：使用者自己測登入／AI／手機推播。
 - 暫緩（使用者說先不用）：小說閱讀視窗、3D 動畫盒、ACG 觀看紀錄也加「AI 解說」（目前有的：書架動畫／漫畫／影片書籤、ACG 輪播、動畫播放視窗、漫畫選定作品區）。
 
