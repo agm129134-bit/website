@@ -834,12 +834,13 @@ async function handleKazumiRoute(req, res) {
                 // 把 Bangumi 原始資料挑出前端需要的欄位並補預設值（沒簡介就顯示「暫無簡介」，評分取到小數第 1 位）。
                 const results = list.map(item => ({
                     id: item.id,
-                    title: item.name || '',
-                    title_cn: item.name_cn || item.name || '',
+                    // Bangumi 文字帶 HTML 實體（&amp; 等），先還原（第 29 項）
+                    title: decodeEntities(item.name),
+                    title_cn: decodeEntities(item.name_cn || item.name),
                     cover: (item.images && (item.images.common || item.images.medium || item.images.large)) || '',
                     rating: (item.rating && item.rating.score) ? Number(item.rating.score.toFixed(1)) : 0,
                     eps: item.eps || 0,
-                    summary: item.summary || '暫無簡介。'
+                    summary: decodeEntities(item.summary) || '暫無簡介。'
                 }));
 
                 return sendJson(res, 200, {

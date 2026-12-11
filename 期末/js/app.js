@@ -15,6 +15,19 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
+// 還原 Bangumi API 文字裡的 HTML 實體（待修清單第 29 項）。
+// Bangumi 回傳的標題、簡介本身就帶實體，例如「威尔什&amp;榭达」；不還原的話再經過 escapeHtml 就會顯示成「&amp;」。
+// 用 <textarea> 解析：textarea 的內容只當純文字，不會建立元素或執行程式；還原後顯示時照常 escapeHtml。
+const _bgmEntityDecoder = document.createElement("textarea");
+function decodeBgmText(s) {
+  if (s == null) return "";
+  s = String(s);
+  if (s.indexOf("&") === -1) return s;
+  _bgmEntityDecoder.innerHTML = s;
+  return _bgmEntityDecoder.value;
+}
+window.decodeBgmText = decodeBgmText;
+
 // 產生可安全放進 onclick="fn(...)" 的 JS 字串參數。
 // 注意：onclick="f(${jsArg(x)})" 是錯的——瀏覽器解析屬性時會把 &#039; 還原成 '，字串就被截斷甚至執行注入的程式。
 // 正確做法：JSON.stringify 產生合法的 JS 字串字面值（含引號），再 escapeHtml 讓它能安全放在 HTML 屬性裡。
@@ -11844,7 +11857,7 @@ function renderCalendarDayAnime(dayId) {
   dayData.items.forEach((anime) => {
     const col = document.createElement("div");
     col.className = "col-6 col-md-4 col-lg-3 col-xl-2";
-    const title = anime.name_cn || anime.name;
+    const title = decodeBgmText(anime.name_cn || anime.name);
 
     let cover =
       anime.images?.large ||
@@ -12071,8 +12084,8 @@ window.triggerBangumiUserSync = async function (mode = "import") {
       const subjectId = item.subject_id || subject.id;
       const isBook = item.requestedSubjectType === 1 || subject.type === 1;
 
-      const title =
-        subject.name_cn || subject.name || `Bangumi 作品 #${subjectId}`;
+      const title = decodeBgmText(
+        subject.name_cn || subject.name || `Bangumi 作品 #${subjectId}`);
       const bgmUrl = `https://bgm.tv/subject/${subjectId}`;
 
       let cover =
@@ -12146,8 +12159,8 @@ window.triggerBangumiUserSync = async function (mode = "import") {
         }
 
         const desc = isBook
-          ? `Bangumi 書籍進度：[${currentEp}/${totalEps} 卷/話] ${scoreStr} · ${subject.short_summary || ""}`.trim()
-          : `Bangumi 追番進度：[${currentEp}/${totalEps} 集] ${scoreStr} · ${subject.short_summary || ""}`.trim();
+          ? `Bangumi 書籍進度：[${currentEp}/${totalEps} 卷/話] ${scoreStr} · ${decodeBgmText(subject.short_summary)}`.trim()
+          : `Bangumi 追番進度：[${currentEp}/${totalEps} 集] ${scoreStr} · ${decodeBgmText(subject.short_summary)}`.trim();
         existing.cover = cover;
         existing.desc = desc;
         existing.category = category;
@@ -12167,8 +12180,8 @@ window.triggerBangumiUserSync = async function (mode = "import") {
         updatedCount++;
       } else {
         const desc = isBook
-          ? `Bangumi 書籍進度：[${currentEp}/${totalEps} 卷/話] ${scoreStr} · ${subject.short_summary || ""}`.trim()
-          : `Bangumi 追番進度：[${currentEp}/${totalEps} 集] ${scoreStr} · ${subject.short_summary || ""}`.trim();
+          ? `Bangumi 書籍進度：[${currentEp}/${totalEps} 卷/話] ${scoreStr} · ${decodeBgmText(subject.short_summary)}`.trim()
+          : `Bangumi 追番進度：[${currentEp}/${totalEps} 集] ${scoreStr} · ${decodeBgmText(subject.short_summary)}`.trim();
 
         const newBookmark = {
           id:
@@ -13329,7 +13342,7 @@ window.fetchBangumiSubjectStatus = async function (title, typeId = 2) {
 
       if (picked) {
         subjectId = String(picked.id);
-        subjectTitle = picked.name_cn || picked.name || rawTitle;
+        subjectTitle = decodeBgmText(picked.name_cn || picked.name || rawTitle);
       }
     }
 

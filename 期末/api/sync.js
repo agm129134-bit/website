@@ -39,6 +39,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { safeFetchText } = require('./safe-fetch');
+const { decodeHtmlEntities } = require('./xpath-lite'); // Bangumi 文字的 HTML 實體還原（第 29 項）
 // 書籤匯入解析與共用欄位清理工具（階段 1：A3、A6）
 const { sanitizeBookmarkItem, mergeSingleBookmarkUpdate, processBookmarkImport } = require('./bookmarks-import');
 // 從 db.js 取得五個資料表（accountsDb 等）與密碼雜湊 / 驗證工具。
@@ -670,8 +671,9 @@ function groupBangumiWishItems(rawItems) {
         const image = /^https?:\/\//i.test(rawImage) ? rawImage : '';
         byYear.get(yearKey).items.push({
             id,
-            name: String(subj.name || '').trim().slice(0, 200),
-            nameCn: String(subj.name_cn || '').trim().slice(0, 200),
+            // Bangumi 文字帶 HTML 實體（&amp; 等），先還原（第 29 項）
+            name: decodeHtmlEntities(subj.name).trim().slice(0, 200),
+            nameCn: decodeHtmlEntities(subj.name_cn).trim().slice(0, 200),
             date: rawDate.slice(0, 20),
             image,
             score: typeof subj.score === 'number' ? subj.score : null

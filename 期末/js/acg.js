@@ -262,7 +262,10 @@
 
         // 每部動畫產生一個小圓點 (indicator) 與一張投影片 (carousel-item)
         displayItems.forEach((anime, idx) => {
-            const title = anime.name_cn || anime.name;
+            // Bangumi 文字帶 HTML 實體（&amp; 等），先還原再跳脫（第 29 項；decodeBgmText 在 js/app.js）
+            const dec = window.decodeBgmText || ((s) => s || "");
+            const title = dec(anime.name_cn || anime.name);
+            const summary = dec(anime.summary);
             // 封面圖依序找 large -> common -> medium，都沒有就用預設圖
             let cover = anime.images?.large || anime.images?.common || anime.images?.medium || "https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1000&q=80";
             // 把 http 換成 https，避免 https 頁面載入 http 圖片被瀏覽器擋（混合內容）
@@ -295,7 +298,7 @@
                         <span class="badge bg-warning text-dark mb-2">${score}</span>
                         <h2 class="fw-bold mb-2 text-white">${escapeHtml(title)}</h2>
                         <p class="text-white-50 small mb-4 text-truncate-2" style="max-width: 600px;">
-                            ${escapeHtml(anime.summary || "暫無番劇詳細簡介，今日火熱放送中。")}
+                            ${escapeHtml(summary || "暫無番劇詳細簡介，今日火熱放送中。")}
                         </p>
                         <div class="d-flex gap-2">
                             <button class="btn btn-danger px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" onclick="openKazumiFromElement(this)">
@@ -304,7 +307,7 @@
                             <button class="btn btn-outline-light px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-url="${escapeHtml(bgmUrl)}" data-cover="${escapeHtml(cover)}" onclick="collectBangumiFromElement(this)">
                                 <i class="bi bi-bookmark-plus"></i> 收藏至圖書館
                             </button>
-                            <button class="btn btn-outline-warning px-3 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-desc="${escapeHtml(anime.summary || "")}" onclick="window.AiSummary && AiSummary.explain({ kind: 'anime', title: this.dataset.title, desc: this.dataset.desc })" title="用 AI 解說這部動畫在講什麼">
+                            <button class="btn btn-outline-warning px-3 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-desc="${escapeHtml(summary)}" onclick="window.AiSummary && AiSummary.explain({ kind: 'anime', title: this.dataset.title, desc: this.dataset.desc })" title="用 AI 解說這部動畫在講什麼">
                                 <i class="bi bi-stars"></i> AI 解說
                             </button>
                         </div>
