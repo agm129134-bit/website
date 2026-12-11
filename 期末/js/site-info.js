@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------
 // 以前 app.js（站長提示）、shelves.js、learn.js（分享連結）、feedback.js（回報問題）各自 fetch 一次，
 // 主頁一開就打三次同一支 API；2026-12-11 合併成這一份，整頁只打一次、結果大家共用。
-//   window.WLSiteInfo.get()             → Promise<{ ok, publicBaseUrl, ownerConfigured, repoUrl }>（失敗回 {}）
+//   window.WLSiteInfo.get()             → Promise<{ ok, publicBaseUrl, ownerConfigured, repoUrl, ephemeral, siteNotice }>（失敗回 {}）
 //   window.WLSiteInfo.isLocalHostname(h) → 是不是本機／區網網址（分享連結別人打不開）
 // 要在用到它的 js 之前載入（index／acg／learn／shelf 都有）。
 // ================================================================

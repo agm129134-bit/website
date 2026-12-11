@@ -4,8 +4,8 @@
 //   2. 首頁「新書到館」時間軸（#arrivalsSection，data-section-id="arrivals"）
 //   3. 訂閱資料夾與訂閱項目管理視窗（#subscriptionsModal，動態建立 Bootstrap Modal）
 // 安全：所有遠端與使用者資料一律用 textContent 填入，不拼未跳脫的 innerHTML；
-//       訪客不呼叫伺服器 API，僅顯示登入提示。
-// 對外介面：window.NotificationsCenter = { init, refresh, openModal, closePopover, getUnreadCount }
+//       訪客不呼叫需登入的伺服器 API，但會讀取公開的 GET /api/announcements 站務公告。
+// 對外介面：window.NotificationsCenter = { init, refresh, openModal, closePopover, openAnnouncements, getUnreadCount }
 //           window.openSubscriptionsModal()
 (function () {
   "use strict";
@@ -13,13 +13,22 @@
   const POLL_INTERVAL_MS = 5 * 60 * 1000;
   const VISIBILITY_MIN_GAP_MS = 60 * 1000;
   const COLLAPSED_LIMIT = 8;
+  const ANNOUNCEMENT_READ_KEY = "wl_announcements_read_v1";
+  const ANNOUNCEMENT_READ_MAX = 200;
 
   const TYPE_META = {
     all: { label: "全部", icon: "bi-grid", badge: "全部" },
+    announcement: { label: "站務", icon: "bi-megaphone", badge: "站務" },
     website: { label: "網站", icon: "bi-globe2", badge: "網站" },
     anime: { label: "動畫", icon: "bi-tv", badge: "動畫" },
     manga: { label: "漫畫", icon: "bi-book", badge: "漫畫" },
     novel: { label: "小說", icon: "bi-journal-text", badge: "小說" },
+  };
+
+  const ANNOUNCEMENT_KIND_LABEL = {
+    feature: "新功能",
+    fix: "修正",
+    deploy: "部署",
   };
 
   const SOURCE_ICON = {
@@ -45,10 +54,13 @@
   ];
 
   const state = {
-    unreadCount: 0,
-    notifications: [],
+    serverUnreadCount: 0,
+    serverNotifications: [],
+    announcements: [],
     totalNotifications: 0,
     activeType: "all",
+    popoverFilter: "all", // "all" | "announcement"
+    expandedAnnouncementIds: new Set(),
     expanded: false,
     folders: [],
     items: [],
@@ -62,6 +74,57 @@
     pollTimer: 0,
     popoverOpen: false,
   };
+
+  // ---------- 站務公告本機已讀狀態（登入者與訪客一律存 localStorage，上限 200 筆） ----------
+  function readAnnouncementReadIds() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ANNOUNCEMENT_READ_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string" && x) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeAnnouncementReadIds(ids) {
+    try {
+      const unique = [];
+      const seen = new Set();
+      for (let i = ids.length - 1; i >= 0; i--) {
+        const id = String(ids[i] || "");
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        unique.unshift(id);
+        if (unique.length >= ANNOUNCEMENT_READ_MAX) break;
+      }
+      localStorage.setItem(ANNOUNCEMENT_READ_KEY, JSON.stringify(unique));
+    } catch (e) {}
+  }
+
+  function getAnnouncementUnreadCount() {
+    return (state.announcements || []).filter((a) => !a.read).length;
+  }
+
+  function getTotalUnreadCount() {
+    return (isLoggedIn() ? state.serverUnreadCount : 0) + getAnnouncementUnreadCount();
+  }
+
+  function getMergedNotifications() {
+    const anns = state.announcements || [];
+    const subs = isLoggedIn() ? (state.serverNotifications || []) : [];
+    const all = anns.concat(subs);
+    all.sort((a, b) => {
+      if (Boolean(a.isSiteNotice) !== Boolean(b.isSiteNotice)) return a.isSiteNotice ? -1 : 1;
+      const ta = Date.parse(a.createdAt || "") || 0;
+      const tb = Date.parse(b.createdAt || "") || 0;
+      return tb - ta;
+    });
+    return all;
+  }
+
+  function formatItemTime(item) {
+    if (item && item.isAnnouncement && item.date) return item.date;
+    return formatRelativeTime(item && item.createdAt);
+  }
 
   // ---------- 輔助函式 ----------
   function readUser() {
@@ -152,7 +215,7 @@
   // ---------- 徽章與輪詢 ----------
   function updateBadgeUI() {
     const badges = document.querySelectorAll("#notifUnreadBadge, [data-notif-badge]");
-    const count = isLoggedIn() ? state.unreadCount : 0;
+    const count = getTotalUnreadCount();
     badges.forEach((b) => {
       if (count > 0) {
         b.textContent = count > 99 ? "99+" : String(count);
@@ -168,9 +231,72 @@
     }
   }
 
+  async function loadAnnouncements() {
+    try {
+      const res = await fetch("/api/announcements");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok || !Array.isArray(data.items)) return;
+      const readSet = new Set(readAnnouncementReadIds());
+      state.announcements = data.items
+        .filter((a) => a && typeof a.id === "string" && a.id)
+        .map((a) => {
+          const kindLabel = ANNOUNCEMENT_KIND_LABEL[a.type] || "";
+          const dateStr = String(a.date || "").trim();
+          const isSiteNotice = String(a.id).startsWith("site-notice-");
+          return {
+            id: a.id,
+            type: "announcement",
+            announcementType: a.type || "feature",
+            sourceName: kindLabel ? `站務・${kindLabel}` : "站務",
+            title: String(a.title || ""),
+            subtitle: String(a.body || ""),
+            date: dateStr,
+            createdAt: dateStr ? `${dateStr}T12:00:00` : "",
+            isSiteNotice,
+            isAnnouncement: true,
+            read: readSet.has(a.id),
+          };
+        });
+      updateBadgeUI();
+      renderArrivalsSection();
+      if (state.popoverOpen) renderPopoverBody();
+    } catch (e) {
+      // 忽略暫時性網路錯誤
+    }
+  }
+
+  function markAnnouncementRead(id) {
+    if (!id) return;
+    const item = state.announcements.find((a) => a.id === id);
+    if (!item || item.read) return;
+    item.read = true;
+    const ids = readAnnouncementReadIds();
+    ids.push(id);
+    writeAnnouncementReadIds(ids);
+    updateBadgeUI();
+    renderArrivalsSection();
+    if (state.popoverOpen) renderPopoverBody();
+  }
+
+  function markAllAnnouncementsRead(silent) {
+    const unread = state.announcements.filter((a) => !a.read);
+    if (!unread.length) return false;
+    const ids = readAnnouncementReadIds();
+    unread.forEach((a) => {
+      a.read = true;
+      ids.push(a.id);
+    });
+    writeAnnouncementReadIds(ids);
+    updateBadgeUI();
+    renderArrivalsSection();
+    if (state.popoverOpen) renderPopoverBody();
+    if (!silent) toast("已將站務公告標記為已讀", "bi-check2-all text-success");
+    return true;
+  }
+
   async function pollUnreadCount() {
     if (!isLoggedIn()) {
-      state.unreadCount = 0;
+      state.serverUnreadCount = 0;
       updateBadgeUI();
       return;
     }
@@ -178,7 +304,7 @@
     try {
       const { res, data } = await apiFetch("/api/notifications/unread-count");
       if (res.ok && data && data.ok) {
-        state.unreadCount = Number(data.unreadCount) || 0;
+        state.serverUnreadCount = Number(data.unreadCount) || 0;
         updateBadgeUI();
       }
     } catch (e) {
@@ -188,8 +314,8 @@
 
   async function loadNotifications() {
     if (!isLoggedIn()) {
-      state.notifications = [];
-      state.unreadCount = 0;
+      state.serverNotifications = [];
+      state.serverUnreadCount = 0;
       state.totalNotifications = 0;
       updateBadgeUI();
       renderArrivalsSection();
@@ -198,9 +324,9 @@
     try {
       const { res, data } = await apiFetch("/api/notifications?limit=100");
       if (res.ok && data && data.ok) {
-        state.notifications = Array.isArray(data.items) ? data.items : [];
-        state.unreadCount = Number(data.unreadCount) || 0;
-        state.totalNotifications = Number(data.total) || state.notifications.length;
+        state.serverNotifications = Array.isArray(data.items) ? data.items : [];
+        state.serverUnreadCount = Number(data.unreadCount) || 0;
+        state.totalNotifications = Number(data.total) || state.serverNotifications.length;
         updateBadgeUI();
         renderArrivalsSection();
         if (state.popoverOpen) renderPopoverBody();
@@ -234,11 +360,16 @@
   }
 
   async function markRead(id) {
-    if (!isLoggedIn() || !id) return;
-    const local = state.notifications.find((n) => n.id === id);
+    if (!id) return;
+    if (state.announcements.some((a) => a.id === id)) {
+      markAnnouncementRead(id);
+      return;
+    }
+    if (!isLoggedIn()) return;
+    const local = state.serverNotifications.find((n) => n.id === id);
     if (local && !local.read) {
       local.read = true;
-      state.unreadCount = Math.max(0, state.unreadCount - 1);
+      state.serverUnreadCount = Math.max(0, state.serverUnreadCount - 1);
       updateBadgeUI();
       renderArrivalsSection();
       if (state.popoverOpen) renderPopoverBody();
@@ -250,14 +381,22 @@
         body: JSON.stringify({ id }),
       });
       if (res.ok && data && data.ok) {
-        state.unreadCount = Number(data.unreadCount) || 0;
+        state.serverUnreadCount = Number(data.unreadCount) || 0;
         updateBadgeUI();
       }
     } catch (e) {}
   }
 
   async function markAllRead(typeFilter) {
-    if (!isLoggedIn()) return;
+    if (typeFilter === "announcement") {
+      markAllAnnouncementsRead(false);
+      return;
+    }
+    const markedAnn = typeFilter === "all" ? markAllAnnouncementsRead(true) : false;
+    if (!isLoggedIn()) {
+      if (markedAnn) toast("已標記為已讀", "bi-check2-all text-success");
+      return;
+    }
     const payload = { all: true };
     if (typeFilter && typeFilter !== "all") payload.type = typeFilter;
     try {
@@ -267,10 +406,10 @@
         body: JSON.stringify(payload),
       });
       if (res.ok && data && data.ok) {
-        state.notifications.forEach((n) => {
+        state.serverNotifications.forEach((n) => {
           if (!payload.type || n.type === payload.type) n.read = true;
         });
-        state.unreadCount = Number(data.unreadCount) || 0;
+        state.serverUnreadCount = Number(data.unreadCount) || 0;
         updateBadgeUI();
         renderArrivalsSection();
         if (state.popoverOpen) renderPopoverBody();
@@ -288,8 +427,8 @@
         method: "DELETE",
       });
       if (res.ok && data && data.ok) {
-        state.notifications = state.notifications.filter((n) => n.id !== id);
-        state.unreadCount = Number(data.unreadCount) || 0;
+        state.serverNotifications = state.serverNotifications.filter((n) => n.id !== id);
+        state.serverUnreadCount = Number(data.unreadCount) || 0;
         updateBadgeUI();
         renderArrivalsSection();
         if (state.popoverOpen) renderPopoverBody();
@@ -343,15 +482,25 @@
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-label", "站內通知");
     pop.hidden = true;
+    // 浮層內點擊（含切頁籤、展開公告觸發重繪後舊按鈕脫離 DOM）不冒泡到 document，避免誤觸外部點擊關閉
+    pop.addEventListener("click", (e) => e.stopPropagation());
     document.body.appendChild(pop);
     return pop;
   }
 
   function positionPopover(pop, btn) {
-    if (!pop || !btn) return;
-    const rect = btn.getBoundingClientRect();
+    if (!pop) return;
     const popW = Math.min(360, window.innerWidth - 16);
     pop.style.width = `${popW}px`;
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      // 手機版導覽列折疊時（如點推播 ?push=announcements 自動開啟）：改置中顯示於導覽列下方
+      const nav = document.querySelector("nav.navbar");
+      const navBottom = nav ? nav.getBoundingClientRect().bottom : 56;
+      pop.style.left = `${Math.max(8, Math.round((window.innerWidth - popW) / 2))}px`;
+      pop.style.top = `${Math.min(window.innerHeight - 120, Math.round(navBottom + 8))}px`;
+      return;
+    }
     const left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.right - popW));
     const top = Math.min(window.innerHeight - 120, rect.bottom + 8);
     pop.style.left = `${left}px`;
@@ -373,19 +522,23 @@
     const pop = ensurePopover();
     pop.textContent = "";
 
+    const totalUnread = getTotalUnreadCount();
+    const annUnread = getAnnouncementUnreadCount();
+    const activeUnread = state.popoverFilter === "announcement" ? annUnread : totalUnread;
+
     const header = el("div", "notif-popover-header");
     const titleWrap = el("div", "d-flex align-items-center gap-2");
     const icon = el("i", "bi bi-bell-fill");
     icon.setAttribute("aria-hidden", "true");
     titleWrap.appendChild(icon);
     titleWrap.appendChild(el("span", "fw-semibold", "站內通知"));
-    if (isLoggedIn() && state.unreadCount > 0) {
-      titleWrap.appendChild(el("span", "badge rounded-pill notif-count-pill", `${state.unreadCount} 未讀`));
+    if (totalUnread > 0) {
+      titleWrap.appendChild(el("span", "badge rounded-pill notif-count-pill", `${totalUnread} 未讀`));
     }
     header.appendChild(titleWrap);
 
+    const actions = el("div", "d-flex align-items-center gap-1");
     if (isLoggedIn()) {
-      const actions = el("div", "d-flex align-items-center gap-1");
       const checkBtn = el("button", "btn btn-sm notif-ghost-btn");
       checkBtn.type = "button";
       checkBtn.title = "立即檢查更新";
@@ -393,35 +546,70 @@
       checkBtn.appendChild(el("i", state.checking ? "bi bi-arrow-repeat notif-spin" : "bi bi-arrow-clockwise"));
       checkBtn.addEventListener("click", () => triggerCheckNow());
       actions.appendChild(checkBtn);
-
-      const readAllBtn = el("button", "btn btn-sm notif-ghost-btn", "全部已讀");
-      readAllBtn.type = "button";
-      readAllBtn.disabled = state.unreadCount === 0;
-      readAllBtn.addEventListener("click", () => markAllRead("all"));
-      actions.appendChild(readAllBtn);
-      header.appendChild(actions);
     }
+
+    const readAllBtn = el("button", "btn btn-sm notif-ghost-btn", "全部已讀");
+    readAllBtn.type = "button";
+    readAllBtn.disabled = activeUnread === 0;
+    readAllBtn.addEventListener("click", () => markAllRead(state.popoverFilter));
+    actions.appendChild(readAllBtn);
+    header.appendChild(actions);
     pop.appendChild(header);
 
+    // 浮層分類頁籤：全部／站務（訪客與登入者皆可切換看站務公告）
+    const tabs = el("div", "notif-popover-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "通知分類");
+    [
+      { key: "all", label: "全部", icon: "bi-grid", unread: totalUnread },
+      { key: "announcement", label: TYPE_META.announcement.label, icon: TYPE_META.announcement.icon, unread: annUnread },
+    ].forEach((tab) => {
+      const btn = el("button", `notif-pop-tab${state.popoverFilter === tab.key ? " is-active" : ""}`);
+      btn.type = "button";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", state.popoverFilter === tab.key ? "true" : "false");
+      btn.appendChild(el("i", `bi ${tab.icon}`));
+      btn.appendChild(document.createTextNode(tab.label));
+      if (tab.unread > 0) {
+        btn.appendChild(el("span", "notif-pop-tab-badge", tab.unread > 99 ? "99+" : String(tab.unread)));
+      }
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.popoverFilter = tab.key;
+        renderPopoverBody();
+      });
+      tabs.appendChild(btn);
+    });
+    pop.appendChild(tabs);
+
+    const displayItems = state.popoverFilter === "announcement"
+      ? (state.announcements || [])
+      : getMergedNotifications();
+
     const body = el("div", "notif-popover-body");
-    if (!isLoggedIn()) {
-      const box = el("div", "notif-empty-state");
-      box.appendChild(el("i", "bi bi-person-lock fs-3 d-block mb-2"));
-      box.appendChild(el("div", "fw-semibold mb-1", "登入帳號即可使用訂閱與通知"));
-      box.appendChild(el("p", "small text-muted mb-3", "建立訂閱資料夾追蹤網站、動畫、漫畫與小說更新，新書到館即時提醒。"));
-      const loginLink = el("a", "btn btn-sm btn-primary", "前往登入");
-      loginLink.href = "login.html";
-      box.appendChild(loginLink);
-      body.appendChild(box);
-    } else if (!state.notifications.length) {
-      const box = el("div", "notif-empty-state");
-      box.appendChild(el("i", "bi bi-inbox fs-3 d-block mb-2"));
-      box.appendChild(el("div", "small", "目前沒有新書到館通知"));
-      body.appendChild(box);
+    let showedGuestEmptyCard = false;
+    if (!displayItems.length) {
+      if (!isLoggedIn() && state.popoverFilter === "all") {
+        showedGuestEmptyCard = true;
+        const box = el("div", "notif-empty-state");
+        box.appendChild(el("i", "bi bi-person-lock fs-3 d-block mb-2"));
+        box.appendChild(el("div", "fw-semibold mb-1", "登入帳號即可使用訂閱與通知"));
+        box.appendChild(el("p", "small text-muted mb-3", "建立訂閱資料夾追蹤網站、動畫、漫畫與小說更新，新書到館即時提醒。"));
+        const loginLink = el("a", "btn btn-sm btn-primary", "前往登入");
+        loginLink.href = "login.html";
+        box.appendChild(loginLink);
+        body.appendChild(box);
+      } else {
+        const box = el("div", "notif-empty-state");
+        box.appendChild(el("i", state.popoverFilter === "announcement" ? "bi bi-megaphone fs-3 d-block mb-2" : "bi bi-inbox fs-3 d-block mb-2"));
+        box.appendChild(el("div", "small", state.popoverFilter === "announcement" ? "目前沒有站務公告" : "目前沒有新書到館通知"));
+        body.appendChild(box);
+      }
     } else {
       const list = el("div", "notif-popover-list");
-      state.notifications.slice(0, 10).forEach((item) => {
-        const row = el("button", `notif-pop-item${item.read ? "" : " is-unread"}`);
+      displayItems.slice(0, 15).forEach((item) => {
+        const isExpanded = item.isAnnouncement && state.expandedAnnouncementIds.has(item.id);
+        const row = el("button", `notif-pop-item${item.read ? "" : " is-unread"}${isExpanded ? " is-expanded" : ""}`);
         row.type = "button";
         const icWrap = el("span", `notif-source-icon type-${item.type}`);
         icWrap.appendChild(el("i", `bi ${getSourceIconClass(item)}`));
@@ -430,7 +618,7 @@
         const content = el("span", "notif-pop-content");
         const topLine = el("span", "notif-pop-title", item.title);
         const subLine = el("span", "notif-pop-sub", item.subtitle);
-        const metaLine = el("span", "notif-pop-meta", [item.sourceName || TYPE_META[item.type]?.badge, formatRelativeTime(item.createdAt)].filter(Boolean).join(" · "));
+        const metaLine = el("span", "notif-pop-meta", [item.sourceName || TYPE_META[item.type]?.badge, formatItemTime(item)].filter(Boolean).join(" · "));
         content.appendChild(topLine);
         content.appendChild(subLine);
         content.appendChild(metaLine);
@@ -438,7 +626,15 @@
 
         if (!item.read) row.appendChild(el("span", "notif-unread-dot"));
 
-        row.addEventListener("click", () => {
+        row.addEventListener("click", (e) => {
+          if (item.isAnnouncement) {
+            e.stopPropagation();
+            if (state.expandedAnnouncementIds.has(item.id)) state.expandedAnnouncementIds.delete(item.id);
+            else state.expandedAnnouncementIds.add(item.id);
+            markAnnouncementRead(item.id);
+            if (state.popoverOpen) renderPopoverBody();
+            return;
+          }
           markRead(item.id);
           closePopover(false);
           openNotificationTarget(item);
@@ -476,6 +672,13 @@
       if (window.WebPush && typeof window.WebPush.mountPopoverPrompt === "function") {
         window.WebPush.mountPopoverPrompt(pop);
       }
+    } else if (!showedGuestEmptyCard) {
+      const footer = el("div", "notif-popover-footer notif-guest-footer");
+      footer.appendChild(el("span", "small text-muted", "登入可使用訂閱追更與推播"));
+      const loginLink = el("a", "btn btn-sm btn-primary", "前往登入");
+      loginLink.href = "login.html";
+      footer.appendChild(loginLink);
+      pop.appendChild(footer);
     }
   }
 
@@ -504,10 +707,24 @@
     renderPopoverBody();
     pop.hidden = false;
     positionPopover(pop, bell);
-    if (isLoggedIn()) {
-      await loadNotifications();
-      if (state.popoverOpen) positionPopover(pop, bell);
-    }
+    const tasks = [loadAnnouncements()];
+    if (isLoggedIn()) tasks.push(loadNotifications());
+    await Promise.all(tasks);
+    if (state.popoverOpen) positionPopover(pop, bell);
+  }
+
+  // 階段 6 第 35 項：點站務公告推播或網址帶 ?push=announcements 時，直接開啟通知浮層並切到「站務」
+  async function openAnnouncements() {
+    const bell = document.getElementById("notifBellBtn");
+    await loadAnnouncements();
+    if (isLoggedIn()) loadNotifications().catch(() => {});
+    state.popoverFilter = "announcement";
+    const pop = ensurePopover();
+    state.popoverOpen = true;
+    if (bell) bell.setAttribute("aria-expanded", "true");
+    renderPopoverBody();
+    pop.hidden = false;
+    positionPopover(pop, bell);
   }
 
   // ---------- 首頁「新書到館」時間軸 ----------
@@ -528,6 +745,9 @@
     sec.classList.remove("is-empty");
     sec.textContent = "";
 
+    const merged = getMergedNotifications();
+    const totalUnread = getTotalUnreadCount();
+
     // 標頭列
     const head = el("div", "arrivals-head");
     const titleBox = el("div", "arrivals-title-group");
@@ -538,15 +758,15 @@
     h2.appendChild(ic);
     h2.appendChild(document.createTextNode("新書到館"));
     titleBox.appendChild(h2);
-    if (state.unreadCount > 0) {
-      titleBox.appendChild(el("span", "badge rounded-pill notif-count-pill", `${state.unreadCount} 則未讀`));
+    if (totalUnread > 0) {
+      titleBox.appendChild(el("span", "badge rounded-pill notif-count-pill", `${totalUnread} 則未讀`));
     }
     head.appendChild(titleBox);
 
     const toolbar = el("div", "arrivals-actions");
     const readAllBtn = el("button", "btn btn-sm arrivals-btn");
     readAllBtn.type = "button";
-    readAllBtn.disabled = state.unreadCount === 0;
+    readAllBtn.disabled = totalUnread === 0;
     readAllBtn.appendChild(el("i", "bi bi-check2-all me-1"));
     readAllBtn.appendChild(document.createTextNode("全部標為已讀"));
     readAllBtn.addEventListener("click", () => markAllRead(state.activeType));
@@ -574,11 +794,11 @@
     const filterBar = el("div", "arrivals-filters");
     filterBar.setAttribute("role", "tablist");
     filterBar.setAttribute("aria-label", "依類型篩選新書到館");
-    ["all", "website", "anime", "manga", "novel"].forEach((typeKey) => {
+    ["all", "announcement", "website", "anime", "manga", "novel"].forEach((typeKey) => {
       const meta = TYPE_META[typeKey];
       const count = typeKey === "all"
-        ? state.notifications.length
-        : state.notifications.filter((n) => n.type === typeKey).length;
+        ? merged.length
+        : merged.filter((n) => n.type === typeKey).length;
       const btn = el("button", `arrivals-filter-pill${state.activeType === typeKey ? " is-active" : ""}`);
       btn.type = "button";
       btn.setAttribute("role", "tab");
@@ -597,12 +817,12 @@
 
     // 篩選後清單
     const filtered = state.activeType === "all"
-      ? state.notifications
-      : state.notifications.filter((n) => n.type === state.activeType);
+      ? merged
+      : merged.filter((n) => n.type === state.activeType);
 
     if (!filtered.length) {
       const empty = el("div", "arrivals-empty");
-      if (state.loadedSubs && state.items.length === 0) {
+      if (state.activeType !== "announcement" && state.loadedSubs && state.items.length === 0) {
         empty.appendChild(el("span", "", "尚未建立任何訂閱，加入網站 RSS、動畫、漫畫或小說來源即可自動追蹤更新。"));
         const cta = el("button", "btn btn-sm arrivals-btn-accent ms-2", "立即建立訂閱");
         cta.type = "button";
@@ -618,7 +838,8 @@
       const visible = state.expanded ? filtered : filtered.slice(0, COLLAPSED_LIMIT);
       const list = el("div", "arrivals-timeline");
       visible.forEach((item) => {
-        const card = el("div", `arrivals-card${item.read ? "" : " is-unread"}`);
+        const isExpanded = item.isAnnouncement && state.expandedAnnouncementIds.has(item.id);
+        const card = el("div", `arrivals-card${item.read ? "" : " is-unread"}${isExpanded ? " is-expanded" : ""}`);
 
         const mainBtn = el("button", "arrivals-card-main");
         mainBtn.type = "button";
@@ -636,26 +857,35 @@
         mainBtn.appendChild(body);
 
         const right = el("span", "arrivals-card-meta");
-        right.appendChild(el("span", "arrivals-card-time", formatRelativeTime(item.createdAt)));
+        right.appendChild(el("span", "arrivals-card-time", formatItemTime(item)));
         if (!item.read) right.appendChild(el("span", "notif-unread-dot"));
         mainBtn.appendChild(right);
 
         mainBtn.addEventListener("click", () => {
+          if (item.isAnnouncement) {
+            if (state.expandedAnnouncementIds.has(item.id)) state.expandedAnnouncementIds.delete(item.id);
+            else state.expandedAnnouncementIds.add(item.id);
+            markAnnouncementRead(item.id);
+            renderArrivalsSection();
+            return;
+          }
           markRead(item.id);
           openNotificationTarget(item);
         });
         card.appendChild(mainBtn);
 
-        const delBtn = el("button", "arrivals-card-del");
-        delBtn.type = "button";
-        delBtn.title = "移除這則通知";
-        delBtn.setAttribute("aria-label", "移除這則通知");
-        delBtn.appendChild(el("i", "bi bi-x-lg"));
-        delBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          deleteNotification(item.id);
-        });
-        card.appendChild(delBtn);
+        if (!item.isAnnouncement) {
+          const delBtn = el("button", "arrivals-card-del");
+          delBtn.type = "button";
+          delBtn.title = "移除這則通知";
+          delBtn.setAttribute("aria-label", "移除這則通知");
+          delBtn.appendChild(el("i", "bi bi-x-lg"));
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteNotification(item.id);
+          });
+          card.appendChild(delBtn);
+        }
 
         list.appendChild(card);
       });
@@ -1472,12 +1702,13 @@
 
     const hasArrivals = !!document.getElementById("arrivalsSection");
     if (!isLoggedIn()) {
+      await loadAnnouncements();
       renderArrivalsSection();
       return;
     }
 
     if (hasArrivals) {
-      await Promise.all([loadNotifications(), loadSubscriptions()]);
+      await Promise.all([loadAnnouncements(), loadNotifications(), loadSubscriptions()]);
       try {
         if (sessionStorage.getItem("web_library_scroll_arrivals") === "1") {
           sessionStorage.removeItem("web_library_scroll_arrivals");
@@ -1486,18 +1717,19 @@
         }
       } catch (e) {}
     } else {
-      await pollUnreadCount();
+      await Promise.all([loadAnnouncements(), pollUnreadCount()]);
     }
   }
 
   window.NotificationsCenter = {
     init,
-    refresh: () => Promise.all([loadNotifications(), loadSubscriptions()]),
+    refresh: () => Promise.all([loadAnnouncements(), loadNotifications(), loadSubscriptions()]),
     openModal,
     closePopover,
+    openAnnouncements,
     scrollToArrivals,
     subscribeBookmark: subscribeBookmarkToArrivals,
-    getUnreadCount: () => state.unreadCount,
+    getUnreadCount: () => getTotalUnreadCount(),
   };
   window.openSubscriptionsModal = openModal;
   window.subscribeBookmarkToArrivals = subscribeBookmarkToArrivals;

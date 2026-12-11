@@ -78,12 +78,19 @@ async function getPushDoc(user) {
     return {
         user,
         hideContent: Boolean(doc && doc.hideContent),
+        announcements: doc && typeof doc.announcements === 'boolean' ? doc.announcements : true,
         devices: doc && Array.isArray(doc.devices) ? doc.devices : []
     };
 }
 
 async function savePushDoc(doc) {
-    const payload = { user: doc.user, hideContent: Boolean(doc.hideContent), devices: doc.devices.slice(0, MAX_DEVICES), updatedAt: new Date().toISOString() };
+    const payload = {
+        user: doc.user,
+        hideContent: Boolean(doc.hideContent),
+        announcements: typeof doc.announcements === 'boolean' ? doc.announcements : true,
+        devices: doc.devices.slice(0, MAX_DEVICES),
+        updatedAt: new Date().toISOString()
+    };
     await pushDb.update({ user: doc.user }, { $set: payload }, { upsert: true });
     return payload;
 }
@@ -212,6 +219,38 @@ async function sendArrivalPush(user, entries) {
     });
 }
 
+/**
+ * 伺服器啟動偵測到未推播過的站務公告時呼叫（階段 6 第 35 項）：
+ * 推給所有已登記裝置且「站務公告」開關為開啟（預設 true）的使用者；404／410 失效裝置由 sendPushToUser 共用清理。
+ * @param {{id:string,title:string,body:string}} announcement
+ * @returns {Promise<{users:number, sent:number, failed:number, removed:number}>}
+ */
+async function sendAnnouncementPush(announcement) {
+    const totals = { users: 0, sent: 0, failed: 0, removed: 0 };
+    if (!vapid || !announcement || !announcement.title) return totals;
+    const docs = await pushDb.find({});
+    const title = `站務公告：${String(announcement.title).trim()}`.slice(0, 120);
+    const body = String(announcement.body || '').trim().slice(0, 80);
+    const tag = `wl-announcement-${String(announcement.id || 'latest').slice(0, 48)}`;
+    const payload = {
+        title,
+        body,
+        tag,
+        url: '/index.html?push=announcements'
+    };
+    for (const raw of docs) {
+        if (!raw || !raw.user) continue;
+        if (raw.announcements === false) continue;
+        if (!Array.isArray(raw.devices) || !raw.devices.length) continue;
+        totals.users++;
+        const r = await sendPushToUser(raw.user, payload);
+        totals.sent += r.sent;
+        totals.failed += r.failed;
+        totals.removed += r.removed;
+    }
+    return totals;
+}
+
 // ==========================================
 // HTTP 路由
 // ==========================================
@@ -233,6 +272,7 @@ async function handlePushRoute(req, res) {
             return sendJson(res, 200, {
                 ok: true,
                 hideContent: doc.hideContent,
+                announcements: doc.announcements,
                 devices: doc.devices.map((d) => ({ ...publicDevice(d), current: Boolean(mine) && d.endpoint === mine }))
             });
         }
@@ -294,9 +334,10 @@ async function handlePushRoute(req, res) {
         if (pathname === '/api/push/settings' && req.method === 'PUT') {
             const body = await readJsonBody(req, 8 * 1024);
             const doc = await getPushDoc(user);
-            doc.hideContent = Boolean(body && body.hideContent);
+            if (body && typeof body.hideContent === 'boolean') doc.hideContent = body.hideContent;
+            if (body && typeof body.announcements === 'boolean') doc.announcements = body.announcements;
             await savePushDoc(doc);
-            return sendJson(res, 200, { ok: true, hideContent: doc.hideContent });
+            return sendJson(res, 200, { ok: true, hideContent: doc.hideContent, announcements: doc.announcements });
         }
 
         return sendJson(res, 404, { ok: false, error: '找不到該 API 端點' });
@@ -309,4 +350,4 @@ async function handlePushRoute(req, res) {
 
 loadVapid();
 
-module.exports = { handlePushRoute, sendArrivalPush, sendPushToUser, deleteUserPush, loadVapid };
+module.exports = { handlePushRoute, sendArrivalPush, sendAnnouncementPush, sendPushToUser, deleteUserPush, loadVapid };

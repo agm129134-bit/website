@@ -8359,7 +8359,7 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
   font-family: inherit;
 }
 .driver-popover.wl-tour .driver-popover-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
-.driver-popover.wl-tour .driver-popover-description { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; }
+.driver-popover.wl-tour .driver-popover-description { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; white-space: pre-line; }
 .driver-popover.wl-tour .driver-popover-progress-text { color: var(--text-secondary); }
 .driver-popover.wl-tour .driver-popover-close-btn { color: var(--text-secondary); }
 .driver-popover.wl-tour .driver-popover-close-btn:hover { color: var(--accent); }
@@ -8536,6 +8536,50 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
   border-bottom: 0;
   border-top: 1px solid var(--border);
 }
+.notif-popover-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+.notif-pop-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.notif-pop-tab:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.notif-pop-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast, #ffffff);
+}
+.notif-pop-tab-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.14);
+}
+.notif-pop-tab.is-active .notif-pop-tab-badge {
+  background: rgba(255, 255, 255, 0.24);
+}
+.notif-guest-footer {
+  font-size: 0.78rem;
+}
 .notif-popover-body {
   overflow-y: auto;
   flex: 1 1 auto;
@@ -8593,6 +8637,13 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.notif-pop-item.is-expanded .notif-pop-sub {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .notif-pop-meta {
   font-size: 0.72rem;
   color: var(--text-tertiary, var(--text-secondary));
@@ -8623,6 +8674,7 @@ html[data-palette]:not([data-palette="classic"]) .study-lamp {
   border: 1px solid var(--border);
   font-size: 0.9rem;
 }
+.notif-source-icon.type-announcement { color: var(--accent); }
 .notif-source-icon.type-anime { color: #d97706; }
 .notif-source-icon.type-manga { color: #059669; }
 .notif-source-icon.type-novel { color: #7c3aed; }
@@ -8790,6 +8842,12 @@ html[data-palette]:not([data-palette="classic"]) .arrivals-title {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.arrivals-card.is-expanded .arrivals-card-sub {
+  white-space: pre-wrap;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
 }
 .arrivals-card-meta {
   display: flex;
@@ -9147,6 +9205,106 @@ html:not([data-bs-theme="dark"]) .btn-outline-success {
   color: inherit;
   font-size: inherit;
   text-decoration: none;
+}
+
+/* =========================================================
+   階段 6 第 34 項：展示站（Render / EPHEMERAL_DATA）資料清空提醒條（js/ephemeral-notice.js）
+   放在 sticky 導覽列下方、一般文件流內，手機寬度下不擋導覽列與漢堡選單
+   ========================================================= */
+.wl-ephemeral-notice {
+  position: relative;
+  z-index: 1;
+  margin: 0.75rem 1rem 0;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+}
+@media (min-width: 992px) {
+  .wl-ephemeral-notice { margin-left: 1.5rem; margin-right: 1.5rem; }
+}
+/* 992～1791px 時動態島固定在導覽列下方（top: 68px，約到 106px），提示條往下讓出那個位置才不會被蓋住文字 */
+@media (min-width: 992px) and (max-width: 1791.98px) {
+  .wl-ephemeral-notice { margin-top: 3.25rem; }
+}
+.wl-ephemeral-notice-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0.55rem 1.25rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.wl-ephemeral-notice-icon {
+  color: var(--accent);
+  font-size: 1rem;
+  line-height: 1.4;
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+}
+.wl-ephemeral-notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wl-ephemeral-notice-main {
+  margin: 0;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+.wl-ephemeral-notice-extra {
+  margin: 0.3rem 0 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+.wl-ephemeral-notice-tag {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast, #ffffff);
+  font-size: 0.72rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.wl-ephemeral-notice-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0;
+  margin: -0.1rem -0.25rem -0.1rem 0;
+}
+.wl-ephemeral-notice-close:hover,
+.wl-ephemeral-notice-close:focus-visible {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  border-color: var(--border);
+}
+@media (max-width: 575.98px) {
+  .wl-ephemeral-notice-inner {
+    padding: 0.5rem 0.75rem;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .wl-ephemeral-notice-close {
+    width: 32px;
+    height: 32px;
+  }
 }
 .wl-site-footer a:hover,
 .wl-site-footer .btn-link:hover {

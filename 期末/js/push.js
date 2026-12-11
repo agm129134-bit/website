@@ -336,6 +336,28 @@
     sw.appendChild(label);
     section.appendChild(sw);
 
+    // 階段 6 第 35 項：站務公告推播開關（預設開啟）
+    const annSw = el("div", "form-check form-switch push-hide-switch");
+    const annInput = el("input", "form-check-input");
+    annInput.type = "checkbox";
+    annInput.id = "pushAnnouncementsSwitch";
+    annInput.setAttribute("role", "switch");
+    annInput.checked = data.announcements !== false;
+    const annLabel = el("label", "form-check-label small", "站務公告（有新功能、修正或站務通知時推送系統通知）");
+    annLabel.htmlFor = annInput.id;
+    annInput.addEventListener("change", async () => {
+      annInput.disabled = true;
+      const r = await api("/api/push/settings", { method: "PUT", body: { announcements: annInput.checked } });
+      if (!r.res.ok || !r.data.ok) {
+        annInput.checked = !annInput.checked;
+        toast(r.data.error || "儲存失敗", "bi-exclamation-triangle text-warning");
+      }
+      annInput.disabled = false;
+    });
+    annSw.appendChild(annInput);
+    annSw.appendChild(annLabel);
+    section.appendChild(annSw);
+
     // 已登記裝置
     const listHead = el("div", "small fw-semibold mt-2 mb-1", `已登記的裝置（${devices.length}/10）`);
     section.appendChild(listHead);
@@ -373,11 +395,19 @@
     section.appendChild(ul);
   }
 
-  // ---------- 點推播後：標為已讀並捲到新書到館 ----------
+  // ---------- 點推播後：處理新書到館（arrivals）與站務公告（announcements） ----------
   async function handlePushOpen(urlStr) {
     let u;
     try { u = new URL(urlStr, location.origin); } catch (e) { return; }
-    if (u.searchParams.get("push") !== "arrivals") return;
+    const pushType = u.searchParams.get("push");
+    if (pushType === "announcements") {
+      const nc = window.NotificationsCenter;
+      if (nc && typeof nc.openAnnouncements === "function") {
+        await nc.openAnnouncements();
+      }
+      return;
+    }
+    if (pushType !== "arrivals") return;
     const ntf = u.searchParams.get("ntf");
     if (ntf && /^[A-Za-z0-9_-]{3,40}$/.test(ntf) && isLoggedIn()) {
       await api("/api/notifications/read", { method: "POST", body: { id: ntf } }).catch(() => {});
@@ -389,13 +419,14 @@
 
   function consumeLaunchParams() {
     const params = new URLSearchParams(location.search);
-    if (params.get("push") !== "arrivals") return;
+    const pushType = params.get("push");
+    if (pushType !== "arrivals" && pushType !== "announcements") return;
     const href = location.href;
     params.delete("push");
     params.delete("ntf");
     const rest = params.toString();
     history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
-    // 等 notifications.js 畫完時間軸再捲動
+    // 等 notifications.js 畫完時間軸／載入公告後再執行
     setTimeout(() => handlePushOpen(href), 400);
   }
 
