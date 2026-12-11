@@ -188,6 +188,7 @@
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
+| `GET /api/user/games/admin/status`、`PUT …/admin/defaults`、`POST …/admin/reset`、`GET …/admin/export` | 遊戲專區站長後台（2026-12-12）：status 一律 200 `{ isOwner }`；其餘僅 OWNER_USER（沒設 403、沒登入 401、非站長 403）。defaults 整份覆寫全站預設卡（最多 100 筆，`cleanGameCard` 清洗、id 空自動產生 `game_`＋8 碼 hex、重複 id 丟後者），reset 重新讀 `api/game-defaults.js`，export 回可直接覆蓋 `api/game-defaults.js` 的檔案文字。前端在遊戲專區視窗標頭有「站長後台」（僅站長），同視窗切換檢視、草稿編輯後按「儲存變更」整份送出。後台改的只存這台伺服器的 games.db，Render 重新部署會回到程式檔版本，要永久保留需匯出貼回 `api/game-defaults.js` |
 | `GET/POST /api/user/custom-rules` | 自訂來源規則 |
 | `GET /api/bangumi/status`、`/calendar` | Bangumi 連線狀態探測（免登入，5 秒逾時，記憶體快取 60 秒）與每週放送時間表伺服器快取（6 小時新鮮；Bangumi 失效時回最後一份快取並標 `stale:true`，從未成功過回 503） |
 | `GET /api/bangumi/search`、`/me`、`/collection`、`/episodes` | Bangumi 代理與雙向同步 |
