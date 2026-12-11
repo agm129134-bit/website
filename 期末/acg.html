@@ -1,0 +1,2185 @@
+<!-- ACG 影音漫讀專區頁面：上方是今日新番輪播，中間是四個功能入口（動漫劇院／條漫／小說／遊戲），下方是觀看歷史與每週放送表。 -->
+<!-- 邏輯分散在 js/app.js（共用功能）、js/acg.js（輪播與動畫）、js/custom-rules.js（自訂來源規則），本檔主要負責畫面骨架。 -->
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>ACG 影音漫讀專區 | Web Library</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!-- 階段 4：手機／平板「加到主畫面」（iPhone／iPad 要從主畫面開啟才收得到推播） -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="images/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Web Library" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="alternate icon" href="favicon.ico" />
+    <link rel="shortcut icon" href="favicon.ico" />
+    <!-- 【登入守衛】這段 script 放在 head 最前面，頁面還沒畫出來就先檢查有沒有登入，沒登入就跳走，避免未登入者看到內容 -->
+    <!-- 流程：1.先看 sessionStorage 有沒有 currentUser（本次瀏覽的登入狀態）；2.沒有的話看 localStorage 的 rememberedUser（登入頁勾選「記住我」留下的），沒過期就還原回 sessionStorage；3.兩邊都沒有就導向 login.html -->
+    <!-- 身分認證守衛：未登入者強制導向登入頁 (sessionStorage 會話保護，掃除硬碟 localStorage 殘留) -->
+    <script>
+      // 立即執行函式，變數不外洩到全域
+      (function authGuard() {
+        // 取出目前登入者（字串 JSON），沒有則為 null
+        // 有效登入 = 訪客，或帶有伺服器發的登入憑證 (token)；舊版沒有 token 的登入狀態要重新登入
+        const isValidLogin = (u) => !!(u && u.username && (u.token || u.username === "guest" || u.username === "訪客"));
+        let user = sessionStorage.getItem("currentUser");
+        try { if (user && !isValidLogin(JSON.parse(user))) { sessionStorage.removeItem("currentUser"); user = null; } } catch(e) { user = null; }
+        if (!user) {
+          // 沒登入時，嘗試用「記住我」資料自動登入；JSON 壞掉會丟錯，所以包 try/catch
+          try {
+            const remembered = JSON.parse(localStorage.getItem("rememberedUser") || "null");
+            // expiresAt 是到期時間戳；沒設定代表不過期，有設定就要比現在時間晚才有效
+            if (remembered && isValidLogin(remembered.user) && (!remembered.expiresAt || Date.now() < remembered.expiresAt)) {
+              sessionStorage.setItem("currentUser", JSON.stringify(remembered.user));
+              user = JSON.stringify(remembered.user);
+            }
+          } catch(e) {}
+        }
+        // 仍然沒有使用者 -> replace 導向登入頁（replace 不留歷史紀錄，按上一頁不會回到這頁）
+        if (!user) {
+          window.location.replace("login.html");
+        }
+      })();
+    </script>
+    <!-- 【外觀初始化】渲染前就設好色系(data-palette)與深淺色(data-bs-theme)，避免先閃一下預設樣式。
+         登入者讀 sessionStorage 的 currentUser.palette(來自伺服器 profile)；訪客讀 sessionStorage 的 web_library_palette；
+         都沒有就用 oak。深淺色沿用原本的 web_library_theme(預設淺色)。 -->
+    <script>
+      (function initAppearance() {
+        var d = document.documentElement, ok = { oak: 1, walnut: 1, birch: 1, classic: 1 }, p = null, t = null;
+        try {
+          var u = JSON.parse(sessionStorage.getItem("currentUser") || "null");
+          if (u && u.token && ok[u.palette] === 1) p = u.palette;
+          if (!p && ok[sessionStorage.getItem("web_library_palette")] === 1) p = sessionStorage.getItem("web_library_palette");
+          t = sessionStorage.getItem("web_library_theme");
+        } catch (e) {}
+        t = t === "dark" ? "dark" : "light";
+        d.setAttribute("data-palette", p || "oak");
+        d.setAttribute("data-bs-theme", t);
+        d.setAttribute("data-theme", t);
+      })();
+    </script>
+    <!-- 第三方資源：Bootstrap（版面與元件）、Bootstrap Icons（圖示）皆放在本地 css/vendor、js/vendor；字型用系統字型 -->
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="css/vendor/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- 專案自己的全站樣式；下方 <style> 是只給 ACG 頁面用的樣式 -->
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="css/style.css?v=20261211_p6b4">
+    <link rel="stylesheet" href="css/three-3d.css?v=20261211_kinds">
+    <!-- 階段 4：Web Push 通知權限介面樣式 -->
+    <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
+    <link rel="stylesheet" href="css/phase3d.css?v=20261211_share">
+    <link rel="stylesheet" href="css/reading-desk.css?v=20261211_pick2">
+    <!-- JSZip：用來解析使用者上傳的 EPUB 電子書（EPUB 本質上是壓縮檔） -->
+    <!-- JSZip for EPUB Ebook Parsing -->
+    <script src="js/vendor/jszip.min.js"></script>
+    <!-- 本頁專用樣式。大致分三塊：輪播樣式、功能卡片樣式、3D 立體書架（含垃圾桶拖曳刪除）樣式 -->
+    <style data-page-style>
+        /* 專屬 ACG Carousel 輪播樣式 */
+        .acg-carousel-container {
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+            background: #0f172a;
+        }
+
+        .acg-carousel-item {
+            height: 420px;
+            position: relative;
+            background-color: #0f172a;
+        }
+
+        .acg-carousel-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: blur(20px) brightness(0.4);
+            transform: scale(1.1);
+        }
+
+        .acg-carousel-content {
+            position: relative;
+            z-index: 2;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 2.5rem 3.5rem;
+            color: #ffffff;
+        }
+
+        .acg-poster-img {
+            width: 200px;
+            aspect-ratio: 2 / 3;
+            object-fit: cover;
+            border-radius: var(--radius-md);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 768px) {
+            .acg-carousel-item { height: 480px; }
+            .acg-carousel-content { flex-direction: column; text-align: center; padding: 1.5rem; }
+            .acg-poster-img { width: 140px; margin-bottom: 1rem; }
+        }
+        @media (max-width: 575.98px) {
+            /* 手機：指示點會壓到按鈕，改靠左右箭頭切換；品牌徽章收起讓漢堡選單留在同一列 */
+            #carouselIndicators { display: none; }
+            .navbar-brand .badge { display: none; }
+        }
+
+        /* 輪播左右箭頭與下方指示點的樣式（!important 是為了蓋過 Bootstrap 預設值） */
+        /* 輪播圖控制箭頭升級：高對比毛玻璃圓形控制鈕 (深色模式與淺色皆極致清晰) */
+        .carousel-control-prev,
+        .carousel-control-next {
+            z-index: 25 !important;
+            width: 40px !important;
+            height: 40px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            background: rgba(15, 23, 42, 0.45) !important;
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            border-radius: 50% !important;
+            margin: 0 16px !important;
+            cursor: pointer;
+            opacity: 0.85 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out) !important;
+            box-shadow: none !important;
+        }
+        .carousel-control-prev:hover,
+        .carousel-control-next:hover {
+            opacity: 1 !important;
+            background: rgba(15, 23, 42, 0.7) !important;
+            border-color: rgba(255, 255, 255, 0.4) !important;
+        }
+        .carousel-control-prev-icon,
+        .carousel-control-next-icon {
+            width: 1.25rem !important;
+            height: 1.25rem !important;
+            filter: brightness(0) invert(1) !important;
+        }
+        .carousel-indicators {
+            z-index: 25 !important;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            max-width: 85%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .carousel-indicators [data-bs-target] {
+            cursor: pointer;
+            height: 6px;
+            border-radius: 3px;
+            margin: 2px 3px;
+            background-color: rgba(255, 255, 255, 0.45);
+            transition: width var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+            width: 18px;
+        }
+        .carousel-indicators .active {
+            background-color: #ffffff !important;
+            width: 32px;
+        }
+
+        /* 四個功能入口卡片的外觀；卡片的浮起動畫由 js/acg.js 的 GSAP 控制 */
+        /* GSAP 專屬動態平滑樣式 */
+        .acg-feature-card {
+            border-radius: var(--radius-lg) !important;
+            transition: box-shadow var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+            will-change: transform, opacity;
+            cursor: pointer;
+        }
+        .acg-feature-card:hover {
+            box-shadow: var(--shadow-md) !important;
+            border-color: var(--border-strong) !important;
+        }
+        .acg-feature-card .bi {
+            display: inline-block;
+        }
+        /* 四張入口卡：顏色只留在小標與圖示，主按鈕統一墨色 */
+        #acgFeaturesSection .card-body > .btn {
+            background-color: var(--ink);
+            border-color: var(--ink);
+            color: var(--on-ink);
+            transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+        }
+        #acgFeaturesSection .card-body > .btn:hover,
+        #acgFeaturesSection .card-body > .btn:active {
+            background-color: var(--ink-hover);
+            border-color: var(--ink-hover);
+            color: var(--on-ink);
+        }
+
+        /* 下面整段是「立體書架」：書本封面 hover 時會 3D 翻開、書下面有木頭擱板，條漫與小說兩個書架共用 */
+        /* ==================== 3D 擬真立體書架 (Apple Books 質感) ==================== */
+        .bookshelf-container {
+            width: 100%;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 10px 12px;
+            perspective: 1200px;
+        }
+
+        .bookshelf-shelf {
+            position: relative;
+            margin-bottom: 24px;
+            padding-bottom: 10px;
+        }
+
+        .bookshelf-books-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 22px 28px;
+            align-items: flex-end;
+            padding: 12px 18px 2px 18px;
+            z-index: 2;
+            position: relative;
+            min-height: 200px;
+        }
+
+        .bookshelf-book {
+            position: relative;
+            width: 130px;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+            will-change: transform;
+            text-align: center;
+        }
+
+        /* 3D 書本機身底盤 */
+        .book-3d-chassis {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 2 / 3;
+            perspective: 1000px;
+            transform-style: preserve-3d;
+        }
+
+        /* 書本內頁厚度 (White Paper Block) */
+        .book-3d-pages {
+            position: absolute;
+            top: 3px;
+            left: 8px;
+            right: 2px;
+            bottom: 3px;
+            background: #faf7f2;
+            border-radius: 0 6px 6px 0;
+            box-shadow: inset -4px 0 6px rgba(0, 0, 0, 0.08), inset 0 2px 4px rgba(0, 0, 0, 0.05), 0 4px 10px rgba(0, 0, 0, 0.25);
+            background-image: repeating-linear-gradient(to right, #faf7f2, #faf7f2 2px, #ece3d2 2px, #ece3d2 3px);
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        /* 翻開後可見之內頁插畫與文字 */
+        .book-3d-inner-page {
+            position: absolute;
+            inset: 0;
+            padding: 10px 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: linear-gradient(135deg, #ffffff 0%, #f6f1e7 100%);
+            box-shadow: inset 10px 0 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .book-inner-sketch {
+            width: 100%;
+            height: 60%;
+            border-radius: 3px;
+            background: repeating-linear-gradient(45deg, rgba(200, 190, 175, 0.15), rgba(200, 190, 175, 0.15) 2px, transparent 2px, transparent 6px);
+            border: 1px dashed rgba(180, 160, 140, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            color: #a89f91;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .book-inner-content {
+            text-align: left;
+            padding-top: 4px;
+        }
+
+        .book-inner-vol {
+            font-size: 8px;
+            font-weight: 700;
+            color: #b08968;
+            letter-spacing: 0.5px;
+        }
+
+        .book-inner-title {
+            font-size: 9px;
+            font-weight: 700;
+            color: #4a4036;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.2;
+        }
+
+        .book-inner-desc {
+            font-size: 7.5px;
+            color: #8c8275;
+            letter-spacing: 0.5px;
+            margin-top: 1px;
+        }
+
+        /* 書脊立體圓柱光影 */
+        .book-3d-spine {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 14px;
+            border-radius: 4px 0 0 4px;
+            background: linear-gradient(to right, rgba(0, 0, 0, 0.6) 0%, rgba(255, 255, 255, 0.25) 30%, rgba(0, 0, 0, 0.25) 70%, transparent 100%);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* 3D 可翻開封面 */
+        .book-3d-cover {
+            position: absolute;
+            inset: 0;
+            border-radius: 4px 8px 8px 4px;
+            overflow: hidden;
+            transform-origin: left center;
+            transition: transform 0.45s cubic-bezier(0.2, 1, 0.3, 1), box-shadow 0.45s ease;
+            z-index: 4;
+            transform-style: preserve-3d;
+            background: #1e293b;
+            box-shadow: -4px 6px 14px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.28);
+        }
+
+        .book-3d-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .book-cover-crease {
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(to right, rgba(0, 0, 0, 0.45) 0%, rgba(255, 255, 255, 0.25) 45%, rgba(0, 0, 0, 0.35) 100%);
+            pointer-events: none;
+            z-index: 6;
+        }
+
+        .book-cover-gloss {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(130deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.05) 32%, transparent 65%);
+            pointer-events: none;
+            z-index: 7;
+        }
+
+        /* 滑鼠懸停：封面掀開 3D 動態 (仿圖三，無右側書籤) */
+        .bookshelf-book:hover .book-3d-cover {
+            transform: rotateY(-38deg) rotateZ(1deg);
+            box-shadow: -14px 16px 28px rgba(0, 0, 0, 0.65), 0 6px 12px rgba(0, 0, 0, 0.35);
+        }
+
+        /* 書本右上角標籤與移除按鈕 */
+        .bookshelf-badge {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            z-index: 4;
+            backdrop-filter: blur(4px);
+        }
+
+        .bookshelf-remove-btn {
+            display: none !important;
+        }
+
+        /* 藏書閣右下角互動垃圾桶與拖曳刪除 */
+        .bookshelf-trash-dropzone {
+            position: absolute;
+            bottom: 2px;
+            right: 14px;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1.5px dashed rgba(239, 68, 68, 0.5);
+            color: #e2e8f0;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+            user-select: none;
+        }
+
+        .bookshelf-trash-dropzone i {
+            font-size: 1rem;
+            color: #ef4444;
+            transition: transform 0.25s ease;
+        }
+
+        .bookshelf-trash-dropzone:hover {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.25);
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45);
+        }
+
+        .bookshelf-trash-dropzone.trash-ready {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.3);
+            color: #ffffff;
+            animation: trashPulse 1s infinite alternate;
+        }
+
+        .bookshelf-trash-dropzone.trash-hover {
+            transform: scale(1.15) translateY(-3px);
+            border-color: #ffffff;
+            background: #ef4444 !important;
+            color: #ffffff !important;
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.85);
+        }
+
+        .bookshelf-trash-dropzone.trash-hover i {
+            color: #ffffff !important;
+            transform: rotate(-15deg) scale(1.25);
+        }
+
+        .bookshelf-trash-dropzone.trash-dumped {
+            animation: trashDumpShake 0.3s ease;
+        }
+
+        @keyframes trashPulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); transform: scale(1); }
+            100% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); transform: scale(1.06); }
+        }
+
+        @keyframes trashDumpShake {
+            0%, 100% { transform: translateY(0); }
+            25% { transform: translateY(4px) scale(0.95); }
+            50% { transform: translateY(-4px) scale(1.08); }
+            75% { transform: translateY(2px) scale(1.02); }
+        }
+
+        /* 拖曳書本時的游標與半透明樣式（搭配 JS 拖曳到垃圾桶刪除）；後面還有一份 .bookshelf-book 設定會覆蓋前面的 transition */
+        .bookshelf-book {
+            cursor: grab !important;
+        }
+
+        .bookshelf-book:active {
+            cursor: grabbing !important;
+        }
+
+        .bookshelf-book.dragging-book {
+            opacity: 0.4 !important;
+            transform: scale(0.9) rotate(-4deg) !important;
+        }
+
+        /* 書本標題 */
+        .bookshelf-book-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin-top: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+        }
+
+        .bookshelf-book-sub {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-top: -2px;
+        }
+
+        /* 書架立體實木擱板 (Solid Wood Plank) */
+        .bookshelf-plank {
+            height: 20px;
+            width: 100%;
+            background: linear-gradient(180deg, #d4ba97 0%, #b8976a 38%, #8d6b41 100%);
+            border-radius: 4px;
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+            position: relative;
+            z-index: 1;
+        }
+
+        .bookshelf-plank::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(212, 186, 151, 0.8) 100%);
+            border-radius: 3px 3px 0 0;
+        }
+
+        .bookshelf-plank::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 10px;
+            right: 10px;
+            height: 18px;
+            background: radial-gradient(ellipse at center top, rgba(0, 0, 0, 0.65) 0%, transparent 75%);
+        }
+
+        /* 書本懸浮抽書動效 */
+        .bookshelf-book {
+            position: relative;
+            width: 130px;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
+            will-change: transform;
+            text-align: center;
+        }
+
+        /* 書本懸停微升 (保持水平一線) */
+        .bookshelf-book:hover {
+            transform: translateY(-6px);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <!-- 以下是 iPhone「靈動島」風格的音樂控制元件，固定在畫面上方。分三種狀態：膠囊列（平常）、展開抽屜（長按）、通知橫幅。 -->
+    <!-- 事件與播放邏輯在 js/app.js：單擊膠囊開啟音樂庫、長按展開音控、按鈕控制播放／上下首／音量／進度。 -->
+    <!-- ==================== iPhone 靈動島 (Dynamic Island) 核心元件 ==================== -->
+    <div id="dynamicIslandContainer" class="dynamic-island-container">
+      <div id="dynamicIsland" class="dynamic-island idle" role="region" aria-label="動態島多功能控制中心">
+        <!-- 1. 簡約膠囊狀態列 (Compact Capsule Bar: 單擊開啟選歌頁、長按展開音控) -->
+        <div class="island-bar" id="islandBar" title="單擊：開啟音樂庫 | 長按：微調音樂控制">
+          <div class="island-left" id="islandLeft">
+            <div class="island-music-disc" id="islandMusicDisc">
+              <img id="islandCoverMini" src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&q=80" alt="Cover" />
+            </div>
+            <i class="bi bi-disc-fill island-idle-icon text-info" id="islandIdleIcon"></i>
+          </div>
+
+          <div class="island-center" id="islandCenter">
+            <span class="island-title" id="islandTitle">音樂庫</span>
+            <span class="island-sub" id="islandSub">單擊選歌 · 長按音控</span>
+          </div>
+
+          <div class="island-right" id="islandRight">
+            <div class="island-wave-bars" id="islandWaveBars">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <button type="button" class="island-quick-btn" id="islandQuickPlayBtn" title="播放 / 暫停">
+              <i class="bi bi-play-fill" id="islandQuickPlayIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 長按原地展開的音樂調整面板 (Long-Press Expanded Mini Island Controller) -->
+        <div class="island-drawer" id="islandDrawer">
+          <div class="island-drawer-header">
+            <div class="d-flex align-items-center gap-2 overflow-hidden me-2">
+              <div class="island-drawer-disc">
+                <img id="islandDrawerCover" src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&q=80" alt="Cover" />
+              </div>
+              <div class="text-truncate">
+                <div class="fw-bold text-white small text-truncate" id="islandDrawerTitle">未播放音樂</div>
+                <div class="text-white-50 fs-xs text-truncate" id="islandDrawerArtist">點擊選歌按鈕開啟音樂庫</div>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 fs-xs me-1 text-white-50" id="islandDrawerModeBtn" title="切換播放模式">
+                <i class="bi bi-repeat me-1" id="islandDrawerModeIcon"></i><span id="islandDrawerModeText">循環</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-info rounded-pill py-0 px-2 fs-xs me-1" id="islandOpenWatchBtn" title="開啟全螢幕音樂庫">
+                <i class="bi bi-grid-3x3-gap-fill me-1"></i>選歌
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2 fs-xs me-1" id="islandStopBtn" title="停止並關閉音樂">
+                <i class="bi bi-stop-fill"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-link text-white-50 p-0 text-decoration-none" id="islandCloseDrawerBtn" title="收起控制面板">
+                <i class="bi bi-chevron-up fs-6"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 音訊控制主列 -->
+          <div class="d-flex align-items-center justify-content-between my-2 px-1">
+            <!-- 播放控制鍵群 -->
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-link text-white-50 p-0 text-decoration-none" id="islandPrevBtn" title="上一首">
+                <i class="bi bi-skip-start-fill fs-5"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-info text-white rounded-circle p-1 d-flex align-items-center justify-content-center shadow-sm" id="islandPlayToggleBtn" title="播放/暫停" style="width:34px;height:34px;">
+                <i class="bi bi-play-fill fs-5" id="islandMainPlayIcon"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-link text-white-50 p-0 text-decoration-none" id="islandNextBtn" title="下一首">
+                <i class="bi bi-skip-end-fill fs-5"></i>
+              </button>
+            </div>
+
+            <!-- 音量拉桿控制 -->
+            <div class="d-flex align-items-center gap-2 text-white-50 fs-xs" style="width: 140px;">
+              <i class="bi bi-volume-down-fill" id="islandVolumeIcon"></i>
+              <input type="range" class="form-range island-volume-range" id="islandVolumeSlider" min="0" max="1" step="0.05" value="0.5" title="音量調節" />
+              <i class="bi bi-volume-up-fill"></i>
+            </div>
+          </div>
+
+          <!-- 底部時間軸與進度 -->
+          <div class="island-drawer-footer">
+            <div class="d-flex align-items-center gap-2 text-white-50 small w-100">
+              <span id="islandCurrentTime" style="font-size: 0.72rem;">0:00</span>
+              <div class="progress flex-grow-1 bg-secondary bg-opacity-25" style="height: 4px; cursor: pointer;" id="islandProgressBar" title="點擊調整播放進度">
+                <div class="progress-bar bg-info" id="islandProgressFill" style="width: 0%;"></div>
+              </div>
+              <span id="islandTotalTime" style="font-size: 0.72rem;">0:00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 靈動島通知彈窗 (Notification Banner Inside Dynamic Island) -->
+        <div class="island-notification" id="islandNotification">
+          <span class="island-notif-icon" id="islandNotifIcon"><i class="bi bi-check-circle-fill text-success"></i></span>
+          <span class="island-notif-text" id="islandNotifText">操作成功</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全螢幕「音樂庫」選歌頁：預設隱藏（display:none），點靈動島或「選歌」才打開。上方有線上音樂搜尋，中間是圓形封面氣泡，下方是迷你播放列。內容由 app.js 動態產生。 -->
+    <!-- 4. 全螢幕音樂庫選歌頁面 (圓形氣泡流) -->
+    <div id="watchMusicModal" class="watch-music-modal" style="display:none;" aria-hidden="true">
+      <div class="watch-music-backdrop" id="watchMusicBackdrop"></div>
+      <div class="watch-music-content">
+        <!-- 頂部功能導航與線上音樂搜尋列 -->
+        <div class="watch-music-header">
+          <div class="d-flex align-items-center gap-2">
+            <span class="watch-header-badge"><i class="bi bi-disc-fill text-info"></i></span>
+            <div>
+              <h5 class="text-white mb-0 fw-bold">音樂庫</h5>
+              <div class="text-white-50 fs-xs">點擊氣泡即可播放 · 線上搜尋真實歌曲加入</div>
+            </div>
+          </div>
+
+          <!-- 線上音樂即時搜尋列 (開源串流引擎) -->
+          <div class="watch-search-box">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-dark border-secondary text-info"><i class="bi bi-search"></i></span>
+              <input type="text" class="form-control bg-dark text-white border-secondary" id="watchMusicSearchInput" placeholder="搜尋線上真實歌曲、歌手（如：Connect、LiSA、YOASOBI）..." />
+              <button class="btn btn-info text-white fw-medium px-3" type="button" id="watchMusicSearchBtn">
+                搜尋
+              </button>
+            </div>
+
+          </div>
+
+          <button type="button" class="btn-close btn-close-white" id="watchMusicModalCloseBtn" aria-label="關閉選歌頁"></button>
+        </div>
+
+        <!-- 線上歌曲搜尋結果暫存展示抽屜 (若正在搜尋時展開) -->
+        <div class="watch-search-drawer" id="watchSearchDrawer" style="display:none;">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-white-50 small"><i class="bi bi-cloud-arrow-down-fill text-info me-1"></i> 線上歌曲搜尋結果（點擊直接試聽原曲 · 點 ⭐ 收藏入庫）</span>
+            <button type="button" class="btn btn-sm btn-link text-white-50 text-decoration-none py-0" id="watchCloseSearchBtn">收起搜尋結果</button>
+          </div>
+          <div class="watch-search-list" id="watchSearchList">
+            <!-- 由 JS 動態注入搜尋結果卡片 -->
+          </div>
+        </div>
+
+        <!-- 中央主舞台：圓形氣泡流 -->
+        <div class="watch-honeycomb-wrapper" id="watchHoneycombWrapper">
+          <div class="watch-honeycomb-tip text-center text-white-50 fs-xs mb-3" id="watchTipText">
+            <i class="bi bi-hand-index-thumb text-info me-1"></i> 滑鼠懸停顯示曲目名稱與歌手，點擊氣泡即可切換播放
+          </div>
+          <div class="watch-honeycomb-cluster" id="watchHoneycombCluster">
+            <!-- 由 JS 動態注入圓形封面氣泡 -->
+          </div>
+        </div>
+
+        <!-- 底部迷你播放與狀態條 -->
+        <div class="watch-music-bar">
+          <div class="d-flex align-items-center gap-3">
+            <div class="watch-current-avatar" id="watchCurrentAvatar">
+              <img id="watchBarCover" src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&q=80" alt="Cover" />
+            </div>
+            <div>
+              <div class="text-white fw-bold small text-truncate" id="watchBarTitle">未播放音樂</div>
+              <div class="text-white-50 fs-xs text-truncate" id="watchBarArtist">點擊上方氣泡開始播放</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-dark text-white-50 shadow-sm watch-mode-btn" id="watchBarModeBtn" title="清單循環 (點擊切換)"><i class="bi bi-repeat fs-6" id="watchBarModeIcon"></i></button>
+            <button type="button" class="btn btn-dark text-white shadow-sm" id="watchBarPrevBtn" title="上一首"><i class="bi bi-skip-start-fill"></i></button>
+            <button type="button" class="btn btn-info text-white shadow-sm" id="watchBarPlayBtn" title="播放/暫停"><i class="bi bi-play-fill fs-5" id="watchBarPlayIcon"></i></button>
+            <button type="button" class="btn btn-dark text-white shadow-sm" id="watchBarNextBtn" title="下一首"><i class="bi bi-skip-end-fill"></i></button>
+            <button type="button" class="btn btn-outline-danger shadow-sm" id="watchBarStopBtn" title="停止並關閉音樂" aria-label="停止並關閉音樂"><i class="bi bi-stop-fill"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 頂部導航列：左邊品牌，右邊是觀看歷史、同步 Bangumi、回首頁、登出。小螢幕時收進漢堡選單（Bootstrap collapse，data-bs-toggle 自動處理，不用寫 JS）。 -->
+    <!-- 登出按鈕的 logoutUser() 定義在 js/app.js，會清除登入狀態並回到登入頁。 -->
+    <!-- 頂部導航列 (支援 RWD 漢堡選單自適應摺疊) -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white sticky-top py-2 border-bottom shadow-sm">
+        <div class="container-fluid px-lg-4">
+            <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="index.html">
+                <span class="brand-icon"><i class="bi bi-collection-play-fill text-danger"></i></span>
+                <span>ACG 媒體專區</span>
+                <span class="badge bg-danger-subtle text-danger border fs-xs">Kazumi / Tachimanga</span>
+            </a>
+
+            <!-- 手機與平板 RWD 漢堡選單切換按鈕 -->
+            <button class="navbar-toggler border-0 shadow-none px-2" type="button" data-bs-toggle="collapse" data-bs-target="#acgNavbarNav" aria-controls="acgNavbarNav" aria-expanded="false" aria-label="切換導航選單">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <!-- 響應式摺疊區塊 -->
+            <div class="collapse navbar-collapse justify-content-end" id="acgNavbarNav">
+                <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0 py-2 py-lg-0 border-top border-lg-0">
+                    <!-- 階段 2：站內通知鈴鐺（主頁與 ACG 頁共用，js/notifications.js 委派處理） -->
+                    <button type="button" class="btn btn-outline-secondary btn-sm notif-bell-btn d-flex align-items-center justify-content-center gap-1 rounded-2" id="notifBellBtn" aria-label="站內通知" aria-expanded="false" title="站內通知與訂閱更新">
+                        <i class="bi bi-bell" aria-hidden="true"></i>
+                        <span class="d-lg-none">站內通知</span>
+                        <span class="notif-badge" id="notifUnreadBadge" hidden></span>
+                    </button>
+                    <!-- 階段 1：Ctrl+K 全站搜尋提示鈕（js/command-palette.js 委派處理） -->
+                    <button type="button" class="btn btn-sm cmdk-hint-btn d-flex align-items-center justify-content-center gap-1 rounded-2" data-cmdk-open title="全站搜尋" aria-label="全站搜尋">
+                        <i class="bi bi-command" aria-hidden="true"></i><kbd data-cmdk-key>Ctrl K</kbd>
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" onclick="openWatchHistoryModal()" title="查看播放歷史清單">
+                        <i class="bi bi-clock-history"></i> 觀看歷史 <span class="badge bg-danger text-white rounded-pill ms-1" id="navWatchHistoryBadge">0</span>
+                    </button>
+                    <button class="btn btn-outline-success btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-bs-toggle="modal" data-bs-target="#bangumiSyncModal">
+                        <i class="bi bi-arrow-repeat"></i> 同步 Bangumi 追番
+                    </button>
+                    <button type="button" class="btn btn-outline-info btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" onclick="window.WebLibraryTour && WebLibraryTour.startAcgTour()" title="ACG 專區與 KazumiRules 規則匯入導覽">
+                        <i class="bi bi-signpost-split"></i> ACG 導覽
+                    </button>
+                    <a href="learn.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2">
+                        <i class="bi bi-mortarboard"></i> 學習站
+                    </a>
+                    <a href="index.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2">
+                        <i class="bi bi-arrow-left"></i> 回圖書館首頁
+                    </a>
+                    <button class="btn btn-outline-danger btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" onclick="logoutUser()" title="登出當前帳號">
+                        <i class="bi bi-box-arrow-right"></i> 登出
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========== 主內容區：頂部分頁切換「每週放送表（預設）」與「動畫盒（想看）」 ========== -->
+    <main class="container-fluid px-lg-4 py-4">
+        <div class="wl-acg-view-tabs" role="tablist" aria-label="ACG 專區檢視切換">
+            <button type="button" class="wl-acg-view-tab is-active" id="btnAcgTabCalendar" role="tab" aria-selected="true" aria-controls="acgCalendarWrap">
+                <i class="bi bi-calendar-week" aria-hidden="true"></i>每週放送表
+            </button>
+            <button type="button" class="wl-acg-view-tab" id="btnAcgTabAnimeBox" role="tab" aria-selected="false" aria-controls="acgAnimeBoxSection">
+                <i class="bi bi-disc" aria-hidden="true"></i>動畫盒（想看）
+            </button>
+        </div>
+
+        <!-- 階段 3C：動畫 BD／DVD 盒（Bangumi「想看」收藏，≥2010 BD 盒、<2010 DVD 盒） -->
+        <section class="wl-animebox-panel" id="acgAnimeBoxSection" role="tabpanel" aria-labelledby="btnAcgTabAnimeBox" hidden>
+            <div class="wl-animebox-toolbar">
+                <div>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-disc me-1" aria-hidden="true"></i>動畫盒（Bangumi 想看收藏）</h5>
+                    <div class="small text-muted">播出年份 ≥ 2010 為 BD 盒、&lt; 2010 為 DVD 盒；點擊盒子掀蓋查看作品並開劇院搜尋。</div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAnimeBoxRefresh">
+                        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>重新整理
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnAnimeBoxModeToggle">
+                        <i class="bi bi-grid me-1" aria-hidden="true"></i>切換 2D 清單
+                    </button>
+                </div>
+            </div>
+            <div class="alert alert-warning rounded-0 mb-0 py-2 px-3 small" id="wlAnimeBoxStatus" role="status" hidden></div>
+            <div id="wlAnimeBoxBody"></div>
+        </section>
+
+        <div id="acgCalendarWrap" role="tabpanel" aria-labelledby="btnAcgTabCalendar">
+        <!-- 輪播區說明：標題列右邊有三顆數量按鈕（全部／前10／前5），onclick 呼叫 acg.js 的 setCarouselDisplayLimit()。-->
+        <!-- #carouselDateText 是日期說明文字；#carouselIndicators（小圓點）與 #carouselInner（投影片）一開始是空的，載入後由 acg.js 的 renderCarouselItems() 填入；資料來自 Bangumi 的 calendar API。 -->
+        <!-- 1. Bootstrap 5 Carousel 輪播圖 (本日放送新番動態展示) -->
+        <section class="mb-4">
+            <!-- Bangumi 狀態橫幅：正常時隱藏；顯示舊資料或完全失效時由 acg.js 的 renderBangumiBanner() 填入說明與「重試」 -->
+            <div data-bgm-banner role="status" hidden></div>
+            <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning text-dark"><i class="bi bi-stars"></i> 今日放送</span>
+                    <h5 class="fw-bold mb-0">本季熱門新番焦點 (Bangumi 官方即時數據)</h5>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="text-muted small" id="carouselDateText">載入中...</span>
+                    <!-- 輪播數量切換 -->
+                    <div class="btn-group btn-group-sm" role="group" aria-label="輪播數量切換">
+                        <button type="button" class="btn btn-dark btn-xs active" id="btnShowAll" onclick="setCarouselDisplayLimit(0)">
+                            全部播出
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-xs" id="btnShow10" onclick="setCarouselDisplayLimit(10)">
+                            前 10 部
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-xs" id="btnShow5" onclick="setCarouselDisplayLimit(5)">
+                            前 5 部
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="acg-carousel-container">
+                <div id="acgTodayCarousel" class="carousel slide" data-bs-ride="carousel" data-bs-interval="4500">
+                    <!-- 指示器 -->
+                    <div class="carousel-indicators" id="carouselIndicators"></div>
+
+                    <!-- 輪播幻燈片內容 (由 JS 自動注入) -->
+                    <div class="carousel-inner" id="carouselInner">
+                        <div class="carousel-item active acg-carousel-item d-flex align-items-center justify-content-center text-white">
+                            <div class="spinner-border text-light me-2" role="status"></div>
+                            <span>正在連線 Bangumi 載入今日新番...</span>
+                        </div>
+                    </div>
+
+                    <!-- 左右切換箭頭 -->
+                    <button class="carousel-control-prev" type="button" data-bs-target="#acgTodayCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#acgTodayCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 四個功能入口卡片（這四張卡片載入時有 GSAP 淡入、滑鼠移上去會浮起，見 acg.js）。按鈕的 onclick 函式都在 app.js：openKazumiPlayer 動漫劇院、openTachimangaReader 條漫、openLegadoReader 小說、openGameHubModal 遊戲專區。「自訂來源規則」按鈕由 custom-rules.js 依 data-custom-rules-open 屬性處理。 -->
+        <!-- 2. 四大核心閱覽與遊戲入口卡片 -->
+        <section class="row g-3 mb-4" id="acgFeaturesSection">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card border shadow-sm rounded-3 h-100 bg-white acg-feature-card">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="badge bg-danger-subtle text-danger px-2 py-1">Kazumi Engine</span>
+                            <i class="bi bi-play-circle-fill text-danger fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold mb-1">🎬 動漫劇院播放器</h5>
+                        <p class="text-muted small mb-4">支援 HLS (.m3u8) 串流、B站與 YouTube 高清無廣告內嵌播放，具備選集抽屜與即時發射彈幕系統。</p>
+                        <div class="mt-auto d-grid gap-2">
+                            <button class="btn btn-danger w-100 rounded-2" onclick="openKazumiPlayer()">
+                                <i class="bi bi-play-fill"></i> 開啟動漫劇院
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm w-100 rounded-2" data-custom-rules-open="anime">
+                                <i class="bi bi-sliders"></i> 自訂動畫來源規則
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card border shadow-sm rounded-3 h-100 bg-white acg-feature-card">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="badge bg-primary-subtle text-primary px-2 py-1">條漫閱覽</span>
+                            <i class="bi bi-journal-richtext text-primary fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold mb-1">🖼️ 條漫閱覽器</h5>
+                        <p class="text-muted small mb-4">Webtoon 垂直瀑布流連續長圖無縫滑動，原生防盜鏈穿透，即時計算頁碼與雙擊縮放。</p>
+                        <div class="mt-auto d-grid gap-2">
+                            <button class="btn btn-primary w-100 rounded-2" onclick="openTachimangaReader()">
+                                <i class="bi bi-book"></i> 開啟條漫閱覽
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm w-100 rounded-2" data-custom-rules-open="manga">
+                                <i class="bi bi-sliders"></i> 自訂漫畫來源規則
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card border shadow-sm rounded-3 h-100 bg-white acg-feature-card">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="badge bg-success-subtle text-success px-2 py-1">小說閱覽</span>
+                            <i class="bi bi-book-half text-success fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold mb-1">📖 沉浸小說閱讀器</h5>
+                        <p class="text-muted small mb-4">純淨文字排版，提供羊皮紙護眼黃、極簡白、深黑三種主題切換，支援 A- / A+ 字級縮放與章節導航。</p>
+                        <div class="mt-auto d-grid gap-2">
+                            <button class="btn btn-success w-100 rounded-2" onclick="openLegadoReader(0)">
+                                <i class="bi bi-eyeglasses"></i> 開啟小說閱讀
+                            </button>
+                            <button type="button" class="btn btn-outline-success btn-sm w-100 rounded-2" data-custom-rules-open="novel">
+                                <i class="bi bi-sliders"></i> 自訂小說來源規則
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card border shadow-sm rounded-3 h-100 bg-white acg-feature-card">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="badge bg-warning-subtle text-warning-emphasis px-2 py-1" style="color: #b45309 !important; background-color: #fef3c7 !important;">遊戲攻略庫</span>
+                            <i class="bi bi-controller text-warning fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold mb-1">🎮 遊戲專區與工具庫</h5>
+                        <p class="text-muted small mb-4">收錄精選手遊與家機工具、官方 Wiki 與資料庫，支援 FGO Chaldea 素材規劃、Mooncell 在線使用與跳轉。</p>
+                        <button class="btn btn-warning w-100 mt-auto rounded-2" onclick="openGameHubModal()">
+                            <i class="bi bi-controller"></i> 開啟遊戲專區
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 觀看歷史區：#watchHistoryGrid 的卡片由 app.js 從紀錄動態產生（可接續播放、單筆刪除）；「清空全部紀錄」呼叫 clearAllWatchHistory()。 -->
+        <!-- 2.5 獨立觀看歷史紀錄專區 (支援卡片網格、動漫/B站/YouTube、接續播放與單筆刪除) -->
+        <section class="card border-0 shadow-sm rounded-4 mb-4" id="acgWatchHistorySection">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-clock-history fs-4 text-danger"></i>
+                        <h5 class="fw-bold mb-0">最近觀看歷史紀錄</h5>
+                        <span class="badge bg-danger-subtle text-danger rounded-pill px-2 py-1" id="watchHistoryBadge">0 部</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-outline-danger btn-sm rounded-pill d-flex align-items-center gap-1" onclick="clearAllWatchHistory()">
+                            <i class="bi bi-trash3"></i> 清空全部紀錄
+                        </button>
+                    </div>
+                </div>
+                <div class="row g-3" id="watchHistoryGrid">
+                    <!-- 動態注入多筆歷史紀錄卡片 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 每週放送表：上方週一～週日分頁按鈕，點擊呼叫 switchCalendarWeekday(星期, 按鈕) 切換；#bangumiAnimeGrid 是該天動畫卡片的容器（acg.js 有 MutationObserver 監看它，卡片一更新就播入場動畫）。「刷新時間表」會強制重新向 Bangumi 要資料。 -->
+        <!-- 3. Bangumi 每週放送時刻表 (週一 ~ 週日) -->
+        <section class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-calendar3 text-primary"></i> 本季每週完整放送時間表</h5>
+                    <button class="btn btn-outline-secondary btn-sm rounded-pill" onclick="loadAcgPageCalendar(true)">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新時間表
+                    </button>
+                </div>
+
+                <!-- 週一至週日 Pills -->
+                <ul class="nav nav-pills gap-2 mb-4 justify-content-center" id="bangumiWeekdayTabs">
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(1, this)" data-day="1">週一</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(2, this)" data-day="2">週二</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(3, this)" data-day="3">週三</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(4, this)" data-day="4">週四</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(5, this)" data-day="5">週五</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(6, this)" data-day="6">週六</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill" onclick="switchCalendarWeekday(7, this)" data-day="7">週日</button></li>
+                </ul>
+
+                <div class="row g-3" id="bangumiAnimeGrid">
+                    <!-- 動態插入卡片 -->
+                </div>
+            </div>
+        </section>
+        </div>
+
+    </main>
+
+    <!-- ==================== 以下全是彈出視窗（Modal），平常隱藏，由 Bootstrap 的 data-bs-toggle / JS 呼叫開啟 ==================== -->
+    <!-- ==================== 模態框 (Modals) ==================== -->
+
+    <!-- 這個視窗讓使用者輸入 Bangumi 帳號，把「在看」的番劇匯入圖書館；填入 Token 後可雙向同步（網站進度回寫 Bangumi）。按鈕呼叫 triggerBangumiUserSync('import' 或 'two-way')，Token 驗證呼叫 verifyBangumiToken()。 -->
+    <!-- 衝突策略單選：兩邊進度不同時，以 Bangumi 或以本網頁為準，選擇後 saveBgmPriority() 會記住。 -->
+    <!-- Bangumi 帳號追番一鍵同步 Modal -->
+    <div class="modal fade" id="bangumiSyncModal" tabindex="-1" aria-labelledby="bgmSyncLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="bgmSyncLabel">
+                        <i class="bi bi-arrow-repeat text-success"></i>
+                        <span>同步 Bangumi 追番清單</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">輸入你在 Bangumi (番組計畫) 的使用者名稱或數字 ID，系統將透過官方 API 自動將你「在看（正在追）」的動畫一次性同步導入你的圖書館！</p>
+
+                    <div class="mb-3">
+                        <label for="bgmUsernameInput" class="form-label fw-semibold">Bangumi 使用者名稱 / ID <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+                            <input type="text" class="form-control" id="bgmUsernameInput" placeholder="例如：sai 或你的數字UID" value="sai">
+                        </div>
+                        <div class="form-text">提示：若不知道用戶名，可查看你在 bangumi.tv 個人主頁網址結尾。</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">作品類別</label>
+                        <select class="form-select" id="bgmSubjectType">
+                            <option value="2" selected>🎬 動畫 (Anime)</option>
+                            <option value="1">📖 書籍 / 漫畫 / 小說 (Book)</option>
+                            <option value="all">🌟 同步全部 (動畫 + 書籍)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">同步狀態範圍</label>
+                        <select class="form-select" id="bgmSyncType">
+                            <option value="3" selected>僅同步「在看 / 在讀」(推薦)</option>
+                            <option value="1">僅同步「想看 / 想讀」</option>
+                            <option value="2">僅同步「看過 / 讀過」</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="bgmTokenInput" class="form-label fw-semibold d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-key-fill text-warning"></i> Bangumi 個人授權令牌 (Token)</span>
+                            <span class="badge bg-primary-subtle text-primary border small">啟用雙向同步必填</span>
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="bi bi-shield-lock"></i></span>
+                            <input type="password" class="form-control font-monospace" id="bgmTokenInput" placeholder="貼上 Bangumi Access Token (可選)">
+                            <button class="btn btn-outline-secondary" type="button" onclick="toggleTokenVisibility('bgmTokenInput', this)" title="顯示/隱藏 Token">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <button class="btn btn-outline-primary" type="button" id="btnVerifyBgmToken" onclick="verifyBangumiToken()" title="向 Bangumi 驗證 Token 是否有效">
+                                <i class="bi bi-shield-check"></i> 驗證令牌
+                            </button>
+                        </div>
+                        <div id="bgmTokenStatus" class="small mt-1 d-none"></div>
+                        <div class="form-text">
+                            填入後可解鎖<strong>「雙向反向同步」</strong>：在網站上觀看動畫或標記進度時，自動回寫 Bangumi！<br>
+                            👉 <a href="https://next.bgm.tv/demo/access-token" target="_blank" rel="noopener noreferrer" class="text-decoration-none">點此至 Bangumi 建立個人 Access Token</a>
+                        </div>
+                    </div>
+
+                    <!-- 雙向同步衝突解決策略 -->
+                    <div class="mb-3 p-3 bg-light rounded-3 border">
+                        <label class="form-label fw-semibold d-flex align-items-center justify-content-between mb-2">
+                            <span><i class="bi bi-sliders2 text-info"></i> 同步衝突優先權策略</span>
+                            <span class="badge bg-secondary-subtle text-secondary small">雙向模式生效</span>
+                        </label>
+                        <div class="d-flex flex-column gap-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="bgmConflictPriority" id="priorityBangumi" value="bangumi" checked onchange="saveBgmPriority(this.value)">
+                                <label class="form-check-label small" for="priorityBangumi">
+                                    <strong><i class="bi bi-cloud-check text-primary"></i> 以 Bangumi 優先 (雲端為準，推薦)</strong>
+                                    <div class="text-muted">若本站記錄與 Bangumi 不一致，以 Bangumi 官方進度與收藏狀態覆蓋本站。</div>
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="bgmConflictPriority" id="priorityLocal" value="local" onchange="saveBgmPriority(this.value)">
+                                <label class="form-check-label small" for="priorityLocal">
+                                    <strong><i class="bi bi-laptop text-success"></i> 以 本網頁 優先 (本地為準)</strong>
+                                    <div class="text-muted">當本網頁有更新的觀看進度時，強制回寫覆蓋 Bangumi 上的官方紀錄。</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="bgmSyncResultAlert" class="alert alert-info py-2 small d-none"></div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">取消</button>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-success rounded-pill px-3" id="startBgmImportOnlyBtn" onclick="triggerBangumiUserSync('import')" title="只將 Bangumi 資料單向匯入至網頁圖書館">
+                            <i class="bi bi-cloud-arrow-down"></i> 僅從 Bangumi 匯入網頁
+                        </button>
+                        <button type="button" class="btn btn-primary rounded-pill px-3" id="startBgmTwoWaySyncBtn" onclick="triggerBangumiUserSync('two-way')" title="比對兩邊進度並雙向回寫">
+                            <i class="bi bi-arrow-repeat"></i> 雙向全量同步
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 播放來源視窗：點輪播或卡片的「播放來源」後出現，顯示動畫封面與可用的播放來源／集數，可手動微調關鍵字重新檢索（searchKazumiFromModal）。來源清單由 JS 注入 #kazumiSourceList。 -->
+    <!-- 0. Kazumi 播放來源 Modal (仿 Kazumi 原生播放來源抽屜) -->
+    <div class="modal fade" id="kazumiSourceModal" tabindex="-1" aria-labelledby="kazumiSourceModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-dark text-white border-secondary rounded-4 shadow-lg overflow-hidden">
+                <div class="modal-header border-bottom border-secondary py-3 px-4 bg-black">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-danger">Kazumi Engine</span>
+                        <h5 class="modal-title fw-bold mb-0" id="kazumiSourceModalLabel">播放來源</h5>
+                    </div>
+                    <!-- 關閉按鈕置於最右上角 -->
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body p-4 bg-dark">
+                    <!-- 動畫標題與封面資訊 -->
+                    <div class="d-flex align-items-center gap-3 p-3 bg-black bg-opacity-50 rounded-3 border border-secondary mb-3">
+                        <img id="kazumiSourceCover" src="https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=700&q=80" alt="封面" class="rounded-2 shadow-sm" style="width: 72px; height: 96px; object-fit: cover;">
+                        <div class="overflow-hidden flex-grow-1">
+                            <h5 id="kazumiSourceTitle" class="fw-bold text-white mb-1 text-truncate">動漫片名</h5>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge border text-white" id="kazumiSourceSummary" style="background-color: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important;">2 個來源 · 正在檢索...</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 搜尋微調列 -->
+                    <div class="input-group input-group-sm mb-3">
+                        <span class="input-group-text bg-black border-secondary text-white-50"><i class="bi bi-search"></i></span>
+                        <input type="text" id="kazumiModalKeywordInput" class="form-control bg-black border-secondary text-white" placeholder="搜尋或微調番劇關鍵字..." onkeydown="if(event.key==='Enter') searchKazumiFromModal(this.value)">
+                        <button class="btn btn-outline-danger" type="button" onclick="searchKazumiFromModal(document.getElementById('kazumiModalKeywordInput').value)">重新檢索</button>
+                    </div>
+                    <!-- 規則來源清單 -->
+                    <div id="kazumiSourceList" class="d-flex flex-column gap-2">
+                        <!-- 動態由 JavaScript 注入來源晶片與選集 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 動漫劇院播放器（最大的視窗）：左邊是播放畫面（支援 <video> 直接播放與 <iframe> 內嵌兩種模式，最上層疊著彈幕層），右邊是選集列表／彈幕列表兩個分頁加發送彈幕。 -->
+    <!-- data-bs-backdrop="static" 代表點視窗外面不會關閉，避免看到一半誤觸。快捷鍵（空白鍵暫停、F 全螢幕、M 靜音）也在 app.js 綁定。 -->
+    <!-- 1. Kazumi 動漫串流播放器 Modal -->
+    <div class="modal fade" id="animePlayerModal" tabindex="-1" aria-labelledby="animeModalLabel" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-theater">
+            <div class="modal-content bg-dark text-white border-secondary rounded-4 shadow-lg overflow-hidden">
+                <div class="modal-header border-bottom border-secondary py-2 px-2 px-md-3 bg-black flex-nowrap align-items-center">
+                    <div class="d-flex align-items-center gap-1 gap-md-2 overflow-hidden flex-shrink-1 me-2">
+                        <span class="badge bg-danger flex-shrink-0 d-none d-sm-inline">Kazumi Engine</span>
+                        <span class="badge bg-danger flex-shrink-0 d-inline d-sm-none">Kazumi</span>
+                        <h6 class="modal-title fw-bold mb-0 text-truncate text-white" id="animePlayerTitle" style="max-width: 140px;">動漫劇院播放器</h6>
+                    </div>
+                    <!-- 控制組居右，支援劇院內快速搜尋，關閉 X 置於最右上角 -->
+                    <div class="d-flex align-items-center gap-1 gap-md-2 ms-auto flex-shrink-0">
+                        <div class="input-group input-group-sm d-none d-xl-flex" style="width: 200px;">
+                            <input type="text" id="theaterHeaderSearchInput" class="form-control bg-dark text-white border-secondary" placeholder="搜尋番劇..." onkeydown="if(event.key==='Enter') searchAnimeFromTheater(this.value)">
+                            <button class="btn btn-outline-danger" type="button" onclick="searchAnimeFromTheater(document.getElementById('theaterHeaderSearchInput').value)" title="搜尋動漫來源">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary px-2 flex-shrink-0" id="danmakuToggleBtn" title="切換彈幕開關">
+                            <i class="bi bi-chat-square-dots text-muted"></i> <span class="d-none d-md-inline" id="danmakuToggleBtnText">彈幕: 關</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-2 flex-shrink-0" id="danmakuPlayPauseBtn" onclick="toggleMasterPlayPause()" title="暫停/繼續影片與彈幕 (快捷鍵: 空白鍵 Space)">
+                            <i class="bi bi-pause-fill"></i> <span id="danmakuPlayPauseBtnText" class="d-none d-md-inline">暫停</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 flex-shrink-0" id="openExternalPlayerBtn" onclick="openCurrentInNewTab()" title="在新分頁另開此播放器頁面 (解決站方禁止內嵌限制)">
+                            <i class="bi bi-box-arrow-up-right"></i> <span class="d-none d-lg-inline">新分頁播放</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 flex-shrink-0" onclick="closeCurrentAnime()" title="關閉當前動畫回到待命">
+                            <i class="bi bi-stop-circle"></i> <span class="d-none d-lg-inline">關閉當前動畫</span>
+                        </button>
+                        <button type="button" class="btn-close btn-close-white ms-1 flex-shrink-0" data-bs-dismiss="modal" aria-label="關閉" onclick="closeAnimePlayer()"></button>
+                    </div>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="row g-0">
+                        <div class="col-lg-8 bg-black position-relative d-flex flex-column align-items-center justify-content-center" style="min-height: 520px;" id="kazumiScreenContainer">
+                            <!-- 全螢幕頂部滑鼠感應區 (移入即刻喚醒控制選項並接收滾輪事件) -->
+                            <div id="kazumiFsTopHoverZone" class="kazumi-fs-hover-zone kazumi-fs-hover-top" title="移入顯示控制列"></div>
+
+                            <!-- 全螢幕中央透明事件代理層 (全螢幕模式下捕獲滑鼠移動、滾輪調音量與單擊暫停/雙擊全螢幕) -->
+                            <div id="kazumiFsScreenOverlay" class="kazumi-fs-screen-overlay"></div>
+
+                            <!-- 全螢幕底部滑鼠感應區 (移入即刻喚醒控制選項並接收滾輪事件) -->
+                            <div id="kazumiFsBottomHoverZone" class="kazumi-fs-hover-zone kazumi-fs-hover-bottom" title="移入顯示控制列"></div>
+
+                            <!-- 頂部懸浮控制列 (全螢幕專用，滑鼠閒置 3 秒自動淡出隱藏) -->
+                            <div id="kazumiFsTopBar" class="kazumi-fs-bar kazumi-fs-top position-absolute top-0 start-0 w-100 d-none align-items-center justify-content-between px-3 py-2" style="z-index: 80 !important;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-danger shadow-sm">Kazumi</span>
+                                    <h6 class="modal-title fw-bold mb-0 text-truncate text-white" id="kazumiFsTitle" style="max-width: 450px;">動漫劇院播放中</h6>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="button" class="btn btn-xs btn-outline-light rounded-pill px-2" onclick="toggleDanmaku()" id="kazumiFsDanmakuToggleBtn" title="切換彈幕顯示/隱藏">
+                                        <i class="bi bi-chat-square-dots"></i> <span id="kazumiFsDanmakuStatusText">彈幕: 開</span>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-warning rounded-pill px-2" onclick="toggleFullscreenEpisodesDrawer()" title="開啟快速選集抽屜">
+                                        <i class="bi bi-list-ol"></i> 選集列表
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2" onclick="toggleKazumiFullscreen()" title="退出全螢幕 (ESC / F)">
+                                        <i class="bi bi-fullscreen-exit"></i> 退出全螢幕
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 側邊浮動快速選集抽屜 (全螢幕專用) -->
+                            <div id="kazumiFsEpisodeDrawer" class="kazumi-fs-drawer position-absolute top-0 end-0 h-100 p-3 bg-dark bg-opacity-95 text-white border-start border-secondary shadow-lg d-none" style="width: 280px; z-index: 85 !important; overflow-y: auto;">
+                                <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary">
+                                    <h6 class="mb-0 fw-bold small"><i class="bi bi-list-ol text-warning"></i> 快速切換選集</h6>
+                                    <button type="button" class="btn-close btn-close-white btn-sm" onclick="toggleFullscreenEpisodesDrawer(false)"></button>
+                                </div>
+                                <div id="kazumiFsEpisodeList" class="d-flex flex-column gap-2">
+                                    <!-- 選集按鈕將動態同步 -->
+                                </div>
+                            </div>
+
+                            <!-- 影片播放器：預設無假影片，純淨黑底待命 -->
+                            <video id="kazumiVideoPlayer" playsinline style="width: 100%; height: 100%; max-height: 500px; background: #000; display: none; cursor: pointer;"></video>
+                            <!-- 內嵌播放器容器 (自動裁切第三方播放器多餘控制項) -->
+                            <div id="kazumiIframeWrapper" class="w-100 position-relative overflow-hidden" style="display: none; height: 490px; max-height: 500px; background: #000;">
+                                <iframe id="kazumiIframePlayer" style="border: none;" allowfullscreen="true" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <!-- 音量調節浮動提示 HUD (支援滑鼠滾輪與鍵盤上下鍵) -->
+                            <div id="kazumiVolumeHud" class="position-absolute top-50 start-50 translate-middle badge bg-dark bg-opacity-80 text-white px-3 py-2 rounded-pill shadow-lg d-none align-items-center gap-2" style="z-index: 80; pointer-events: none; font-size: 1.1rem; border: 1px solid rgba(255,255,255,0.25);">
+                                <i class="bi bi-volume-up-fill" id="volumeHudIcon"></i>
+                                <span id="volumeHudText">100%</span>
+                            </div>
+                            <!-- 跨域防內嵌安全阻擋優雅降級介面 -->
+                            <div id="kazumiBlockedFallback" class="position-absolute top-50 start-50 translate-middle text-center p-4 rounded-4 shadow-lg border border-secondary border-opacity-50" style="display: none; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px); max-width: 520px; width: 90%; z-index: 92 !important; pointer-events: auto !important;">
+                                <div class="mb-3">
+                                    <i class="bi bi-shield-lock-fill text-warning" style="font-size: 2.8rem;"></i>
+                                </div>
+                                <h5 class="fw-bold text-white mb-2">此播放來源設有防內嵌保護</h5>
+                                <p class="small text-white-50 mb-4" id="kazumiBlockedMessage">
+                                    此番劇來源（lmm85 / 站方安全源）限制在第三方內嵌播放。請點擊下方按鈕在新分頁順暢開啟，或一鍵切換至其他免跳轉來源！
+                                </p>
+                                <div class="d-flex flex-wrap justify-content-center gap-2">
+                                    <a id="kazumiBlockedOpenTabBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-warning fw-semibold px-3 py-2 rounded-pill shadow-sm">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i> 在新分頁開啟播放
+                                    </a>
+                                    <button type="button" class="btn btn-outline-info fw-semibold px-3 py-2 rounded-pill shadow-sm" onclick="quickSwitchKazumiSource('agedm')">
+                                        <i class="bi bi-arrow-repeat me-1"></i> 切換為 AGE動漫
+                                    </button>
+                                    <button type="button" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-pill shadow-sm" onclick="quickSwitchKazumiSource('bilibili')">
+                                        <i class="bi bi-tv me-1"></i> 切換為 Bilibili
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- 純淨待命提示畫面 (內建搜尋列，確保最高層級可被直接點擊輸入) -->
+                            <div id="kazumiTheaterPlaceholder" class="position-absolute top-50 start-50 translate-middle text-center px-3" style="max-width: 480px; width: 100%; color: #cbd5e1; z-index: 90 !important; pointer-events: auto !important;">
+                                <div class="film-icon-wrapper mb-3"><i class="bi bi-film d-inline-block text-danger" style="font-size: 3.2rem; filter: drop-shadow(0 0 16px rgba(239, 68, 68, 0.45));"></i></div>
+                                <h5 class="fw-bold text-white mb-1">動漫劇院（待命狀態）</h5>
+                                <p class="small mb-3" style="color: #cbd5e1;">輸入片名即可全網檢索播放來源並開播</p>
+
+                                <div class="input-group input-group-sm shadow-sm">
+                                    <span class="input-group-text bg-dark text-white-50 border-secondary"><i class="bi bi-search"></i></span>
+                                    <input type="text" id="theaterStandbySearchInput" class="form-control bg-dark text-white border-secondary" placeholder="搜尋動漫片名..." onkeydown="if(event.key==='Enter') searchAnimeFromTheater()">
+                                    <button class="btn btn-danger px-3 fw-semibold" type="button" onclick="searchAnimeFromTheater()">
+                                        搜尋來源
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- 彈幕渲染層 (預設顯示於最高圖層 z-index: 50) -->
+                            <div id="danmakuOverlay" class="position-absolute top-0 start-0 w-100 h-100 pointer-events-none overflow-hidden" style="pointer-events: none; z-index: 50 !important;"></div>
+
+                            <!-- 影片與彈幕雙向同步懸浮時間軸與控制列 (支援 iframe 與 HTML5 雙模式跳轉) -->
+                            <div id="danmakuTimelineBar" class="w-100 mt-auto d-flex align-items-center justify-content-between px-3 py-1 bg-black bg-opacity-75 border-top border-secondary border-opacity-50 text-white small position-relative" style="min-height: 40px; z-index: 95 !important; pointer-events: auto;">
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    <button type="button" class="btn btn-xs btn-outline-warning rounded-pill px-2" onclick="toggleMasterPlayPause()" id="danmakuMiniPlayPauseBtn" title="暫停/繼續影片與彈幕 (Space)">
+                                        <i class="bi bi-pause-fill" id="danmakuMiniPlayPauseIcon"></i>
+                                    </button>
+                                    <span class="font-monospace text-warning fw-semibold" id="theaterDanmakuTimeDisplay" style="font-size: 0.8rem; min-width: 90px;">00:00 / 24:00</span>
+                                    <!-- 音量控制項 (按鈕可控、鍵盤方向鍵上下可控、滑鼠滾輪可控) -->
+                                    <div class="d-flex align-items-center gap-1 mx-1" id="kazumiVolumeControlGroup" title="音量控制 (滾輪 / 方向鍵 ↑↓ / M 鍵靜音)">
+                                        <button type="button" class="btn btn-xs btn-outline-light rounded-pill px-2" id="danmakuVolumeBtn" onclick="toggleKazumiVolumeMute()" title="靜音/取消靜音 (快捷鍵: M)">
+                                            <i class="bi bi-volume-up-fill" id="danmakuVolumeIcon"></i>
+                                        </button>
+                                        <input type="range" class="form-range d-none d-sm-inline-block" id="danmakuVolumeSlider" min="0" max="100" step="1" value="100" style="width: 55px; height: 4px; cursor: pointer;" oninput="onKazumiVolumeInput(this.value)" onchange="onKazumiVolumeChange(this.value)" title="調整音量">
+                                        <span id="danmakuVolumeLabel" class="text-white-50 font-monospace d-none d-sm-inline" style="font-size: 0.72rem; min-width: 32px;">100%</span>
+                                    </div>
+                                </div>
+                                <!-- 進度拉桿 -->
+                                <div class="flex-grow-1 mx-3 d-flex align-items-center theater-timeline-slider-wrap">
+                                    <input type="range" class="form-range" id="danmakuTimelineSlider" min="0" max="1440" step="1" value="0" style="cursor: pointer;" oninput="onDanmakuTimelineSliderInput(this.value)" onchange="onDanmakuTimelineSliderChange(this.value)">
+                                </div>
+                                <!-- 全螢幕專用即時發送彈幕輸入列 (預設隱藏，全螢幕時展開) -->
+                                <div id="kazumiFsDanmakuBar" class="d-none align-items-center gap-1 mx-2 flex-grow-1" style="max-width: 280px;">
+                                    <input type="text" id="kazumiFsDanmakuInput" class="form-control form-control-sm bg-dark text-white border-secondary rounded-pill px-3 py-0" style="font-size: 0.75rem; height: 26px;" placeholder="全螢幕發送彈幕 (Enter)..." onkeydown="if(event.key==='Enter') sendFsDanmaku()">
+                                    <button class="btn btn-xs btn-danger rounded-pill px-2 flex-shrink-0" onclick="sendFsDanmaku()">發送</button>
+                                </div>
+                                <!-- 快進快退與全螢幕切換按鍵群 -->
+                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                    <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2" onclick="jumpDanmakuRelative(-10)" title="快退 10 秒"><i class="bi bi-arrow-counterclockwise"></i> -10s</button>
+                                    <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2" onclick="jumpDanmakuRelative(10)" title="快進 10 秒"><i class="bi bi-arrow-clockwise"></i> +10s</button>
+                                    <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 d-none d-sm-inline" onclick="openCurrentInNewTab()" title="在新分頁開啟播放頁面"><i class="bi bi-box-arrow-up-right"></i> 新分頁</button>
+                                    <button type="button" class="btn btn-xs btn-outline-warning rounded-pill px-2 d-none" id="kazumiFsDrawerBtn" onclick="toggleFullscreenEpisodesDrawer()" title="選集清單"><i class="bi bi-list-ol"></i> 選集</button>
+                                    <button type="button" class="btn btn-xs btn-outline-light rounded-pill px-2 ms-1" onclick="toggleKazumiFullscreen()" id="kazumiFullscreenBtn" title="容器級全螢幕播放 (快捷鍵: F)"><i class="bi bi-fullscreen" id="kazumiFsIcon"></i> <span id="kazumiFsBtnText">全螢幕</span></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 右側選集與彈幕輸入 (垂直 flex-column 自適應版面，支援 Tab 切換，絕不遮擋左側影片) -->
+                        <div class="col-lg-4 d-flex flex-column border-start border-secondary p-3 bg-dark kazumi-theater-sidebar position-relative" style="min-height: 520px;">
+                            <!-- 頂部功能條：切換 Tab 與「最近觀看紀錄」懸浮按鈕 -->
+                            <div class="d-flex align-items-center gap-2 mb-2 flex-shrink-0">
+                                <div class="btn-group btn-group-sm flex-grow-1 p-1 bg-black bg-opacity-50 rounded-pill border border-secondary" role="tablist">
+                                    <button type="button" class="btn btn-sm btn-primary rounded-pill fw-bold theater-sidebar-tab active" id="tabBtnEpisodes" onclick="switchTheaterSidebarTab('episodes')">
+                                        <i class="bi bi-list-ol"></i> 選集列表
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-light border-0 rounded-pill fw-semibold text-white theater-sidebar-tab" id="tabBtnDanmaku" onclick="switchTheaterSidebarTab('danmaku')">
+                                        <i class="bi bi-chat-square-text"></i> 彈幕 <span class="badge bg-warning text-dark font-monospace ms-1" id="dmkSidebarCountBadge">0</span>
+                                    </button>
+                                </div>
+                                <!-- 最近觀看紀錄懸浮彈窗切換小按鈕 -->
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 d-flex align-items-center gap-1 flex-shrink-0" id="theaterHistoryFloatingToggleBtn" onclick="toggleTheaterFloatingHistory(event)" title="開啟最近觀看歷史懸浮面板">
+                                    <i class="bi bi-clock-history"></i> <span class="d-none d-sm-inline">歷史</span> <span class="badge bg-danger rounded-pill" id="theaterFloatingHistoryBadge">0</span>
+                                </button>
+                            </div>
+
+                            <!-- 懸浮式最近觀看歷史視窗 (Floating Panel，絕不遮擋推擠選集列表) -->
+                            <div id="theaterFloatingHistoryPanel" class="theater-floating-history-panel shadow-lg" style="display: none;">
+                                <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-secondary border-opacity-40 flex-shrink-0">
+                                    <small class="text-danger fw-bold d-flex align-items-center gap-1">
+                                        <i class="bi bi-clock-history"></i> 最近觀看紀錄
+                                    </small>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" class="btn btn-link btn-xs text-info p-0 text-decoration-none fw-semibold" onclick="openWatchHistoryModal(event)" title="查看完整播放歷史清單">
+                                            <i class="bi bi-grid-fill me-1"></i>全部
+                                        </button>
+                                        <button type="button" class="btn btn-link btn-xs text-secondary p-0 text-decoration-none" onclick="clearAllWatchHistory()" title="清空紀錄">清空</button>
+                                        <button type="button" class="btn btn-link btn-xs text-white-50 p-0 text-decoration-none ms-1" onclick="toggleTheaterFloatingHistory(false)" title="關閉懸浮面板"><i class="bi bi-x-lg"></i></button>
+                                    </div>
+                                </div>
+                                <div id="animeRecentHistoryBox" class="d-flex flex-column gap-2 overflow-auto pe-1" style="max-height: 420px;"></div>
+                            </div>
+
+                            <!-- 1. 滾動選集列表 (佔滿垂直空間，多筆時自適應滾動) -->
+                            <div id="kazumiEpisodesPanel" class="d-flex flex-column flex-grow-1 overflow-hidden" style="min-height: 0;">
+                                <div class="episode-list-container d-flex flex-column gap-2 mb-3 flex-grow-1 overflow-auto" style="min-height: 0; max-height: 440px;">
+                                    <div class="text-secondary small p-3 text-center w-100" id="kazumiEpisodePlaceholder">請先由來源清單選擇集數開播</div>
+                                </div>
+                            </div>
+
+                            <!-- 2. 右側內嵌彈幕列表 (完全不遮擋左側畫面，即時瀏覽與搜尋) -->
+                            <div id="kazumiDanmakuPanel" class="d-none flex-column flex-grow-1 overflow-hidden" style="min-height: 0;">
+                                <div class="input-group input-group-sm mb-2 flex-shrink-0">
+                                    <span class="input-group-text bg-black border-secondary text-white-50"><i class="bi bi-search"></i></span>
+                                    <input type="text" id="dmkSidebarSearchInput" class="form-control bg-black text-white border-secondary" placeholder="搜尋彈幕關鍵字..." oninput="filterDanmakuList(this.value)">
+                                </div>
+                                <div id="danmakuListItemsContainer" class="d-flex flex-column gap-1 mb-2 flex-grow-1 overflow-auto pe-1" style="min-height: 0; max-height: 350px;">
+                                    <div class="text-center py-5 text-white-50 small">
+                                        <i class="bi bi-chat-dots fs-3 d-block mb-2 text-warning opacity-75"></i>
+                                        <div>尚未載入彈幕或當前集數暫無彈幕</div>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between small text-white-50 px-1 py-1 border-top border-secondary border-opacity-50 flex-shrink-0">
+                                    <span id="dmkCurrentSourceLabel">來源：Bilibili 官方即時</span>
+                                    <span class="badge bg-dark border border-secondary text-info font-monospace" id="dmkListTotalBadge">0 則</span>
+                                </div>
+                            </div>
+
+                            <hr class="border-secondary my-2 flex-shrink-0">
+
+                            <!-- 發送彈幕區塊 (穩定沉底，寬度 100%，防止擠壓) -->
+                            <div class="mt-auto pt-1 flex-shrink-0 w-100">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <label class="form-label small text-light mb-0 fw-semibold d-flex align-items-center gap-1">
+                                        <i class="bi bi-send-fill text-primary"></i> 即時發送彈幕
+                                    </label>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" class="btn btn-link btn-xs text-warning p-0 text-decoration-none small text-nowrap d-flex align-items-center gap-1" onclick="switchTheaterSidebarTab('danmaku')" title="檢視所有已載入彈幕列表">
+                                            <i class="bi bi-card-list"></i> <span>彈幕列表</span>
+                                        </button>
+                                        <button type="button" class="btn btn-link btn-xs text-info p-0 text-decoration-none small text-nowrap d-flex align-items-center gap-1" onclick="openDanmakuSettingsModal()" title="開啟 Kazumi 彈幕外觀與播放時間校準設置">
+                                            <i class="bi bi-gear-fill"></i> <span>彈幕設置</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm w-100 shadow-sm">
+                                    <input type="text" id="danmakuInput" class="form-control bg-black text-white border-secondary" placeholder="發送一條彈幕...">
+                                    <button class="btn btn-primary px-3 fw-semibold text-nowrap" type="button" id="sendDanmakuBtn">發送</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈幕設置視窗：「外觀」分頁調字體、透明度、顯示區域、行距、彈幕類型；「播放」分頁選彈幕來源（Bilibili 或彈彈play）、停留時間、時間校準、關鍵字屏蔽、彈彈play 金鑰。滑桿用 oninput 即時套用。 -->
+    <!-- 1.1 Kazumi 仿原生彈幕設置 Modal (外觀與播放時間校準) -->
+    <div class="modal fade" id="danmakuSettingsModal" tabindex="-1" aria-labelledby="danmakuSettingsLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+            <div class="modal-content danmaku-settings-panel border-0 shadow-lg">
+                <div class="modal-header border-bottom border-secondary border-opacity-25 py-3 px-4">
+                    <h5 class="modal-title fw-bold text-white mb-0" id="danmakuSettingsLabel">彈幕設置</h5>
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <!-- 分頁導覽 Tab (外觀 vs 播放) -->
+                    <ul class="nav nav-pills nav-fill danmaku-settings-tabs mb-4 p-1 bg-black bg-opacity-40 rounded-pill" id="danmakuSettingsTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="tab-appearance" data-bs-toggle="pill" data-bs-target="#panel-appearance" type="button" role="tab">外觀</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-playback" data-bs-toggle="pill" data-bs-target="#panel-playback" type="button" role="tab">播放</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="danmakuSettingsTabContent">
+                        <!-- 分頁 1: 外觀 -->
+                        <div class="tab-pane fade show active" id="panel-appearance" role="tabpanel">
+                            <div class="small fw-bold text-success mb-2">顯示效果</div>
+                            <div class="d-flex flex-column gap-3 mb-4">
+                                <div class="danmaku-setting-item">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="dmkFontSize" class="form-label small text-light mb-0">字體大小</label>
+                                        <span class="danmaku-range-val" id="val-dmkFontSize">24</span>
+                                    </div>
+                                    <input type="range" class="form-range" id="dmkFontSize" min="14" max="38" step="1" value="24" oninput="onDanmakuSettingInput('fontSize', this.value)">
+                                </div>
+
+                                <div class="danmaku-setting-item">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="dmkOpacity" class="form-label small text-light mb-0">不透明度</label>
+                                        <span class="danmaku-range-val" id="val-dmkOpacity">100%</span>
+                                    </div>
+                                    <input type="range" class="form-range" id="dmkOpacity" min="20" max="100" step="5" value="100" oninput="onDanmakuSettingInput('opacity', this.value)">
+                                </div>
+
+                                <div class="danmaku-setting-item">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="dmkDisplayArea" class="form-label small text-light mb-0">顯示區域</label>
+                                        <span class="danmaku-range-val" id="val-dmkDisplayArea">100%</span>
+                                    </div>
+                                    <input type="range" class="form-range" id="dmkDisplayArea" min="25" max="100" step="25" value="100" oninput="onDanmakuSettingInput('displayArea', this.value)">
+                                </div>
+
+                                <div class="danmaku-setting-item">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="dmkLineHeight" class="form-label small text-light mb-0">行間距</label>
+                                        <span class="danmaku-range-val" id="val-dmkLineHeight">1.6</span>
+                                    </div>
+                                    <input type="range" class="form-range" id="dmkLineHeight" min="1.0" max="2.4" step="0.1" value="1.6" oninput="onDanmakuSettingInput('lineHeight', this.value)">
+                                </div>
+                            </div>
+
+                            <div class="small fw-bold text-success mb-2">彈幕類型</div>
+                            <div class="danmaku-setting-item d-flex flex-column gap-2">
+                                <div class="form-check form-switch d-flex align-items-center justify-content-between ps-0">
+                                    <label class="form-check-label small text-light" for="dmkTypeScroll">滾動彈幕</label>
+                                    <input class="form-check-input ms-auto" type="checkbox" id="dmkTypeScroll" checked onchange="onDanmakuSettingToggle('scrollDanmaku', this.checked)">
+                                </div>
+                                <div class="form-check form-switch d-flex align-items-center justify-content-between ps-0">
+                                    <label class="form-check-label small text-light" for="dmkTypeTop">頂部固定彈幕</label>
+                                    <input class="form-check-input ms-auto" type="checkbox" id="dmkTypeTop" checked onchange="onDanmakuSettingToggle('topDanmaku', this.checked)">
+                                </div>
+                                <div class="form-check form-switch d-flex align-items-center justify-content-between ps-0">
+                                    <label class="form-check-label small text-light" for="dmkTypeBottom">底部固定彈幕</label>
+                                    <input class="form-check-input ms-auto" type="checkbox" id="dmkTypeBottom" checked onchange="onDanmakuSettingToggle('bottomDanmaku', this.checked)">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 分頁 2: 播放 -->
+                        <div class="tab-pane fade" id="panel-playback" role="tabpanel">
+                            <!-- 1. 彈幕來源模式切換 (Bilibili 官方免金鑰 vs 彈彈play 全網庫) -->
+                            <div class="small fw-bold text-success mb-2 d-flex align-items-center gap-1">
+                                <i class="bi bi-broadcast"></i> 彈幕來源模式
+                            </div>
+                            <div class="p-3 bg-black bg-opacity-60 rounded-3 border border-secondary mb-3">
+                                <div class="d-flex flex-column gap-3">
+                                    <label class="form-check d-flex align-items-start gap-2 cursor-pointer mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="danmakuSourceRadio" id="dmkSourceBili" value="bilibili" checked onchange="onDanmakuSourcePreferenceChanged('bilibili')">
+                                        <div class="flex-grow-1">
+                                            <div class="small text-white fw-bold d-flex align-items-center gap-2">
+                                                <span>🌟 Bilibili 官方即時彈幕</span>
+                                                <span class="badge bg-success text-white" style="font-size: 0.7rem;">免金鑰・直連 B 站</span>
+                                            </div>
+                                            <div class="text-white-50 mt-1" style="font-size: 0.78rem; line-height: 1.4;">
+                                                依照動畫片名自動直連 Bilibili 官方影片彈幕池，不需申請任何第三方金鑰即可穩定觀看。
+                                            </div>
+                                        </div>
+                                    </label>
+                                    <div class="border-top border-secondary border-opacity-50"></div>
+                                    <label class="form-check d-flex align-items-start gap-2 cursor-pointer mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="danmakuSourceRadio" id="dmkSourceDandan" value="dandanplay" onchange="onDanmakuSourcePreferenceChanged('dandanplay')">
+                                        <div class="flex-grow-1">
+                                            <div class="small text-white fw-bold d-flex align-items-center gap-2">
+                                                <span>🌐 彈彈play 全網聚合彈幕庫</span>
+                                                <span class="badge bg-warning text-dark fw-bold" style="font-size: 0.7rem;">全網聚合・需金鑰</span>
+                                            </div>
+                                            <div class="text-white-50 mt-1" style="font-size: 0.78rem; line-height: 1.4;">
+                                                聚合 B 站、巴哈姆特動畫瘋、騰訊等多平臺彈幕，需輸入下方開放平臺 AppId / Secret。
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="small fw-bold text-success mb-2">速度</div>
+                            <div class="d-flex flex-column gap-3 mb-4">
+                                <div class="danmaku-setting-item">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="dmkDuration" class="form-label small text-white fw-semibold mb-0">停留時間</label>
+                                        <span class="danmaku-range-val text-white" id="val-dmkDuration">8 秒</span>
+                                    </div>
+                                    <input type="range" class="form-range" id="dmkDuration" min="4" max="15" step="1" value="8" oninput="onDanmakuSettingInput('duration', this.value)">
+                                </div>
+
+                                <div class="danmaku-setting-item">
+                                    <div class="form-check form-switch d-flex align-items-center justify-content-between ps-0 mb-0">
+                                        <div>
+                                            <div class="small text-white fw-semibold">跟隨影片倍速</div>
+                                            <div class="text-white-50" style="font-size: 0.78rem;">加速播放時彈幕飛行速度同步等比加速</div>
+                                        </div>
+                                        <input class="form-check-input ms-auto" type="checkbox" id="dmkSyncSpeed" checked onchange="onDanmakuSettingToggle('syncSpeed', this.checked)">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="small fw-bold text-success mb-2">校準與過濾</div>
+                            <div class="d-flex flex-column gap-3">
+                                <!-- 時間校準 Offset -->
+                                <div class="danmaku-setting-item">
+                                    <div class="d-flex align-items-center justify-content-between mb-1">
+                                        <label class="form-label small text-white fw-semibold mb-0 d-flex align-items-center gap-1">
+                                            <i class="bi bi-clock-history text-info"></i> 時間校準 (彈幕時間微調)
+                                        </label>
+                                        <span class="badge bg-dark border border-secondary text-info font-monospace" id="val-dmkTimeOffset">0.0s (無偏移)</span>
+                                    </div>
+                                    <div class="text-white-50 mb-2" style="font-size: 0.78rem;">
+                                        彈幕位置與畫面不同步時，點擊按鈕或拖拉提早/延後彈幕：
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1 mb-2 flex-wrap">
+                                        <button type="button" class="btn btn-outline-light btn-xs rounded text-white fw-semibold" onclick="adjustDanmakuOffset(-3)">-3s</button>
+                                        <button type="button" class="btn btn-outline-light btn-xs rounded text-white fw-semibold" onclick="adjustDanmakuOffset(-1)">-1s</button>
+                                        <button type="button" class="btn btn-outline-light btn-xs rounded text-white fw-semibold" onclick="adjustDanmakuOffset(-0.5)">-0.5s</button>
+                                        <button type="button" class="btn btn-success btn-xs rounded text-dark fw-bold px-2" onclick="resetDanmakuOffset()">0s 重置</button>
+                                        <button type="button" class="btn btn-outline-light btn-xs rounded text-white fw-semibold" onclick="adjustDanmakuOffset(+0.5)">+0.5s</button>
+                                        <button type="button" class="btn btn-outline-light btn-xs rounded text-white fw-semibold" onclick="adjustDanmakuOffset(+1)">+1s</button>
+                                        <button type="button" class="btn btn-outline-light btn-xs rounded text-white fw-semibold" onclick="adjustDanmakuOffset(+3)">+3s</button>
+                                    </div>
+                                    <input type="range" class="form-range" id="dmkTimeOffsetRange" min="-10" max="10" step="0.5" value="0" oninput="onDanmakuSettingInput('timeOffset', this.value)">
+                                </div>
+
+                                <!-- 屏蔽規則 -->
+                                <div class="danmaku-setting-item">
+                                    <label for="dmkBlockWords" class="form-label small text-white fw-semibold mb-1 d-flex align-items-center gap-1">
+                                        <i class="bi bi-shield-slash text-danger"></i> 屏蔽規則 (關鍵詞過濾)
+                                    </label>
+                                    <input type="text" class="form-control form-control-sm bg-black border-secondary text-white" id="dmkBlockWords" placeholder="輸入關鍵字以逗號分隔，如：劇透,難看" onchange="onDanmakuSettingBlockWords(this.value)">
+                                </div>
+
+                                <!-- 彈彈play API 金鑰設置折疊 (僅在選擇彈彈play時使用) -->
+                                <div class="danmaku-setting-item" id="dandanKeySettingBox">
+                                    <a class="text-decoration-none small text-warning fw-semibold d-flex align-items-center justify-content-between p-2 rounded bg-black bg-opacity-40 border border-secondary" data-bs-toggle="collapse" href="#dandanConfigCollapse" role="button" aria-expanded="false">
+                                        <span><i class="bi bi-key-fill text-warning"></i> 彈彈play 開放平台金鑰配置</span>
+                                        <i class="bi bi-chevron-down"></i>
+                                    </a>
+                                    <div class="collapse mt-2" id="dandanConfigCollapse">
+                                        <div class="mb-2">
+                                            <label class="form-label text-light fw-semibold small mb-1">AppId</label>
+                                            <input type="text" id="dmkDandanAppId" class="form-control form-control-sm bg-black border-secondary text-white font-monospace placeholder-white-50" placeholder="貼上 AppId">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label text-light fw-semibold small mb-1">AppSecret</label>
+                                            <input type="password" id="dmkDandanAppSecret" class="form-control form-control-sm bg-black border-secondary text-white font-monospace placeholder-white-50" placeholder="貼上 AppSecret">
+                                        </div>
+                                        <button type="button" class="btn btn-warning btn-sm w-100 rounded-pill text-dark fw-bold" onclick="saveDandanplayFromModal()">儲存彈彈play 金鑰</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top border-secondary border-opacity-25 py-2 px-4 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-light btn-sm rounded-pill text-white fw-semibold px-3" onclick="resetDanmakuSettingsDefault()">恢復預設值</button>
+                    <button type="button" class="btn btn-success btn-sm rounded-pill px-4" data-bs-dismiss="modal">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 條漫閱覽器（全螢幕視窗）：沒開漫畫時顯示 3D 立體書架（#mangaBookshelfGrid 由 JS 渲染書本，可搜尋漫畫加入書架）；開了漫畫後在 #mangaPageWrapper 以長條瀑布流顯示圖片，上方工具列有上下話、選集、縮放、收進書架。 -->
+    <!-- 視窗開啟（shown.bs.modal）時 acg.js 會呼叫 renderMangaBookshelf() 重畫書架。 -->
+    <!-- 2. Tachimanga 條漫閱覽器 Modal -->
+    <div class="modal fade" id="mangaReaderModal" tabindex="-1" aria-labelledby="mangaModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content bg-black text-white border-0">
+                <div class="modal-header border-0 bg-dark bg-opacity-75 py-2 px-2 px-md-3 sticky-top flex-nowrap align-items-center">
+                    <div class="d-flex align-items-center gap-1 gap-md-2 overflow-hidden flex-shrink-1 me-2">
+                        <span class="badge bg-primary flex-shrink-0 d-none d-sm-inline">條漫閱覽器</span>
+                        <span class="fw-bold text-truncate" id="mangaModalTitle" style="max-width: 140px;">漫畫閱覽器</span>
+                        <span class="badge bg-primary text-white ms-1 text-truncate d-none d-md-inline" id="mangaCurrentChapterBadge" style="max-width: 120px;">尚未選擇章節</span>
+                        <span class="badge bg-secondary text-white small d-none d-sm-inline" id="mangaPageIndicator"></span>
+                    </div>
+                    <!-- 控制組居右，支援選集、上一話/下一話、搜尋、縮放與關閉 X -->
+                    <div class="d-flex align-items-center gap-1 gap-md-2 ms-auto flex-shrink-0">
+                        <div class="input-group input-group-sm d-none d-xl-flex" style="width: 200px;">
+                            <input type="text" id="mangaHeaderSearchInput" class="form-control bg-dark text-white border-secondary" placeholder="搜尋漫畫..." onkeydown="if(event.key==='Enter') searchMangaFromHeader(this.value)">
+                            <button class="btn btn-outline-primary" type="button" onclick="searchMangaFromHeader(document.getElementById('mangaHeaderSearchInput').value)" title="搜尋漫畫"><i class="bi bi-search"></i></button>
+                        </div>
+                        <button class="btn btn-sm btn-outline-warning rounded-pill px-2 flex-shrink-0" id="mangaAddToShelfBtn" onclick="toggleCurrentMangaToBookshelf()" title="將當前漫畫加入立體書架"><i class="bi bi-bookmark-star"></i> <span class="d-none d-lg-inline">收進書架</span></button>
+                        <button class="btn btn-sm btn-outline-light rounded-pill px-2 flex-shrink-0" id="mangaPrevChapterBtn" onclick="prevMangaChapter()" title="上一話"><i class="bi bi-chevron-left"></i> <span class="d-none d-md-inline">上一話</span></button>
+                        <button class="btn btn-sm btn-outline-light rounded-pill px-2 flex-shrink-0" id="mangaNextChapterBtn" onclick="nextMangaChapter()" title="下一話"><span class="d-none d-md-inline">下一話</span> <i class="bi bi-chevron-right"></i></button>
+                        <button class="btn btn-sm btn-outline-primary rounded-pill px-2 flex-shrink-0" onclick="openMangaChapterPicker()" title="選擇章節"><i class="bi bi-list-ul"></i> <span class="d-none d-sm-inline">選集</span></button>
+                        <div class="btn-group btn-group-sm d-none d-lg-flex flex-shrink-0">
+                            <button class="btn btn-sm btn-outline-secondary text-light" onclick="zoomManga(0.1)" title="放大"><i class="bi bi-zoom-in"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary text-light" onclick="zoomManga(-0.1)" title="縮小"><i class="bi bi-zoom-out"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary text-light" onclick="resetZoomManga()" title="適應寬度"><i class="bi bi-arrows-angle-contract"></i></button>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger rounded-pill px-2 flex-shrink-0" onclick="closeCurrentManga()" title="關閉當前漫畫回到書架">
+                            <i class="bi bi-x-circle"></i> <span class="d-none d-lg-inline">回到書架</span>
+                        </button>
+                        <button type="button" class="btn-close btn-close-white ms-1 flex-shrink-0" data-bs-dismiss="modal" aria-label="關閉"></button>
+                    </div>
+                </div>
+                <!-- 漫畫條漫捲軸主容器 (支援瀑布流與 3D 擬真書架) -->
+                <div class="modal-body p-0 overflow-auto d-flex justify-content-center" id="mangaScrollContainer" style="background: #0b0f19;">
+                    <div class="manga-page-list text-center py-3" id="mangaPageWrapper" style="max-width: 960px; width: 100%; transition: transform 0.2s ease;">
+                        <!-- 3D 擬真條漫書架 (Manga Bookshelf) -->
+                        <div class="bookshelf-container py-4 text-start" id="tachimangaPlaceholder">
+                            <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 px-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-collection-fill fs-4 text-primary"></i>
+                                    <div>
+                                        <h5 class="fw-bold text-white mb-0">條漫立體藏書閣</h5>
+                                        <span class="text-white-50 small">點選書本立即開卷 · 支援全網搜尋收錄</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <div class="input-group input-group-sm" style="width: 260px;">
+                                        <input type="text" id="mangaStandbySearchInput" class="form-control bg-dark text-white border-secondary" placeholder="搜尋漫畫加入書架..." onkeydown="if(event.key==='Enter') searchMangaFromStandby()">
+                                        <button class="btn btn-primary" type="button" onclick="searchMangaFromStandby()"><i class="bi bi-search"></i> 搜尋</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 書架層架 -->
+                            <div class="bookshelf-shelf">
+                                <div class="bookshelf-books-row" id="mangaBookshelfGrid">
+                                    <!-- 由 JS 動態注入 3D 漫畫書本 -->
+                                </div>
+                                <div class="bookshelf-plank"></div>
+                            </div>
+
+                            <!-- 漫畫閱讀歷史紀錄區 -->
+                            <div id="mangaRecentHistoryBox" class="mt-2 text-start w-100" style="display: none;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 漫畫搜尋與章節選集視窗：先搜尋出漫畫清單，選一部後同一個容器改成顯示章節；「重選作品」回到搜尋結果。 -->
+    <!-- 2.5 Tachimanga 漫畫來源與選集抽屜 Modal -->
+    <div class="modal fade" id="mangaSourceModal" tabindex="-1" aria-labelledby="mangaSourceModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-dark text-white border-secondary rounded-4 shadow-lg overflow-hidden">
+                <div class="modal-header border-bottom border-secondary py-3 px-4 bg-black">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-primary">漫畫</span>
+                        <h5 class="modal-title fw-bold mb-0" id="mangaSourceModalLabel">漫畫搜尋與章節選集</h5>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body p-4 bg-dark">
+                    <!-- 搜尋列 -->
+                    <div class="input-group input-group-sm mb-3">
+                        <span class="input-group-text bg-black border-secondary text-secondary"><i class="bi bi-search"></i></span>
+                        <input type="text" id="mangaDrawerKeywordInput" class="form-control bg-black border-secondary text-white" placeholder="輸入漫畫名稱..." onkeydown="if(event.key==='Enter') searchMangaFromDrawer(this.value)">
+                        <button class="btn btn-primary" type="button" onclick="searchMangaFromDrawer(document.getElementById('mangaDrawerKeywordInput').value)">檢索漫畫</button>
+                    </div>
+
+                    <!-- 當前選擇漫畫摘要 (選中漫畫後顯示) -->
+                    <div id="mangaSelectedSummaryBox" class="d-none align-items-center gap-3 p-3 bg-black bg-opacity-50 rounded-3 border border-secondary mb-3">
+                        <img id="mangaSelectedCover" src="" alt="封面" class="rounded-2 shadow-sm" style="width: 72px; height: 96px; object-fit: cover;">
+                        <div class="overflow-hidden flex-grow-1">
+                            <h5 id="mangaSelectedTitle" class="fw-bold text-white mb-1 text-truncate">漫畫名稱</h5>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary-subtle text-primary" id="mangaSelectedAuthor">作者資訊</span>
+                                <span class="badge bg-secondary border border-secondary text-white" id="mangaSelectedChapterCount">共 0 話</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="backToMangaSearchResults()"><i class="bi bi-arrow-left"></i> 重選作品</button>
+                    </div>
+
+                    <!-- 搜尋結果卡片清單 / 章節選集容器 -->
+                    <div id="mangaSearchResultsContainer" class="d-flex flex-column gap-2" style="max-height: 420px; overflow-y: auto;">
+                        <div class="text-secondary text-center py-4">輸入片名開始檢索全網漫畫庫</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 沉浸小說閱讀器（全螢幕視窗）：和條漫類似，沒開書時顯示小說立體書房（可搜尋、可上傳 TXT/EPUB），開書後顯示章節內文。 -->
+    <!-- 外觀設定：羊皮紙／純白／暗黑三種主題、A-/A+ 字級、自訂字色。寬螢幕直接顯示按鈕，窄螢幕收進下拉選單。 -->
+    <!-- 3. Legado 沉浸小說閱讀器 Modal -->
+    <div class="modal fade" id="novelReaderModal" tabindex="-1" aria-labelledby="novelModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content border-0 novel-theme-sepia" id="novelContentContainer">
+                <!-- 頂部小說控制列 -->
+                <div class="modal-header border-bottom py-2 px-2 px-md-3 shadow-sm flex-nowrap align-items-center" id="novelHeader">
+                    <div class="d-flex align-items-center gap-1 gap-md-2 overflow-hidden flex-shrink-1 me-2">
+                        <span class="badge bg-success flex-shrink-0 d-none d-sm-inline">小說閱讀器</span>
+                        <h6 class="modal-title fw-bold mb-0 text-truncate" id="novelBookTitle" style="max-width: 130px;">沉浸小說閱讀</h6>
+                        <span class="badge bg-success-subtle text-success small text-truncate d-none d-lg-inline" id="novelChapterBadge" style="max-width: 140px;">尚未選擇章節</span>
+                    </div>
+                    <!-- 控制組居右，支援選集、上一章/下一章、搜尋、主題設定、關閉當前小說與關閉 X -->
+                    <div class="d-flex align-items-center gap-1 gap-md-2 ms-auto flex-shrink-0">
+                        <div class="input-group input-group-sm d-none d-xxl-flex" style="width: 180px;">
+                            <input type="text" id="novelHeaderSearchInput" class="form-control" placeholder="搜尋小說..." onkeydown="if(event.key==='Enter') searchNovelFromHeader(this.value)">
+                            <button class="btn btn-outline-success" type="button" onclick="searchNovelFromHeader(document.getElementById('novelHeaderSearchInput').value)" title="搜尋小說"><i class="bi bi-search"></i></button>
+                        </div>
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 flex-shrink-0" id="novelHeaderPrevBtn" onclick="switchNovelChapter(-1)" title="上一章"><i class="bi bi-chevron-left"></i> <span class="d-none d-md-inline">上一章</span></button>
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 flex-shrink-0" id="novelHeaderNextBtn" onclick="switchNovelChapter(1)" title="下一章"><span class="d-none d-md-inline">下一章</span> <i class="bi bi-chevron-right"></i></button>
+                        <button class="btn btn-sm btn-outline-success rounded-pill px-2 flex-shrink-0" onclick="openNovelChapterPicker()" title="選擇章節目錄"><i class="bi bi-list-ul"></i> <span class="d-none d-sm-inline">目錄</span></button>
+
+                        <!-- 桌面版主題與外觀設定 (寬螢幕直接呈現) -->
+                        <div class="d-none d-xl-flex align-items-center gap-2">
+                            <!-- 主題切換 -->
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-secondary active" id="novelThemeSepiaBtn" onclick="setNovelTheme('sepia')" title="羊皮紙護眼黃">📜 羊皮紙</button>
+                                <button class="btn btn-outline-secondary" id="novelThemeWhiteBtn" onclick="setNovelTheme('white')" title="純淨白">☀️ 純白</button>
+                                <button class="btn btn-outline-secondary" id="novelThemeDarkBtn" onclick="setNovelTheme('dark')" title="夜間深黑">🌙 暗黑</button>
+                            </div>
+
+                            <!-- 自訂字體顏色 -->
+                            <div class="d-flex align-items-center gap-1 border border-secondary border-opacity-25 rounded-pill px-2 py-1 bg-body-tertiary bg-opacity-25" title="自訂閱讀字體顏色">
+                                <i class="bi bi-palette text-secondary small"></i>
+                                <input type="color" id="novelCustomColorPicker" class="form-control form-control-color border-0 p-0" style="width: 20px; height: 20px; cursor: pointer; background: transparent;" value="#2d241e" oninput="setNovelCustomTextColor(this.value)" title="自訂正文字體顏色">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary opacity-75" onclick="resetNovelCustomTextColor()" title="重置為預設主題顏色" style="font-size: 0.75rem;"><i class="bi bi-arrow-counterclockwise"></i></button>
+                            </div>
+
+                            <!-- 字級大小 -->
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-secondary" onclick="adjustNovelFontSize(-2)" title="縮小字體">A-</button>
+                                <button class="btn btn-outline-secondary" onclick="adjustNovelFontSize(2)" title="放大字體">A+</button>
+                            </div>
+                        </div>
+
+                        <!-- 行動端與窄螢幕外觀設定齒輪下拉選單 (避免擠爆 Header) -->
+                        <div class="dropdown d-xl-none flex-shrink-0">
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 dropdown-toggle" type="button" id="novelMobileSettingsBtn" data-bs-toggle="dropdown" aria-expanded="false" title="外觀與主題設定">
+                                <i class="bi bi-palette-fill"></i>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end p-3 shadow-lg border border-secondary-subtle" style="min-width: 260px;">
+                                <div class="fw-bold small text-muted mb-2"><i class="bi bi-paint-bucket me-1"></i> 閱讀主題風格</div>
+                                <div class="btn-group btn-group-sm w-100 mb-3">
+                                    <button class="btn btn-outline-secondary" onclick="setNovelTheme('sepia')">📜 羊皮紙</button>
+                                    <button class="btn btn-outline-secondary" onclick="setNovelTheme('white')">☀️ 純白</button>
+                                    <button class="btn btn-outline-secondary" onclick="setNovelTheme('dark')">🌙 暗黑</button>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <span class="small text-muted"><i class="bi bi-fonts me-1"></i> 字級縮放</span>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-secondary" onclick="adjustNovelFontSize(-2)">A-</button>
+                                        <button class="btn btn-outline-secondary" onclick="adjustNovelFontSize(2)">A+</button>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <span class="small text-muted"><i class="bi bi-palette me-1"></i> 自訂正文字色</span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="color" class="form-control form-control-color border-0 p-0" style="width: 22px; height: 22px; cursor: pointer; background: transparent;" value="#2d241e" oninput="setNovelCustomTextColor(this.value)">
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-secondary" onclick="resetNovelCustomTextColor()" title="重設字色"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-sm btn-outline-warning rounded-pill px-2 flex-shrink-0" id="novelAddToShelfBtn" onclick="toggleCurrentNovelToBookshelf()" title="將當前小說加入立體書房"><i class="bi bi-bookmark-star"></i> <span class="d-none d-lg-inline">收進書房</span></button>
+                        <button class="btn btn-sm btn-outline-danger rounded-pill px-2 flex-shrink-0" onclick="closeCurrentNovel()" title="關閉當前小說回到書架">
+                            <i class="bi bi-x-circle"></i> <span class="d-none d-lg-inline">回到書房</span>
+                        </button>
+                        <button type="button" class="btn-close ms-1 flex-shrink-0" data-bs-dismiss="modal" aria-label="關閉" onclick="closeNovelReader()"></button>
+                    </div>
+                </div>
+                <!-- 小說閱讀主容器 (支援沉浸閱讀與 3D 擬真書房) -->
+                <div class="modal-body p-4 p-md-5 overflow-auto" id="novelBodyWrapper">
+                    <div class="novel-article-box mx-auto" style="max-width: 960px; line-height: 2.1; font-size: 18px;" id="novelArticleContent">
+                        <!-- 3D 擬真沉浸小說書架 (Novel Bookshelf) -->
+                        <div class="bookshelf-container py-3 text-start" id="legadoPlaceholder">
+                            <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 px-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-book-half fs-4 text-success"></i>
+                                    <div>
+                                        <h5 class="fw-bold mb-0 novel-standby-title">沉浸小說立體書房</h5>
+                                        <span class="small novel-standby-desc">點擊書脊開啟閱讀 · 支援拖曳上傳 TXT / EPUB</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <div class="input-group input-group-sm" style="width: 240px;">
+                                        <input type="text" id="novelStandbySearchInput" class="form-control border-secondary-subtle" placeholder="搜尋小說加入書房..." onkeydown="if(event.key==='Enter') searchNovelFromStandby()">
+                                        <button class="btn btn-success" type="button" onclick="searchNovelFromStandby()"><i class="bi bi-search"></i> 搜尋</button>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill fw-semibold" onclick="document.getElementById('novelLocalFileInput').click()">
+                                        <i class="bi bi-upload"></i> 上傳電子書
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 書架層架 -->
+                            <div class="bookshelf-shelf">
+                                <div class="bookshelf-books-row" id="novelBookshelfGrid">
+                                    <!-- 由 JS 動態注入 3D 小說書本 -->
+                                </div>
+                                <div class="bookshelf-plank"></div>
+                            </div>
+
+                            <!-- 小說閱讀歷史紀錄區（renderNovelHistoryStandby 動態產生） -->
+                            <div id="novelRecentHistoryBox" class="mt-2 text-start w-100" style="display: none;"></div>
+
+                            <!-- 上傳檔案隱藏 Input -->
+                            <input type="file" id="novelLocalFileInput" accept=".txt,.epub" class="d-none" onchange="if(this.files[0]) handleNovelFileUpload(this.files[0])">
+                        </div>
+
+                        <!-- 沉浸式章節內文區 -->
+                        <div id="novelReadingArea" style="display: none;">
+                            <h3 class="fw-bold mb-4 pb-3 border-bottom" id="novelChapterHeading"></h3>
+                            <div id="novelChapterParagraphs" class="novel-paragraphs mb-5">
+                                <!-- 動態渲染段落 -->
+                            </div>
+
+                            <!-- 章節切換底部按鈕 -->
+                            <div class="d-flex justify-content-between align-items-center mt-5 pt-4 border-top mx-auto" style="max-width: 760px;">
+                                <button class="btn btn-outline-secondary" id="novelBottomPrevBtn" onclick="switchNovelChapter(-1)"><i class="bi bi-chevron-left"></i> 上一章</button>
+                                <button class="btn btn-outline-success" onclick="openNovelChapterPicker()"><i class="bi bi-list-ul"></i> 章節目錄</button>
+                                <button class="btn btn-outline-secondary" id="novelBottomNextBtn" onclick="switchNovelChapter(1)">下一章 <i class="bi bi-chevron-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 小說搜尋與章節選集視窗：可切換書源（小説家になろう／カクヨム），搜尋後選書再選章節。 -->
+    <!-- 3.5 Legado 小說來源與選集抽屜 Modal -->
+    <div class="modal fade" id="novelSourceModal" tabindex="-1" aria-labelledby="novelSourceModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-dark text-white border-secondary rounded-4 shadow-lg overflow-hidden">
+                <div class="modal-header border-bottom border-secondary py-3 px-4 bg-black">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-success">小說</span>
+                        <h5 class="modal-title fw-bold mb-0" id="novelSourceModalLabel">小說搜尋與章節選集</h5>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body p-4 bg-dark">
+                    <!-- 書源切換按鈕列 (日本小說：小説家になろう vs カクヨム，皆為免登入線上書源) -->
+                    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="small text-white-50 fw-semibold"><i class="bi bi-hdd-network"></i> 小說書源：</span>
+                            <div class="d-flex align-items-center gap-2" role="group" aria-label="小說書源切換">
+                                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 py-1 fw-bold novel-source-pill" id="sourcePill-syosetu" onclick="setNovelSource('syosetu')">
+                                    <i class="bi bi-book me-1"></i> 小説家になろう
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3 py-1 text-white novel-source-pill" id="sourcePill-kakuyomu" onclick="setNovelSource('kakuyomu')">
+                                    <i class="bi bi-journal-richtext me-1"></i> カクヨム
+                                </button>
+                            </div>
+                        </div>
+                        <span class="badge bg-dark border border-secondary text-white-50 small" id="currentNovelSourceBadge">當前：小説家になろう</span>
+                    </div>
+
+                    <!-- 獨立檢索列：無寬度限制、直覺、防文字截斷 -->
+                    <div class="input-group mb-3">
+                        <input type="text" id="novelDrawerKeywordInput" class="form-control bg-black border-secondary text-white py-2" placeholder="輸入日本小說名稱或作者（日文 / 漢字）..." onkeydown="if(event.key==='Enter') searchNovelFromDrawer(this.value)">
+                        <button class="btn btn-success px-4 fw-semibold" type="button" onclick="searchNovelFromDrawer(document.getElementById('novelDrawerKeywordInput').value)">
+                            <i class="bi bi-search me-1"></i> 檢索小說
+                        </button>
+                    </div>
+
+                    <!-- 當前選擇小說摘要 (選中小說後顯示) -->
+                    <div id="novelSelectedSummaryBox" class="d-none align-items-center gap-3 p-3 bg-black bg-opacity-50 rounded-3 border border-secondary mb-3">
+                        <img id="novelSelectedCover" src="" alt="封面" class="rounded-2 shadow-sm" style="width: 72px; height: 96px; object-fit: cover;">
+                        <div class="overflow-hidden flex-grow-1">
+                            <h5 id="novelSelectedTitle" class="fw-bold text-white mb-1 text-truncate">小說名稱</h5>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge bg-success-subtle text-success" id="novelSelectedAuthor">作者資訊</span>
+                                <span class="badge bg-secondary border border-secondary text-white" id="novelSelectedChapterCount">共 0 章</span>
+                            </div>
+                            <p class="small text-white-50 mb-0 text-truncate" id="novelSelectedIntro"></p>
+                        </div>
+                        <button class="btn btn-sm btn-outline-light text-white px-3" onclick="backToNovelSearchResults()"><i class="bi bi-arrow-left"></i> 重選作品</button>
+                    </div>
+
+                    <!-- 搜尋結果卡片清單 / 章節選集容器 (強制 overflow-x: hidden 防止橫向滾動條) -->
+                    <div id="novelSearchResultsContainer" style="max-height: 480px; overflow-y: auto; overflow-x: hidden !important;">
+                        <div class="text-center py-5 text-secondary">
+                            <i class="bi bi-book-half fs-2 d-block mb-2 text-success opacity-75"></i>
+                            <div>輸入小說關鍵字或由主頁熱門點擊檢索</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲專區視窗（Vue 3）：.modal-content 整塊是 Vue 模板，由 app.js 的 mountGameHub() 在第一次打開時掛載。
+         卡片清單（v-for）、搜尋（v-model 即時過濾）、恢復預設、自訂加入、刪除都由 Vue 管理；資料來源是 sessionStorage。
+         事件一律寫 v-on:/v-bind: 完整寫法（不用 @ / : 縮寫），因為無縫換頁會用 importNode 複製這段 HTML。 -->
+    <!-- 4. ACG 遊戲專區與攻略庫 Modal -->
+    <div class="modal fade" id="gameHubModal" tabindex="-1" aria-labelledby="gameHubModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content bg-dark text-white border-secondary rounded-4 shadow-lg overflow-hidden" id="gameHubApp">
+                <div class="modal-header border-bottom border-secondary py-3 px-4 bg-black">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-warning text-dark fw-bold">Game Hub</span>
+                        <h5 class="modal-title fw-bold mb-0 text-white" id="gameHubModalLabel"><i class="bi bi-controller text-warning me-1"></i> ACG 遊戲專區與攻略資料庫</h5>
+                    </div>
+                    <div class="d-flex align-items-center gap-1.5 gap-md-2 ms-auto flex-shrink-0">
+                        <button class="btn btn-sm btn-outline-light game-hub-round-btn d-flex align-items-center justify-content-center" v-on:click="resetDefaults" title="恢復所有被刪除的預設遊戲卡片">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                            <span class="d-none d-md-inline ms-1">恢復預設</span>
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning game-hub-round-btn d-flex align-items-center justify-content-center" v-on:click="openAddForm" title="自定義加入遊戲/Wiki">
+                            <i class="bi bi-plus-lg"></i>
+                            <span class="d-none d-md-inline ms-1">自訂加入</span>
+                        </button>
+                        <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="關閉"></button>
+                    </div>
+                </div>
+                <div class="modal-body p-4 bg-dark">
+                    <!-- 搜尋列與簡介 -->
+                    <div class="row align-items-center mb-4 g-2">
+                        <div class="col-12 col-md-6">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-black border-secondary text-white-50"><i class="bi bi-search"></i></span>
+                                <input type="text" id="gameHubSearchInput" class="form-control bg-black border-secondary text-white" placeholder="搜尋遊戲名稱、Wiki 或功能關鍵字..." v-model="keyword">
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6 text-md-end text-white-50 small">
+                            <span>點擊「在線開啟」直接在當前頁面操作，或點擊「跳轉原網頁」另開新分頁。</span>
+                        </div>
+                    </div>
+
+                    <!-- 遊戲卡片網格 (Grid)：每張卡片由 v-for 依 filteredGames 產生 -->
+                    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3" id="gameHubGridContainer">
+                        <div class="col" v-for="game in filteredGames" v-bind:key="game.id">
+                            <div class="card h-100 spotlight-card border-glow game-card-glass shadow-sm rounded-4 overflow-hidden text-white">
+                                <div class="card-body p-3 d-flex flex-column">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="badge" v-bind:class="game.badgeClass || 'bg-warning text-dark fw-bold'">{{ game.badge || '熱門工具' }}</span>
+                                        <span class="small text-white-50"><i class="bi bi-controller fs-6 text-warning"></i></span>
+                                    </div>
+                                    <h6 class="fw-bold mb-1 text-white">{{ game.title }}</h6>
+                                    <div class="mb-2 d-flex flex-wrap gap-1">
+                                        <span v-for="t in (game.tags || [])" class="badge bg-secondary-subtle text-light border border-secondary border-opacity-50 small" style="font-size: 0.68rem;">{{ t }}</span>
+                                    </div>
+                                    <p class="small text-white-50 mb-3 flex-grow-1" style="font-size: 0.8rem; line-height: 1.45; color: #cbd5e1 !important;">{{ game.desc }}</p>
+                                    <div class="game-card-actions d-flex align-items-center gap-1.5 mt-auto pt-2 border-top border-secondary border-opacity-25">
+                                        <!-- itch.io / unityroom / B站小遊戲 禁止 iframe 嵌入：只給「開啟暢玩」另開分頁 -->
+                                        <button v-if="isExternal(game)" class="btn btn-sm btn-primary flex-grow-1 rounded-pill fw-semibold shadow-sm" v-on:click="openNewTab(game.url)">
+                                            <i class="bi bi-box-arrow-up-right"></i> 開啟暢玩
+                                        </button>
+                                        <template v-else>
+                                            <button class="btn btn-sm btn-primary flex-grow-1 rounded-pill fw-semibold shadow-sm text-nowrap" style="font-size: 0.8rem; padding: 0.32rem 0.5rem;" v-on:click="openInline(game)">
+                                                <i class="bi bi-window-fullscreen me-1"></i> 在線開啟
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-info rounded-pill text-nowrap" style="font-size: 0.8rem; padding: 0.32rem 0.55rem;" v-on:click="openNewTab(game.url)" title="另開新分頁跳轉原網頁">
+                                                <i class="bi bi-box-arrow-up-right"></i> 跳轉
+                                            </button>
+                                        </template>
+                                        <button class="btn btn-sm btn-outline-danger rounded-pill px-2" v-on:click="removeGame(game)" v-bind:title="game.isCustom ? '刪除自定義卡片' : '移除此預設卡片'">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 最後一格固定是「新增自定義遊戲 / Wiki」 -->
+                        <div class="col">
+                            <div class="card h-100 border border-secondary border-opacity-50 shadow-sm rounded-3 d-flex flex-column align-items-center justify-content-center p-4 text-center cursor-pointer" style="background: rgba(30, 41, 59, 0.45); border-style: dashed !important; min-height: 180px; cursor: pointer; transition: background 0.2s;" v-on:click="openAddForm" title="點擊新增您喜愛的遊戲攻略或資料庫">
+                                <i class="bi bi-plus-circle-dotted fs-1 text-warning mb-2 opacity-75"></i>
+                                <h6 class="fw-bold text-white mb-1">新增自定義遊戲 / Wiki</h6>
+                                <p class="small text-white-50 mb-0" style="font-size: 0.78rem; color: #94a3b8 !important;">可自訂加入任何遊戲 Wiki 百科、素材工具或地圖</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲工具內嵌視窗：用 iframe 在目前頁面直接開啟 Wiki／工具，也可重新載入、另開新分頁、返回遊戲庫。 -->
+    <!-- 4.5 遊戲在線工具與 Wiki 內嵌視窗 Modal (當前網頁開新畫面) -->
+    <div class="modal fade" id="gameToolModal" tabindex="-1" aria-labelledby="gameToolModalLabel" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content bg-dark text-white border-0">
+                <div class="modal-header border-bottom border-secondary py-2 px-2 px-md-3 bg-black d-flex align-items-center justify-content-between flex-nowrap" style="min-height: 52px;">
+                    <div class="d-flex align-items-center gap-1.5 gap-md-2 overflow-hidden me-2" style="min-width: 0; flex: 1 1 auto;">
+                        <span class="badge bg-warning text-dark fw-bold flex-shrink-0" style="font-size: 0.75rem;">在線運行</span>
+                        <h6 class="modal-title fw-bold mb-0 text-truncate text-white" id="gameToolModalTitle" style="font-size: 0.92rem;">遊戲工具視窗</h6>
+                    </div>
+                    <div class="d-flex align-items-center gap-1.5 gap-md-2 flex-shrink-0 ms-auto">
+                        <button class="btn btn-sm btn-outline-light game-tool-header-btn" onclick="reloadGameToolIframe()" title="重新整理當前工具畫面">
+                            <i class="bi bi-arrow-clockwise"></i>
+                            <span class="d-none d-md-inline ms-1">重新載入</span>
+                        </button>
+                        <button class="btn btn-sm btn-outline-info game-tool-header-btn" onclick="openGameToolInNewTab()" title="在新分頁開啟原始網站">
+                            <i class="bi bi-box-arrow-up-right"></i>
+                            <span class="d-none d-md-inline ms-1">跳轉原網頁</span>
+                        </button>
+                        <button class="btn btn-sm btn-warning text-dark fw-bold game-tool-header-btn" onclick="backToGameHub()" title="返回遊戲專區選擇其他工具">
+                            <i class="bi bi-grid-fill"></i>
+                            <span class="d-none d-md-inline ms-1">返回遊戲庫</span>
+                        </button>
+                        <button type="button" class="btn-close btn-close-white ms-1 flex-shrink-0" data-bs-dismiss="modal" aria-label="關閉" onclick="closeGameToolViewer()"></button>
+                    </div>
+                </div>
+                <div class="modal-body p-0 overflow-hidden position-relative" style="background: #0f172a;">
+                    <!-- 載入中 Spinner -->
+                    <div id="gameToolLoadingIndicator" class="position-absolute top-50 start-50 translate-middle text-center" style="z-index: 10;">
+                        <div class="spinner-border text-warning mb-2" role="status"></div>
+                        <div class="small text-white-50">正在載入遊戲工具環境...</div>
+                    </div>
+                    <iframe id="gameToolIframe" class="w-100 h-100 position-relative" style="min-height: calc(100vh - 58px); border: none; z-index: 20; background: #0f172a;" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂新增遊戲視窗：填名稱、網址、標籤、說明後按「儲存加入」，saveCustomGame() 會存起來並出現在遊戲庫。 -->
+    <!-- 4.6 自定義新增遊戲 Wiki / 工具 Modal -->
+    <div class="modal fade" id="addCustomGameModal" tabindex="-1" aria-labelledby="addCustomGameModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-secondary rounded-4 shadow">
+                <div class="modal-header border-bottom border-secondary py-3 px-4 bg-black">
+                    <h5 class="modal-title fw-bold text-white" id="addCustomGameModalLabel"><i class="bi bi-plus-circle text-warning me-1"></i> 新增自定義遊戲 Wiki / 工具</h5>
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-white">遊戲 / 工具名稱</label>
+                        <input type="text" id="customGameNameInput" class="form-control bg-black border-secondary text-white" placeholder="例如：碧藍航線 Wiki、原神祈願模擬器">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-white">工具或 Wiki 網址 (URL)</label>
+                        <input type="url" id="customGameUrlInput" class="form-control bg-black border-secondary text-white" placeholder="https://...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-white">標籤分類 (以逗號分隔)</label>
+                        <input type="text" id="customGameTagsInput" class="form-control bg-black border-secondary text-white" placeholder="例如：手遊, 攻略, 養成">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-white">簡短說明 (選填)</label>
+                        <textarea id="customGameDescInput" class="form-control bg-black border-secondary text-white" rows="2" placeholder="備註工具用途或重點攻略..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top border-secondary p-3 bg-black">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-warning text-dark fw-bold rounded-pill px-4" onclick="saveCustomGame()">儲存加入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全部觀看歷史視窗：用較大的格狀列出所有觀看紀錄（動漫／B站／YouTube），可清空。內容由 JS 注入 #modalWatchHistoryGrid。 -->
+    <!-- 播放歷史清單 Modal -->
+    <div class="modal fade" id="watchHistoryModal" tabindex="-1" aria-labelledby="watchHistoryModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom py-3 px-4 d-flex align-items-center">
+                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0" id="watchHistoryModalLabel">
+                        <i class="bi bi-clock-history text-danger"></i>
+                        <span>全部觀看歷史紀錄 (動漫 / B站 / YouTube)</span>
+                        <span class="badge bg-danger-subtle text-danger rounded-pill px-2 py-1 ms-2" id="modalWatchHistoryBadge">0 部</span>
+                    </h5>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill d-flex align-items-center gap-1" onclick="clearAllWatchHistory()">
+                            <i class="bi bi-trash3"></i> 清空全部
+                        </button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                    </div>
+                </div>
+                <div class="modal-body p-4 bg-light">
+                    <div class="row g-3" id="modalWatchHistoryGrid">
+                        <!-- 動態渲染卡片 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 回到頂端按鈕，捲動超過一定距離才會顯示（邏輯在 app.js） -->
+    <!-- 回到頂端浮動按鈕 (只在外層頁面顯示；開啟內頁對話框時由 CSS 隱藏) -->
+    <button type="button" id="backToTopBtn" class="back-to-top" aria-label="回到頂端" title="回到頂端">
+      <i class="bi bi-arrow-up" aria-hidden="true"></i>
+    </button>
+
+    <!-- ========== 腳本載入區（順序有意義）：GSAP 動畫 -> Bootstrap -> app.js -> acg.js -> custom-rules.js；放在 body 最後是為了讓畫面先出現 ========== -->
+    <!-- GSAP 3 高效能專業動畫庫 + ScrollTrigger（捲動進場動畫），固定 3.12.5 版、放在本地 js/vendor/ 不依賴 CDN -->
+    <script src="js/vendor/gsap.min.js"></script>
+    <script src="js/vendor/ScrollTrigger.min.js"></script>
+    <!-- 雙向捲動進場共用模組（index.html 也用），要在 acg.js 之前載入 -->
+    <script src="js/scroll-reveal.js"></script>
+    <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
+    <script>if (typeof gsap !== "undefined") gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => { gsap.globalTimeline.timeScale(20); return () => gsap.globalTimeline.timeScale(1); });</script>
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="js/vendor/bootstrap.bundle.min.js"></script>
+    <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
+    <!-- App Logic JS -->
+    <script src="js/app.js?v=20261211_p6desk"></script>
+    <script src="js/appearance.js?v=20261210_p3c"></script>
+    <!-- 階段 1：繼續閱讀資料（getRecentReading，ACG 頁的 Ctrl+K 也用）與 Ctrl+K 全站搜尋 -->
+    <script src="js/continue-reading.js?v=20261211_pick"></script>
+    <script src="js/reading-desk.js?v=20261211_pick2"></script>
+    <script src="js/ai-summary.js?v=20261210_p3b"></script>
+    <script src="js/three-stage.js?v=20261210_p3c"></script>
+    <script src="js/three-book.js?v=20261210_p3c"></script>
+    <script src="js/three-tower.js?v=20261211_kinds"></script>
+    <script src="js/three-anime-box.js?v=20261210_p3cfix"></script>
+    <script src="js/shelves.js?v=20261211_share"></script>
+    <script src="js/command-palette.js?v=20261210_p2"></script>
+    <!-- 階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理 -->
+    <script src="js/notifications.js?v=20261210_p4"></script>
+    <!-- 階段 4：Web Push（通知權限、裝置管理；Service Worker 是根目錄的 sw.js） -->
+    <script src="js/push.js?v=20261210_p4m"></script>
+    <!-- 音樂動態島避開導覽列按鈕（實際量測重疊才移到導覽列下方） -->
+    <script src="js/island-dodge.js?v=20261210_1"></script>
+    <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
+    <script src="js/study-room.js?v=20261210_p1b"></script>
+    <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
+    <script src="js/tour.js?v=20261211_p6desk"></script>
+    <!-- 階段 1：匯入書籤（ACG 頁也要載入：從這頁 SPA 換到主頁時不會再執行新頁面的 script） -->
+    <script src="js/bookmark-import.js?v=20261210_p1"></script>
+    <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
+    <script src="js/site-viewer.js?v=20261210_p6"></script>
+    <!-- ACG Dedicated Module JS -->
+    <script src="js/acg.js?v=20261210_p1"></script>
+    <!-- 使用者自訂來源規則 (動畫 Kazumi 規則 / 漫畫 XPath 規則 / 搜尋跳轉) -->
+    <script src="js/custom-rules.js?v=20261211_api"></script>
+
+
+
+    <!-- 全螢幕固定的垃圾桶：把書架上的書拖曳到這裡放開就會刪除，顯示／隱藏由 acg.js 與 app.js 控制 -->
+    <!-- 全螢幕固定懸浮垃圾桶 (條漫與沉浸小說立體書房 拖曳刪除) -->
+    <div class="global-bookshelf-trash" id="globalBookshelfTrashBin" title="拖曳書本至此丟入垃圾桶刪除" style="display: none;">
+        <div class="trash-icon-wrap">
+            <i class="bi bi-trash3-fill"></i>
+        </div>
+        <div class="trash-label">
+            <span class="trash-title">拖曳丟入垃圾桶</span>
+            <span class="trash-desc">放開後化作粉末移出書架</span>
+        </div>
+    </div>
+
+</body>
+</html>
