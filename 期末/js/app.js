@@ -6216,7 +6216,8 @@ window.closeCurrentAnime = function () {
 const DANMAKU_SETTINGS_KEY = "kazumi_danmaku_settings";
 
 // 彈幕的預設設定；使用者在「彈幕設定」視窗改的值會合併蓋掉這些預設
-let danmakuConfig = {
+// 彈幕出廠設定只寫這一份：宣告與「恢復預設」共用（以前兩處各寫一份，恢復預設漏了 sourcePreference）
+const DANMAKU_DEFAULTS = Object.freeze({
   sourcePreference: "bilibili", // "bilibili" (免金鑰官方直連) 或 "dandanplay" (需金鑰全網聚合)
   fontSize: 24, // 14 ~ 38 px
   opacity: 100, // 20 ~ 100 %
@@ -6229,7 +6230,8 @@ let danmakuConfig = {
   scrollDanmaku: true,
   topDanmaku: true,
   bottomDanmaku: true,
-};
+});
+let danmakuConfig = { ...DANMAKU_DEFAULTS };
 
 /**
  * 從 sessionStorage 讀回之前存的彈幕設定，用 Object.assign 合併進 danmakuConfig。
@@ -7499,19 +7501,7 @@ window.resetDanmakuOffset = function () {
 
 // 「恢復預設」按鈕：把所有彈幕設定改回出廠值並重新套用
 window.resetDanmakuSettingsDefault = function () {
-  danmakuConfig = {
-    fontSize: 24,
-    opacity: 100,
-    displayArea: 100,
-    lineHeight: 1.6,
-    duration: 8,
-    syncSpeed: true,
-    timeOffset: 0.0,
-    blockWords: "",
-    scrollDanmaku: true,
-    topDanmaku: true,
-    bottomDanmaku: true,
-  };
+  danmakuConfig = { ...DANMAKU_DEFAULTS };
 
   saveDanmakuSettings();
 

@@ -970,20 +970,9 @@ async function handleSyncRoute(req, res) {
                 const acc = await accountsDb.findOne({ username });
                 return sendJson(res, 200, {
                     success: true,
+                    // 共用 publicUser（登入／註冊回應同一份欄位，避免兩處各寫一份又改漏），再加上個人資料頁才用的三個欄位
                     profile: {
-                        username: acc.username,
-                        name: acc.name || acc.username,
-                        role: acc.role || '使用者',
-                        avatar: acc.avatar || 'default',
-                        bio: acc.bio || '',
-                        sortPref: acc.sortPref || 'clicks',
-                        themePref: acc.themePref || 'dark',
-                        palette: normalizePalette(acc.palette),
-                        layoutPref: normalizeLayoutPref(acc.layoutPref),
-                        tourSeen: normalizeTourSeen(acc.tourSeen),
-                        studyPref: normalizeStudyPref(acc.studyPref),
-                        themeShelves: normalizeThemeShelves(acc.themeShelves),
-                        publicShelf: normalizePublicShelf(acc.publicShelf),
+                        ...publicUser(acc),
                         defaultSort: acc.defaultSort || null,
                         defaultCategory: acc.defaultCategory || null,
                         spotlightPref: typeof acc.spotlightPref === 'boolean' ? acc.spotlightPref : null
