@@ -4,7 +4,7 @@
 
 // @namespace    http://tampermonkey.net/
 
-// @version      1.12.0
+// @version      1.13.0
 
 // @description  完美相容 YouTube、Bangumi、動漫劇院全域影片/彈幕雙向秒級同步橋樑 (解決跨域 iframe 暫停/跳轉割裂)、自由拖曳移動位置、開關懸浮球與 Alt + B 快捷鍵收藏！Alt + N 開啟快捷記事本 (可附畫面截圖) 一鍵存進圖書館。
 
@@ -1467,7 +1467,11 @@
 
         const imgWrap = document.createElement("div");
 
-        imgWrap.style.cssText = "position: relative; width: 100%; height: 120px; background: #f1f5f9; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;";
+        // 1.13.0：預覽框加高 (視窗矮時跟著縮)、深色底，圖片完整顯示不裁切；◀ ▶ 移到圖片外側不擋圖
+        imgWrap.style.cssText = "position: relative; flex: 1 1 auto; min-width: 0; height: clamp(120px, 26vh, 210px); background: #0f172a; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;";
+
+        const coverRow = document.createElement("div");
+        coverRow.style.cssText = "display: flex; align-items: center; gap: 6px;";
 
         // ◀ ▶ 切換候選封面 (只有一張以上候選時才顯示)
         ["prev", "next"].forEach(dir => {
@@ -1476,10 +1480,11 @@
             b.type = "button";
             b.textContent = dir === "prev" ? "◀" : "▶";
             b.title = dir === "prev" ? "上一張候選封面" : "下一張候選封面";
-            b.style.cssText = `position: absolute; top: 50%; ${dir === "prev" ? "left" : "right"}: 6px; transform: translateY(-50%); z-index: 1; width: 28px; height: 28px; border: none; border-radius: 50%; background: rgba(15,23,42,0.6); color: #fff; font-size: 12px; cursor: pointer; display: none; padding: 0; line-height: 28px;`;
+            b.style.cssText = `flex: 0 0 28px; order: ${dir === "prev" ? 0 : 2}; width: 28px; height: 28px; border: none; border-radius: 50%; background: rgba(15,23,42,0.75); color: #fff; font-size: 12px; cursor: pointer; display: none; padding: 0; line-height: 28px;`;
             b.addEventListener("click", () => stepCoverCandidate(dir === "prev" ? -1 : 1));
-            imgWrap.appendChild(b);
+            coverRow.appendChild(b);
         });
+        imgWrap.style.order = "1";
 
         const previewImg = document.createElement("img");
 
@@ -1487,11 +1492,13 @@
 
         previewImg.setAttribute("referrerpolicy", "no-referrer");
 
-        previewImg.style.cssText = "width: 100%; height: 100%; object-fit: cover;";
+        previewImg.style.cssText = "display: block; width: 100%; height: 100%; object-fit: contain;";
 
         imgWrap.appendChild(previewImg);
 
-        coverBox.appendChild(imgWrap);
+        coverRow.appendChild(imgWrap);
+
+        coverBox.appendChild(coverRow);
 
         body.appendChild(coverBox);
 
@@ -1703,13 +1710,13 @@
 
         // 事件綁定
 
-        closeBtn.addEventListener("click", () => overlay.style.setProperty("display", "none", "important"));
+        closeBtn.addEventListener("click", wlCollectorHide);
 
-        cancelBtn.addEventListener("click", () => overlay.style.setProperty("display", "none", "important"));
+        cancelBtn.addEventListener("click", wlCollectorHide);
 
         overlay.addEventListener("click", (e) => {
 
-            if (e.target === overlay) overlay.style.setProperty("display", "none", "important");
+            if (e.target === overlay) wlCollectorHide();
 
         });
 
@@ -1913,12 +1920,30 @@
 
             modal.style.setProperty("display", "flex", "important");
 
+            // 1.13.0：開著時按 Esc 關閉 (等同「取消」)，跟 Alt+N 記事本一致；關閉時移除監聽，不影響網頁自己的 Esc
+            window.addEventListener("keydown", wlCollectorEsc, true);
+
         } else {
 
-            modal.style.setProperty("display", "none", "important");
+            wlCollectorHide();
 
         }
 
+    }
+
+    /** 收藏對話框開著時的 Esc 處理 (捕獲階段，搶在網頁之前；只在視窗開著時才掛上)。 */
+    function wlCollectorEsc(e) {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        wlCollectorHide();
+    }
+
+    /** 關閉收藏對話框，並移除 Esc 監聽。 */
+    function wlCollectorHide() {
+        window.removeEventListener("keydown", wlCollectorEsc, true);
+        const modal = document.getElementById("wl-collector-modal");
+        if (modal) modal.style.setProperty("display", "none", "important");
     }
 
 
@@ -2016,8 +2041,7 @@
                         }
                         const portLabel = wlTargetLabel(url);
                         showNotice(`🎉 成功收藏至 Web Library！(${portLabel})`);
-                        const modal = document.getElementById("wl-collector-modal");
-                        if (modal) modal.style.setProperty("display", "none", "important");
+                        wlCollectorHide();
                     } else {
                         if (res.status === 401) { wlForgetToken(url); authFailed = true; }
                         tryNext();
@@ -2049,7 +2073,7 @@
 
         showNotice(notice || "✨ 伺服器未開啟，收藏已複製！可回圖書館貼上新增。");
 
-        document.getElementById("wl-collector-modal").style.setProperty("display", "none", "important");
+        wlCollectorHide();
 
     }
 

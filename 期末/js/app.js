@@ -55,7 +55,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi", "/api/push"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi", "/api/push", "/api/announcements"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 
@@ -362,6 +362,8 @@ async function seamlessNavigateTo(url, isPopState = false) {
     // 導覽列與 body 換掉了：重新套用站長提示、回報問題選單項目與頁尾（js/feedback.js）
     if (typeof window.initOwnerSetupHint === "function") window.initOwnerSetupHint();
     if (window.WLFeedback && typeof window.WLFeedback.refresh === "function") window.WLFeedback.refresh();
+    // 第 34 項：展示站提示條在 body 裡，換頁後重新放上
+    if (window.WLSiteInfo && typeof window.WLSiteInfo.refreshBanner === "function") window.WLSiteInfo.refreshBanner();
     // 階段 2：同步新頁面的通知鈴鐺未讀數與首頁「新書到館」時間軸
     if (window.NotificationsCenter && typeof window.NotificationsCenter.init === "function") {
       window.NotificationsCenter.init();
@@ -4721,6 +4723,25 @@ window.openKazumiSourceModal = function (animeTitle = "", animeCover = "") {
 
 // 向單一來源搜尋片名。內建來源走 GET /api/kazumi/rule-search?q=片名&source=來源id（伺服器代為爬取），
 // 使用者自訂規則的來源則在瀏覽器端用 CustomRules 處理。
+// 第 31 項：「播放來源」視窗的 AI 解說。片名用目前搜尋的關鍵字，簡介附上各來源搜到的作品名稱，
+// 讓 AI 說明這部作品在講什麼、哪一筆是正篇／劇場版／OVA（沿用 AiSummary.explain 的 API 與視窗）。
+window.explainKazumiSources = function () {
+  const kw = document.getElementById("kazumiModalKeywordInput");
+  const title = ((kw && kw.value) || kazumiState.title || "").trim();
+  if (!title || !window.AiSummary) return;
+  const names = [];
+  if (kazumiState.sources instanceof Map) {
+    kazumiState.sources.forEach((s) => (s.results || []).forEach((r) => {
+      const t = r && String(r.title || "").trim();
+      if (t && !names.includes(t)) names.push(t);
+    }));
+  }
+  const desc = names.length
+    ? `播放來源搜到的作品名稱：${names.slice(0, 30).join("、")}。請順便說明這些名稱裡哪個是正篇（TV 版）、哪些是劇場版、OVA 或續作。`
+    : "";
+  window.AiSummary.explain({ kind: "anime", title, desc });
+};
+
 // 結果寫入 kazumiState.sources 並重畫清單：有結果->done（預設展開）、沒結果->empty、例外->error。
 async function fetchRuleSearch(sourceId, title) {
   const state = kazumiState.sources.get(sourceId);
@@ -5852,6 +5873,8 @@ window.openKazumiPlayer = function (title = "", src = "") {
             }
 
             if (realCover) kazumiState.cover = realCover;
+            // 第 40 項：記下「這支影片自己的封面」，切換分 P 寫歷史時用它，不用共用的 kazumiState.cover
+            kazumiState.biliCover = { bvid, cover: realCover };
 
             let hist = window.getWatchHistoryList
               ? window.getWatchHistoryList()
@@ -6017,7 +6040,7 @@ function renderKazumiEpisodes(bvid, episodes) {
       if (typeof window.saveWatchHistory === "function") {
         window.saveWatchHistory(
           baseTitle,
-          kazumiState.cover || "",
+          (kazumiState.biliCover && kazumiState.biliCover.bvid === bvid && kazumiState.biliCover.cover) || "",
           epTitle,
           `https://www.bilibili.com/video/${bvid}?p=${ep.page}`,
           0,
@@ -9750,6 +9773,7 @@ function renderMangaSearchResults(results, q) {
             </div>
             <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
                 <div class="d-flex align-items-center gap-1">
+                    <button class="btn btn-xs btn-outline-warning rounded-pill px-2" onclick="window.AiSummary && AiSummary.explain({ kind: 'manga', title: ${jsArg(m.title)}, desc: ${jsArg(`作者：${m.author || "未知"}${m.brief ? "；簡介：" + m.brief : ""}`)} })" title="用 AI 解說這部漫畫在講什麼"><i class="bi bi-stars"></i> AI</button>
                     <button class="btn btn-xs ${shelfBtnClass} rounded-pill px-2" onclick="toggleMangaBookshelfItem(${jsArg(m.title)}, ${jsArg(coverUrl)}, this)" title="${shelfBtnTitle}">
                         ${shelfBtnText}
                     </button>
@@ -13558,6 +13582,14 @@ window.writeWatchHistoryStore = function (list, sync = true) {
   }, 1500);
 };
 
+// 這張封面是不是「動畫作品海報」：Bangumi 圖床（bgm.tv）或動畫用的「動漫影片」預設圖。
+// 影片（Bilibili／YouTube）紀錄的封面若是這種，就是寫入時沿用了上一部動畫的海報（第 40 項）。
+function isAnimePosterCover(url) {
+  if (!url) return false;
+  return /^(?:https?:)?\/\/(?:[\w-]+\.)*bgm\.tv\//i.test(url) ||
+    (url.startsWith("data:image/svg") && url.includes("動漫影片"));
+}
+
 // 取得「觀看歷史」陣列（來源見上方 readWatchHistoryStore）。
 // 讀取時順便做資料清洗（舊格式遷移、補封面、清掉無效的待命紀錄），有修正就寫回去。
 // 壞掉的 JSON 會被 try/catch 接住，回傳空陣列。
@@ -13590,10 +13622,23 @@ window.getWatchHistoryList = function () {
     let hasFixed = false;
 
     list.forEach((item) => {
+      // 第 40 項：舊版把動畫海報（Bangumi 圖或「動漫影片」預設圖）誤存成 Bilibili／YouTube 影片的封面，讀取時改回該平台的圖
+      if (
+        (item.platform === "bilibili" || item.platform === "youtube") &&
+        isAnimePosterCover(item.cover)
+      ) {
+        item.cover = "";
+      }
+
       if (!item.cover || item.cover.includes("photo-1578632767115")) {
-        item.cover = window.getFallbackAnimeCover
-          ? window.getFallbackAnimeCover(item.title, item.platform)
+        const ytId = item.platform === "youtube" && item.playUrl
+          ? (item.playUrl.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/) || [])[1]
           : "";
+        item.cover = ytId
+          ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
+          : window.getFallbackAnimeCover
+            ? window.getFallbackAnimeCover(item.title, item.platform)
+            : "";
         hasFixed = true;
       } else if (item.platform === "youtube" && item.playUrl) {
         // 正規表示式：從 YouTube 各種網址格式（?v= / embed / shorts / youtu.be）抓 11 碼影片 ID，
@@ -13737,14 +13782,11 @@ window.saveWatchHistory = function (
             ? window.getFallbackAnimeCover(cleanTitle, "youtube")
             : "";
       } else if (detectedPlatform === "bilibili") {
-        finalCover =
-          kazumiState &&
-          kazumiState.cover &&
-          !kazumiState.cover.includes("photo-1578632767115")
-            ? kazumiState.cover
-            : window.getFallbackAnimeCover
-              ? window.getFallbackAnimeCover(cleanTitle, "bilibili")
-              : "";
+        // 第 40 項：不要沿用 kazumiState.cover（那是上一部動畫的海報），先用 Bilibili 預設圖，
+        // 等 /api/kazumi/resolve 拿到影片自己的封面（B 站 pic）再換上
+        finalCover = window.getFallbackAnimeCover
+          ? window.getFallbackAnimeCover(cleanTitle, "bilibili")
+          : "";
       } else {
         finalCover =
           kazumiState &&

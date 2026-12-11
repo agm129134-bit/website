@@ -110,7 +110,7 @@
     <!-- 【自訂樣式】css/style.css 是我們自己寫的樣式(深色模式、卡片、靈動島、播放器等)；?v= 是版本號，改檔後可強制瀏覽器重抓，避免吃到舊快取 -->
     <!-- Custom Styles -->
 
-    <link rel="stylesheet" href="css/style.css?v=20261211_feedback" />
+    <link rel="stylesheet" href="css/style.css?v=20261211_s6b" />
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
     <link rel="stylesheet" href="css/push.css?v=20261210_p4" />
     <link rel="stylesheet" href="css/reading-desk.css?v=20261211_pick2" />
@@ -1876,6 +1876,11 @@ node server.js</pre>
 
                 <!-- 3. 體驗偏好 -->
                 <div class="tab-pane fade" id="profile-pref" role="tabpanel">
+                  <!-- 待修清單第 38 項：公開書架的開關在獨立視窗，這裡放入口，免得在設定裡找不到 -->
+                  <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 mb-3">
+                    <span class="small"><i class="bi bi-globe2 me-1" aria-hidden="true"></i>公開書架（唯讀分享連結）的開關與分類在另一個視窗</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="bootstrap.Modal.getInstance(document.getElementById('editProfileModal'))?.hide(); window.openPublicShelfSettings && openPublicShelfSettings();">開啟公開書架設定</button>
+                  </div>
                   <div class="row g-3">
                     <div class="col-md-6">
                       <label class="form-label fw-bold small">首頁書籤預設排序方式</label>
@@ -2692,6 +2697,16 @@ node server.js</pre>
                   >
                 </div>
               </div>
+
+              <!-- 第 31 項：AI 解說這部作品（附上各來源搜到的名稱，說明哪個是正篇／劇場版） -->
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-warning flex-shrink-0"
+                onclick="window.explainKazumiSources && explainKazumiSources()"
+                title="用 AI 解說這部動畫在講什麼、哪一筆是正篇或劇場版"
+              >
+                <i class="bi bi-stars"></i> AI 解說
+              </button>
             </div>
 
             <!-- 搜尋微調列 -->
@@ -5556,13 +5571,13 @@ node server.js</pre>
     <!-- App Logic JS -->
 
     <!-- 共用站台資訊（/api/site-info 只打一次），要在 app.js／shelves.js／learn.js／feedback.js 之前 -->
-    <script src="js/site-info.js?v=20261211_dedupe2"></script>
-    <script src="js/app.js?v=20261211_selfhost"></script>
+    <script src="js/site-info.js?v=20261211_s6b"></script>
+    <script src="js/app.js?v=20261211_s6b"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
-    <script src="js/command-palette.js?v=20261211_feedback"></script>
+    <script src="js/command-palette.js?v=20261211_s6b"></script>
     <!-- 回報問題與 GitHub 倉庫連結（js/feedback.js；倉庫網址來自 /api/site-info） -->
-    <script src="js/feedback.js?v=20261211_selfhost"></script>
+    <script src="js/feedback.js?v=20261211_s6b"></script>
     <!-- 階段 1：繼續閱讀卡片 -->
     <script src="js/continue-reading.js?v=20261211_pick"></script>
     <script src="js/reading-desk.js?v=20261211_pick2"></script>
@@ -5571,17 +5586,19 @@ node server.js</pre>
     <script src="js/three-book.js?v=20261210_p3c"></script>
     <script src="js/three-tower.js?v=20261211_kinds"></script>
     <script src="js/three-anime-box.js?v=20261210_p3cfix"></script>
-    <script src="js/shelves.js?v=20261211_dedupe2"></script>
+    <script src="js/shelves.js?v=20261211_s6b"></script>
     <!-- 階段 2：通知鈴鐺、新書到館時間軸與訂閱資料夾管理 -->
-    <script src="js/notifications.js?v=20261210_p4"></script>
+    <!-- 第 35 項：站務公告（要在 notifications.js 之前） -->
+    <script src="js/announcements.js?v=20261211_s6b"></script>
+    <script src="js/notifications.js?v=20261211_s6b"></script>
     <!-- 階段 4：Web Push（通知權限、裝置管理；Service Worker 是根目錄的 sw.js） -->
-    <script src="js/push.js?v=20261210_p4m"></script>
+    <script src="js/push.js?v=20261211_s6b"></script>
     <!-- 音樂動態島避開導覽列按鈕（實際量測重疊才移到導覽列下方） -->
     <script src="js/island-dodge.js?v=20261210_1"></script>
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
     <script src="js/study-room.js?v=20261210_p1b"></script>
     <!-- 階段 1：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
-    <script src="js/tour.js?v=20261211_p6desk"></script>
+    <script src="js/tour.js?v=20261211_s6b"></script>
     <!-- 階段 1：匯入書籤（瀏覽器書籤 HTML／本站 JSON，先預覽再匯入；取代 app.js 舊的 JSON 匯入） -->
     <script src="js/bookmark-import.js?v=20261210_p1"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->

@@ -75,7 +75,10 @@
     if (countEl) countEl.textContent = `顯示 ${filtered.length} / ${allItems.length} 筆`;
 
     if (filtered.length === 0) {
-      grid.innerHTML = `<div class="text-center py-5 text-muted" style="grid-column:1/-1;">沒有符合條件的公開項目。</div>`;
+      // 第 38 項：整個書架是空的（擁有者沒勾任何公開分類）和「篩選後沒結果」分開說明
+      grid.innerHTML = allItems.length === 0
+        ? `<div class="text-center py-5 text-muted" style="grid-column:1/-1;">這個書架目前沒有公開的書籤。<br><span class="small">書架擁有者可能還沒在「公開書架設定」勾選要公開的分類。</span></div>`
+        : `<div class="text-center py-5 text-muted" style="grid-column:1/-1;">沒有符合條件的公開項目。</div>`;
       return;
     }
 
@@ -178,9 +181,12 @@
       const res = await fetch(`/api/public-shelf/${encodeURIComponent(code)}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        // 第 38 項：404 時講清楚可能原因，而不是只說不存在
         renderError(
-          res.status === 429 ? "請求過於頻繁" : "此公開書架不存在或已關閉",
-          (data && data.error) || "請向書架擁有者確認最新的公開連結。"
+          res.status === 429 ? "請求過於頻繁" : "這個書架不在本站",
+          res.status === 429
+            ? (data && data.error) || "請一分鐘後再試。"
+            : `本站（${location.host}）找不到這個公開書架。可能是：連結是在另一台伺服器產生的（公開書架只能在書籤所在的那台打開）、展示站資料已在重新部署時清空，或擁有者已關閉公開或重新產生了代碼。請向書架擁有者確認最新的公開連結。`
         );
         return;
       }

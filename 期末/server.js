@@ -34,7 +34,8 @@ const { handleSubscriptionsRoute, startSubscriptionScheduler } = require('./api/
 const { handlePacksRoute, syncSystemPacks } = require('./api/packs');
 const { handlePublicShelfRoute } = require('./api/public-shelf');
 const { handleAiRoute } = require('./api/ai');
-const { handlePushRoute } = require('./api/push');
+const { handlePushRoute, sendPushToUser } = require('./api/push');
+const { handleAnnouncementsRoute, pushPendingAnnouncements, siteNotice } = require('./api/announcements');
 
 // PORT 優先吃環境變數（Docker / 雲端平台會設定），沒有就用 8090。
 // 期末專案使用 8090 端口（避開 8000、3000 與課堂的 8080，避免端口衝突）
@@ -91,6 +92,10 @@ function readRepoUrl() {
     return m ? `https://github.com/${m[1]}/${m[2]}` : '';
 }
 const REPO_URL = readRepoUrl();
+
+// 第 34 項：資料會不會在重新部署／閒置重啟後清空。Render 免費方案會自動帶 RENDER 環境變數；
+// 其他暫時性的主機（或想在本機測試提示條）設 EPHEMERAL_DATA=1。
+const EPHEMERAL_DATA = Boolean(process.env.RENDER) || String(process.env.EPHEMERAL_DATA || '').trim() === '1';
 if (process.env.REPO_URL && !REPO_URL) console.warn('⚠️  REPO_URL 格式不正確（需為 https://github.com/擁有者/倉庫），已忽略');
 
 // GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長、倉庫網址；不回站長帳號名稱）
@@ -100,7 +105,8 @@ function handleSiteInfoRoute(req, res) {
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL, ownerConfigured: OWNER_CONFIGURED, repoUrl: REPO_URL }));
+    // 第 34 項：ephemeral（資料會清空）與 siteNotice（環境變數 SITE_NOTICE，事先公告重新部署等）給前端提示條用
+    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL, ownerConfigured: OWNER_CONFIGURED, repoUrl: REPO_URL, ephemeral: EPHEMERAL_DATA, siteNotice: siteNotice() }));
 }
 
 // handleHealthRoute(req, res)：健康檢查端點（給 UptimeRobot 等外部監控用）。
@@ -152,6 +158,7 @@ const API_ROUTES = [
     [['/api/public-shelf'], handlePublicShelfRoute], // 公開書架唯讀頁資料（免登入、限流；階段 3A）
     [['/api/ai'], handleAiRoute],         // AI 摘要：使用者自帶 key、供應商設定與產生摘要（階段 3B）
     [['/api/push'], handlePushRoute],     // Web Push：裝置訂閱、測試推播、推播設定（階段 4）
+    [['/api/announcements'], handleAnnouncementsRoute], // 站務公告（announcements.json＋SITE_NOTICE；第 35 項）
     [['/api/docker'], handleDockerRoute]  // 容器管理與一鍵部署
 ];
 
@@ -316,6 +323,9 @@ function startServer(port) {
 
         // 啟動訂閱背景排程（僅 ENABLE_SCHEDULER=true 時啟用）
         startSubscriptionScheduler();
+
+        // 第 35 項：把還沒推播過的站務公告推給有開推播的裝置（每次啟動只推新的那幾則）
+        pushPendingAnnouncements(sendPushToUser).catch((e) => console.warn('⚠️  [站務公告] 推播失敗：', e.message));
     });
 }
 

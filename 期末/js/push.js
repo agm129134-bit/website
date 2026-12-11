@@ -336,6 +336,28 @@
     sw.appendChild(label);
     section.appendChild(sw);
 
+    // 第 35 項：站務公告推播開關（預設開；伺服器啟動時把新公告推給開著的帳號）
+    const annSw = el("div", "form-check form-switch push-hide-switch");
+    const annInput = el("input", "form-check-input");
+    annInput.type = "checkbox";
+    annInput.id = "pushAnnouncementsSwitch";
+    annInput.setAttribute("role", "switch");
+    annInput.checked = data.announcements !== false;
+    const annLabel = el("label", "form-check-label small", "站務公告（新功能、修正與重新部署的消息）");
+    annLabel.htmlFor = annInput.id;
+    annInput.addEventListener("change", async () => {
+      annInput.disabled = true;
+      const r = await api("/api/push/settings", { method: "PUT", body: { announcements: annInput.checked } });
+      if (!r.res.ok || !r.data.ok) {
+        annInput.checked = !annInput.checked;
+        toast(r.data.error || "儲存失敗", "bi-exclamation-triangle text-warning");
+      }
+      annInput.disabled = false;
+    });
+    annSw.appendChild(annInput);
+    annSw.appendChild(annLabel);
+    section.appendChild(annSw);
+
     // 已登記裝置
     const listHead = el("div", "small fw-semibold mt-2 mb-1", `已登記的裝置（${devices.length}/10）`);
     section.appendChild(listHead);
@@ -377,6 +399,12 @@
   async function handlePushOpen(urlStr) {
     let u;
     try { u = new URL(urlStr, location.origin); } catch (e) { return; }
+    // 第 35 項：站務公告推播 → 打開公告內容（沒帶 id 就列出全部）
+    if (u.searchParams.get("push") === "announcement") {
+      const id = u.searchParams.get("ann") || "";
+      if (window.WLAnnouncements) window.WLAnnouncements.open(/^[A-Za-z0-9_.-]{3,80}$/.test(id) ? id : "");
+      return;
+    }
     if (u.searchParams.get("push") !== "arrivals") return;
     const ntf = u.searchParams.get("ntf");
     if (ntf && /^[A-Za-z0-9_-]{3,40}$/.test(ntf) && isLoggedIn()) {
@@ -389,10 +417,11 @@
 
   function consumeLaunchParams() {
     const params = new URLSearchParams(location.search);
-    if (params.get("push") !== "arrivals") return;
+    if (params.get("push") !== "arrivals" && params.get("push") !== "announcement") return;
     const href = location.href;
     params.delete("push");
     params.delete("ntf");
+    params.delete("ann");
     const rest = params.toString();
     history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
     // 等 notifications.js 畫完時間軸再捲動

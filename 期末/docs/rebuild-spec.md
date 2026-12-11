@@ -62,7 +62,7 @@
 | 遊戲專區 | Vue 3 global build（`js/vendor/vue.global.prod.js`） | |
 | 影音 | hls.js（m3u8）、Bilibili 內嵌、彈幕引擎自製 | |
 | 電子書 | JSZip（解析 EPUB），TXT 章節切分 | 本機上傳的小說存 IndexedDB |
-| 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.12.0，`@connect` 含 `onrender.com`；收藏視窗有「存到」下拉選單，列出曾登入過的站——預設 8090／8095，以及頁面有 `apple-mobile-web-app-title=Web Library` 且主機在白名單的站（例如 Render）——預設上次選的，只送選定那台、失敗不改送別台；Alt+N 記事本存到同一個位置） | |
+| 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.13.0，`@connect` 含 `onrender.com`；收藏視窗有「存到」下拉選單，列出曾登入過的站——預設 8090／8095，以及頁面有 `apple-mobile-web-app-title=Web Library` 且主機在白名單的站（例如 Render）——預設上次選的，只送選定那台、失敗不改送別台；Alt+N 記事本存到同一個位置；v1.13.0 起 Alt+B 收藏視窗開著時按 Esc 關閉（只在開著時掛捕獲階段監聽，關閉即移除），封面預覽框高 clamp(120px,26vh,210px)、深色底、`object-fit: contain`，◀ ▶ 在圖片兩側外面） | |
 | 部署 | Docker（`node:20-alpine`）、docker compose；GitHub 主倉庫（含 `docs/`）＋公開部署倉庫 `web-library`（只放執行檔案，`node scripts/publish-deploy.js <資料夾> --push` 同步，附 `render.yaml`）；Render 免費方案 | 主倉庫更新不會自動同步到部署倉庫 |
 | 3D／導覽 | three.js（`js/vendor/three.module.min.js`，第一次用到才載入）、driver.js 1.14.0（新手導覽） | |
 | PWA／推播 | `sw.js`（只做推播）、`manifest.webmanifest`、Web Push（RFC 8291／8292，只用 Node `crypto`） | |
@@ -81,6 +81,7 @@
 ├── js/
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
+│   ├── announcements.js   # 第 35 項：站務公告（GET /api/announcements、已讀：登入存伺服器／訪客 localStorage、公告視窗）
 │   ├── notifications.js   # 階段 2：導覽列通知鈴鐺、首頁「新書到館」時間軸與訂閱資料夾管理視窗
 │   ├── reading-desk.js    # 閱覽檯的「內容摘要」（非 AI）與空著時的「隨機推薦一本」（renderPick；階段 6 第 18 項取代原本的最近閱覽）
 │   ├── ai-summary.js      # 階段 3B：閱覽檯 AI 摘要按鈕與「AI 摘要設定」視窗（window.AiSummary、openAiSettings）
@@ -106,6 +107,7 @@
 │   ├── subscriptions.js   # 階段 2：訂閱資料夾、排程器（ENABLE_SCHEDULER）與站內通知／新書到館 API
 │   ├── subscriptions-checker.js # 階段 2：網站（RSS／Atom／雜湊）、動畫、漫畫、小說更新檢查引擎
 │   ├── push.js            # 階段 4：Web Push 裝置訂閱 API、VAPID 金鑰載入、新書到館合併推播
+│   ├── announcements.js   # 第 35 項：站務公告 API（announcements.json＋SITE_NOTICE）與啟動時推播新公告
 │   ├── push-endpoints.js  # 階段 4：推播服務網址白名單（防 SSRF）
 │   ├── web-push-crypto.js # 階段 4：RFC 8291 aes128gcm 加密＋RFC 8292 VAPID（ES256 JWT），只用 Node crypto
 │   ├── kazumi.js          # 動畫搜尋/選集/播放解析、彈幕、串流代理、自訂規則
@@ -173,7 +175,7 @@
 | `GET/POST/DELETE /api/packs*` | 階段 3A 內容包：`GET /api/packs`（訪客只回系統包）、`POST /api/packs`（新增／修改自己的包）、`DELETE /api/packs/:id`、`POST /api/packs/:id/share`、`GET /api/packs/shared/:code`（免登入、不回 owner、同 IP 每分鐘 30 次）、`POST /api/packs/import`（`{ code }` 或 `{ json }`，body ≤ 512KB）、`GET /api/packs/:id/export`（`{ format:'web-library-pack', version:1, pack }`）、`POST /api/packs/system-prefs`；後台 `GET/POST /api/packs/admin/system`、`GET /api/packs/admin/export-defaults` 只限 `OWNER_USER`（未設定一律 403）；網址經 `assertUrlShape`，不安全回 403 |
 | `POST /api/user/delete`、`/api/user/clear` | 刪除帳號、清空資料 |
 | `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步（保留合法 ISO `lastVisited` 與 `updatedAt`）；篡改猴寫入（單筆模式依網址更新時，沒帶的 `lastVisited`、`readLater`／`readLaterAt`、`shelves`、`publicOverride` 保留原值） |
-| `POST /api/ai/explain` | ACG 區「AI 解說」：`{ kind: anime|manga|video, title, desc? }`，用解說提示詞（作品在講什麼、看點，不劇透、認不出不編），結果不存（前端這頁記在記憶體）；限流、金鑰與供應商規則同 summarize。書籤分類是動畫／漫畫／影片時（`explainKindOf`：category，再看標籤與網址），summarize 也改用解說，輸入＝書名＋備註＋標籤＋網頁正文（抓不到也照樣解說），`aiSummary.mode = 'explain'`，按鈕與卡片標題顯示「AI 解說」。入口：閱覽檯／3D 書頁、ACG 首頁輪播、動畫播放視窗標題列、漫畫選定作品區 |
+| `POST /api/ai/explain` | ACG 區「AI 解說」：`{ kind: anime|manga|video, title, desc? }`，用解說提示詞（作品在講什麼、看點，不劇透、認不出不編），結果不存（前端這頁記在記憶體）；限流、金鑰與供應商規則同 summarize。書籤分類是動畫／漫畫／影片時（`explainKindOf`：category，再看標籤與網址），summarize 也改用解說，輸入＝書名＋備註＋標籤＋網頁正文（抓不到也照樣解說），`aiSummary.mode = 'explain'`，按鈕與卡片標題顯示「AI 解說」。入口：閱覽檯／3D 書頁、ACG 首頁輪播、動畫播放視窗標題列、漫畫選定作品區；第 31 項起另有「播放來源」視窗資訊列的「AI 解說」（`window.explainKazumiSources()`：片名取搜尋框，`desc` 附各來源搜到的作品名稱最多 30 個，請 AI 說明哪個是正篇／劇場版／OVA／續作）與「漫畫搜尋與章節選集」每筆搜尋結果的「AI」按鈕（`desc` 為作者＋簡介） |
 | `GET/POST/DELETE /api/ai*` | 階段 3B AI 摘要：`GET /api/ai/status`（訪客可；回是否啟用、停用原因 `no-secret`／`no-providers`、各供應商與預設模型，登入者另有 `hasKey`／`last4`／`keyBroken` 與預設供應商；Ollama 只給 `OWNER_USER`）、`POST /api/ai/key`（`{ provider, key }`，8～400 個可見 ASCII，加密後存 `ai.db`，回應只有末四碼）、`DELETE /api/ai/key/:provider`、`POST /api/ai/prefs`（`{ provider, model?, makeDefault? }`）、`POST /api/ai/test`（極短請求驗證 key 與模型）、`POST /api/ai/summarize`（`{ bookmarkId }`，用伺服器上的書籤網址抽正文、輸入最多 12,000 字，`note` 類用備註且需 ≥50 字；結果寫回該書籤的 `aiSummary`）；除 status 外都需登入；`AI_KEY_SECRET` 沒設定回 503「站長尚未開啟 AI 摘要」；同帳號同時 1 筆、summarize 每分鐘 5 次、test 每分鐘 3 次（429） |
 | `POST /api/bookmarks/import` | 書籤匯入（支援瀏覽器 Netscape HTML 與本站 JSON，內容上限 5MB、單次最多 3,000 筆、帳號總數上限 10,000 筆，網址僅驗 http/https 與不含帳密、允許 localhost／內網，分類正規化為 `web`／`video`／`anime`／`manga`／`other`／`note` 且預設依網域推斷為 `web`，依正規化網址去重並合併標籤；`mode:'merge'` 需登入，`mode:'preview'` 訪客可用且回傳清理後 `items`） |
 | `POST /api/bookmarks/screenshot`、`GET /api/bookmarks/screenshot/:id` | 篡改猴截圖 |
@@ -183,7 +185,9 @@
 | `GET/POST/PUT /api/push*` | 階段 4 Web Push：`GET /api/push/config`（免登入，回 `enabled`、`publicKey`）、`GET /api/push/devices`（用 `X-Push-Endpoint` 標頭標出哪台是目前裝置；不回 endpoint 與金鑰）、`POST /api/push/subscribe`（瀏覽器 `PushSubscription.toJSON()`＋`label`）、`POST /api/push/unsubscribe`（`{ id }` 或 `{ endpoint }`）、`POST /api/push/test`（對自己的裝置送測試推播，冷卻 30 秒）、`PUT /api/push/settings`（`{ hideContent }`）；除 config 外都需登入；推播停用時回 503；body 上限 8 KB |
 | `GET/PUT/DELETE /api/bangumi/token` | 階段 6 第 23 項：登入帳號的 Bangumi 令牌加密存伺服器；GET 回 `canStore`／`hasToken`／`last4`／`bgmUser`，PUT `{ token }` 先向 Bangumi `/v0/me` 驗證再存，DELETE 刪除；其他 `/api/bangumi/*` 代理收到 `__server__` 代號時由伺服器換成真正的令牌（`resolveBgmToken`）；需登入 |
 | `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl, ownerConfigured }`（`PUBLIC_BASE_URL` 只收 http／https、去結尾斜線，前端組公開書架與內容包分享連結用；`ownerConfigured` 只回有沒有設 `OWNER_USER`，不回帳號名稱，沒設時主頁使用者選單顯示 `#ownerSetupHint` 提示） |
-| （回報問題，2026-12-11） | `site-info` 另回 `repoUrl`：環境變數 `REPO_URL`（只收 `https://github.com/擁有者/倉庫`），沒設時用 Render 自動提供的 `RENDER_GIT_REPO_SLUG`；都沒有回空字串。`js/feedback.js`（index／acg／learn／shelf 都載入）：有 repoUrl 才顯示使用者選單「回報問題」「GitHub 倉庫」、頁尾連結、Ctrl+K 兩個動作；回報視窗（標題必填、描述、重現步驟、可勾選附上頁面／瀏覽器／畫面大小，不含帳號）送出後開 `<repo>/issues/new?labels=bug&title=[回報] …&body=…`，網址超過 7000 字元就截短內文；沒有 Bootstrap 的 shelf.html 直接開新增 Issue 頁。回報不存在本站 |
+| `GET /api/announcements`、`POST /api/announcements/read` | 第 35 項（`api/announcements.js`）：GET 免登入，回 `{ ok, items, read }`，items 來自根目錄 `announcements.json`（`id` 3～80 字元 `[A-Za-z0-9_.-]`、`date` YYYY-MM-DD、`kind` feature／fix／deploy、`title` ≤120、`body` ≤2000），`SITE_NOTICE` 有設時多一則 `site-notice-<內容雜湊>`（kind deploy，排第一）；有登入時 `read` 是帳號的 `announcementsRead`，訪客 `null`。POST 需登入，`{ ids }` 或 `{ all: true }`，只收存在的 id，最多存 200 筆。`/api/announcements` 在 `AUTH_PREFIXES`。伺服器啟動時 `pushPendingAnnouncements(sendPushToUser)`：最近 14 天內、`data/announcements-pushed.json` 沒有的公告合併成一則推給有裝置且推播設定 `announcements !== false` 的帳號（`url: /index.html?push=announcement&ann=<id>`），所有公告 id 都記為已推（最多 500）。`PUT /api/push/settings` 多收 `announcements`（兩個開關分開存，沒帶的欄位不變），`GET /api/push/devices` 多回 `announcements`。 |
+| （展示站提示條，第 34 項） | `site-info` 另回 `ephemeral`（`RENDER` 或 `EPHEMERAL_DATA=1`）與 `siteNotice`（`SITE_NOTICE`，去控制字元、≤300 字）。`js/site-info.js` 有其一就放 `#wlSiteNoticeBar`（`.wl-site-notice`）：有導覽列放在導覽列後面並把文字推到動態島下方，body 是 flex 版面（登入頁）改 `position: fixed` 頂部；shelf.html 不顯示；關閉後 localStorage `web_library_site_notice_dismissed` 記「ephemeral|siteNotice」簽章，內容改了才再顯示；SPA 換頁後 `WLSiteInfo.refreshBanner()`。login.html 也載入 site-info.js。 |
+| （回報問題，2026-12-11） | `site-info` 另回 `repoUrl`：環境變數 `REPO_URL`（只收 `https://github.com/擁有者/倉庫`），沒設時用 Render 自動提供的 `RENDER_GIT_REPO_SLUG`；都沒有回空字串。`js/feedback.js`（index／acg／learn／shelf 都載入）：有 repoUrl 才顯示使用者選單「回報問題」「GitHub 倉庫」、頁尾連結、Ctrl+K 兩個動作；回報視窗（標題必填、描述、重現步驟、可勾選附上頁面／瀏覽器／畫面大小，不含帳號）送出後開 `<repo>/issues/new?labels=bug&title=[回報] …&body=…`，網址超過 7000 字元就截短內文；標題欄（第 39 項）是會自動長高的單列 textarea（不允許換行，Enter 送出、貼上多行壓成一行），下方顯示「N／120 字」，送出時空白壓成單一空格並截到 120 字（GitHub Issue 標題上限 256，加上「[回報] 」仍遠低於上限）；沒有 Bootstrap 的 shelf.html 直接開新增 Issue 頁。回報不存在本站 |
 | （關於本站第 5 頁，2026-12-11） | 「關於本站」書本視窗加 Chapter 05「🖥️ 在自己電腦架設」（`TOTAL_FLOATING_PAGES = 5`）：Node.js（8090）與 Docker（8095）兩種步驟、setup-env.js、Ollama 的 `OLLAMA_HOST`、篡改猴、線上版資料會清空的提醒。`git clone` 網址與 README 連結由 `js/feedback.js` 依 `repoUrl` 填入（`data-wl-repo-git`／`data-wl-repo-link`／`data-wl-repo-only`），沒設倉庫網址時顯示「<GitHub 倉庫網址>」 |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
@@ -212,6 +216,7 @@
 - 忘記密碼：獨立畫面（不能跑到註冊頁）、顯示密碼小眼睛要能用；若新密碼跟舊密碼一樣，顯示大字彩蛋「哈哈你用了相同的密碼」（個人資料改密碼也要有同樣彩蛋）。
 - 不要有「快速展示帳號 / 管理員 / 學生」按鈕。
 - 登入失敗訊息統一，不能讓人探測帳號是否存在；登入、註冊、忘記密碼同一 IP 10 分鐘最多 30 次。
+- 第 33 項：登入頁勾「記住我」只寫 `localStorage.rememberedUser`（含 30 天 `expiresAt`），不再多寫沒有期限的 `localStorage.currentUser`；登入頁與 `app.js` 登出時的 `removeItem('currentUser')` 保留，用來清掉舊版留下的副本。
 
 ### 6.2 主頁 `index.html`（圖書館）
 - 分類 Pill：全部 / 一般網頁 / 影片 / 動畫 / 漫畫 / 小說 / 資源 / 筆記，附計數徽章；分類要明確（漫畫不能跑進動畫類）。動畫類卡片多一顆紅色「Kazumi 播放」按鈕。
@@ -225,7 +230,7 @@
 - 匯出 JSON／匯入書籤（JSON 或瀏覽器匯出的書籤 HTML，`js/bookmark-import.js`）：選檔後先送 `POST /api/bookmarks/import`（`mode:'preview'`）顯示預覽（新增／已存在只合併標籤／略過與原因、「資料夾轉標籤」開關，只有 HTML 才顯示），確認後登入者先 `syncToServer(true)` 送出本機未上傳的改動、再送 `mode:'merge'`、最後 `syncFromServer()` 重拉整份書籤（因為整批上傳會覆蓋伺服器）；訪客把預覽的 items 合併進 sessionStorage。這組只處理主頁書籤。
 - 繼續閱讀（`js/continue-reading.js`，區塊 `data-section-id="continue"`，可在外觀與版面排序／隱藏，預設在書籤清單前）：合併書籤 `lastVisited`、`mangaHistory`、`novelHistory`、`watchHistory`，依時間排序、同網址／同名只留最新，最多 6 筆；點了直接續看（書籤→站內開啟、漫畫／小說→開閱讀器接到那一章、動畫→`resumeWatchHistory`）。沒有紀錄時區塊帶 `is-empty` 不顯示（不碰 `hidden`，那是版面設定在用的）。≥1200px 書架色系放右邊兩欄，目錄側欄 `grid-row: span 2`。對外 `window.getRecentReading(limit)`（階段 3 閱覽檯「最近閱覽」共用）、`window.ContinueReading.renderSoon()`（書籤重畫與三種紀錄寫入時呼叫）。
 - 站內開啟（`js/site-viewer.js`）：卡片／閱覽檯的「站內開啟」按鈕（與「前往」共用 `markBookmarkVisited()` 計點擊與上次閱覽）開全螢幕面板，先問 `/api/reader/check`：`video`／`embed` 用 `sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"`、`referrerpolicy="no-referrer"` 的 iframe（不給 allow-top-navigation；影片會暫停音樂庫；8 秒沒 load 提示改用閱讀模式／新分頁）；`reader` 呼叫 `/api/reader/extract`，上方「內容摘要（自動擷取，非 AI 產生）」卡，正文依 blocks 用 textContent 建立（禁止 innerHTML），A-／A+ 字級；`external` 只給「新分頁開啟」。429／403／對方 HTTP 錯誤都有中文說明。SPA 換頁前 `SiteViewer.close()` 清掉 iframe。關閉後焦點回到觸發按鈕（被重畫時找同 onclick 的新按鈕，再不行回到那本書）。
-- `Ctrl+K`／`⌘K` 全站搜尋（`js/command-palette.js`，主頁與 ACG 頁都可用，`/` 仍聚焦導覽列搜尋框）：搜尋動作（前往 ACG／回主頁、新增書籤、外觀與版面、切換深淺色、自習室、新手導覽、站內開啟目前選中的書）、書籤（標題／網址／標籤／備註）、漫畫小說書架、閱覽紀錄；全形半形與大小寫不分，標題開頭 > 字詞開頭 > 包含 > 其他欄位，分組各最多 8 筆，符合的字用 `<mark>`（textContent 拆段）反白。`role="combobox"`＋`aria-activedescendant`，↑↓／Home／End／Enter／Shift+Enter（書籤改新分頁）／Esc。導覽列有「Ctrl K／⌘K」提示鈕（`data-cmdk-open` 事件委派，手機版在漢堡選單裡）。
+- `Ctrl+K`／`⌘K` 全站搜尋（`js/command-palette.js`，主頁與 ACG 頁都可用，`/` 仍聚焦導覽列搜尋框）：搜尋動作（前往 ACG／回主頁、新增書籤、外觀與版面、切換深淺色、自習室、公開書架設定、新手導覽、站內開啟目前選中的書）、書籤（標題／網址／標籤／備註）、漫畫小說書架、閱覽紀錄；全形半形與大小寫不分，標題開頭 > 字詞開頭 > 包含 > 其他欄位，分組各最多 8 筆，符合的字用 `<mark>`（textContent 拆段）反白。`role="combobox"`＋`aria-activedescendant`，↑↓／Home／End／Enter／Shift+Enter（書籤改新分頁）／Esc。導覽列有「Ctrl K／⌘K」提示鈕（`data-cmdk-open` 事件委派，手機版在漢堡選單裡）。
 - 完整帳號備份/還原（帳號選單，需登入）：前端同時 GET profile、bookmarks、bookshelf（含三種紀錄）、custom-rules、games、music，打包成 `{type:"web-library-full-backup", version:1, ...}` 下載；不含密碼與 token。profile 內含外觀 `palette`、`layoutPref`（見 6.11）；還原時 palette 不在白名單或舊備份沒有這兩欄就不送（維持目前設定），layoutPref 先用 `AppearanceSettings.cleanLayout` 清理，並同步寫回 sessionStorage 的 currentUser 再重新載入。還原要先 confirm，整份覆蓋（不合併），再 POST 回各自原本的 API（沿用伺服器驗證），custom-rules 的 updatedAt 設成現在時間，完成後清掉 sessionStorage 書籤與偏好快取並重新載入。階段 3A 起 profile 另含 `themeShelves` 與 `publicShelf`（只存 `enabled`、`categories`，不存代碼，還原時前端濾掉 `note`）；備份另有 `packs`（自己的內容包，只存 `name`、`description`、`items`），還原時逐包 `POST /api/packs/import { json }`「另外新增」成私人包，不取代現有的包（確認視窗註明）；舊備份沒有這些欄位不報錯。
 - Bangumi 雙向同步：Access Token 驗證、類別（動畫/書籍/全部）、狀態（在看/想看/看過）、僅匯入 vs 雙向、衝突優先權；在看/看過標示要正確。
 - 篡改猴導引彈窗（不需要 API Token 那一步）＋「模擬採集」（不可重複新增）。
@@ -249,6 +254,8 @@
   - 彈幕：彈彈play（`DANDANPLAY_APP_ID/SECRET`）＋ Bilibili（`order=dm`、**無上限**）；`clearAllDanmakuState()` 關閉時徹底清除；暫停/繼續（空白鍵）、時間軸滑桿、0/25/50/75% 跳轉、±10 秒、方向鍵 ±5 秒、點側欄時間戳跳轉；第 1 集也要比對標題避免配錯；搜尋去掉「第二季」等季數。
   - 播影片或動畫時音樂自動暫停（且暫停鍵圖示要變成「播放」）。
   - 375px 下控制列換行、時間軸獨佔一行。
+  - 第 30 項（≤576px，iPhone 375～393px）：頂列隱藏 Kazumi 徽章、標題不限 140px（太長以 … 截斷）、按鈕間距 3px；待命畫面 `#kazumiTheaterPlaceholder` 改置中在控制列以上（`top: calc(50% - 38px)`）、圖示 2rem、文字縮小，待命時播放區至少 300px 高，搜尋列不再被進度條蓋住；控制列按鈕群可換行，全螢幕鈕只留圖示。頁面沒設 `viewport-fit=cover`，iOS 自動避開 safe-area。
+  - 觀看歷史封面（第 40 項）：Bilibili 紀錄寫入時不再沿用 `kazumiState.cover`（上一部動畫的海報），先用 Bilibili 預設圖，`/api/kazumi/resolve` 拿到影片自己的 `cover`（B 站 pic）再換上，並記在 `kazumiState.biliCover = { bvid, cover }` 供切換分 P 時使用；`getWatchHistoryList()` 讀取時若 Bilibili／YouTube 紀錄的封面是動畫海報（`isAnimePosterCover`：bgm.tv 圖床或「動漫影片」預設圖），YouTube 改用影片縮圖、Bilibili 改用預設圖並寫回。
 - **Tachimanga 條漫閱覽器**：來源包子漫畫（baozimh / webmota）、拷貝漫畫（mangacopy），兩邊同名作品都顯示並標記來源；章節依 `section_slot/chapter_slot` 排序；圖片走 `/api/manga/proxy` 繞防盜鏈；閱讀歷史不只最後一筆（最多 20 筆，存伺服器）。
 - **沉浸小說閱讀器**：只要日本小說（小説家になろう syosetu API、カクヨム kakuyomu），不要中國小說；可上傳 EPUB/TXT（存 IndexedDB），「搜尋結果」與「自行上傳」分開，上傳的書點了直接開不要再去搜尋；主題羊皮紙 / 純白 / 暗黑三種下的文字、按鈕、關閉鈕都要看得清楚；A-/A+ 字級；章節切分要濾掉正文句（長度 > 40 或句中有。，；且「第X章」後沒接分隔符）。
 - **立體書架（漫畫、小說共用設計）**：不要預設陳列；收藏直接放進書架，不放主頁圖書館；滑鼠滑過書本有 3D 抽書起伏＋相鄰琴鍵波浪＋書本打開的感覺（不要右邊書籤）；書本要排成一直線；**畫面右下角固定一個垃圾桶**，把書拖進去刪除，放開處出現慢速灰燼粉末特效；垃圾桶只在漫畫/小說書架待命畫面顯示，進閱讀器（瀑布流、正文、目錄）就隱藏；書架跨裝置同步。
@@ -326,11 +333,13 @@
 ### 6.14 新手導覽（階段 1，`js/tour.js`）
 - driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 1`：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，訪客 sessionStorage）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
 - 11 步：搜尋、分類與工具、檢視切換、閱覽檯（書架色系）、新增書籤、繼續閱讀、全站搜尋、個人選單、ACG 特藏室、音樂庫、結尾（提到自習室）。看不到的元素（被版面隱藏、收在漢堡選單、沒有紀錄的繼續閱讀）自動跳過。氣泡 `.wl-tour` 吃主題變數；減少動態時不做動畫。
+- 第 32 項（2026-12-11）：主頁導覽第一步固定是置中的「歡迎來到 Web Library 網頁圖書館」，說明網站用途（收藏網頁／影片／動畫／漫畫排成書架、搜尋分類、站內閱讀、ACG 專區、學習站）。書架沒有書籤時（`typeof state` 讀 `state.bookmarks.length === 0`，讀不到就看 `#emptyState` 是否可見）略過標了 `needsBooks` 的步驟（3D 抽書、閱覽檯、新增與管理書籤），最後一步框空狀態的「立即新增收藏」（沒有就框 `#openAddModalBtn`），完成鈕文字改「立即新增收藏」，按下結束導覽並打開新增書籤視窗。步驟可帶 `doneBtnText`／`onNext`。
 
 ### 6.15 規則一鍵匯入（階段 1）
 - 自訂來源規則視窗的動畫分頁多一顆「從 KazumiRules 匯入」：列出 `/api/rules/catalog`（可搜尋、顯示版本與更新日期，需要反爬蟲驗證的灰掉），勾選後逐條 `GET /api/rules/catalog/:name`，再走前端 `fromImported()` 同一套檢查後 `upsertRules()`；同名時先 confirm 覆蓋或略過。底部固定標示「規則來源：Predidit/KazumiRules（MIT License，Copyright (c) 2024 Predidit）」。規則庫的 `index.json` 只列目前維護中的規則（2026-12 為 12 條），倉庫裡其他 .json 不會出現在清單。
 
 ### 6.16 訂閱資料夾、通知鈴鐺與「新書到館」時間軸（階段 2，`js/notifications.js`）
+- **站務公告**（第 35 項，`js/announcements.js`，要在 notifications.js 之前載入）：鈴鐺徽章＝站內通知未讀＋公告未讀（訪客只算公告）；浮層標題列下方「站務公告」區塊列最近 3 則（未讀有圓點，類型圖示 新功能 `bi-stars`／修正 `bi-wrench-adjustable`／部署 `bi-cloud-arrow-up`），「全部公告」開 `#wlAnnouncementsModal`；點一則打開內容並標已讀；「全部已讀」連公告一起標。推播設定（`js/push.js`）多一個「站務公告」開關（預設開）；點公告推播（`?push=announcement&ann=`）打開那一則。**工作流程**：每次 commit 新功能或修 bug，在 `announcements.json` 最前面加一筆（id 用「日期-簡短代號」，不寫個人資料）。
 - **通知鈴鐺**（主頁與 ACG 頁導覽列共用，`#notifBellBtn`、`#notifUnreadBadge`）：登入者於載入、SPA 換頁與前景每 5 分鐘輪詢 `/api/notifications/unread-count`（切回前景超過 60 秒補查）；點開顯示最新 10 筆、快速「全部已讀」、「立即檢查」、以及「管理訂閱資料夾」與「新書到館時間軸」入口；訪客顯示登入提示且不呼叫 API。
 - **首頁「新書到館」時間軸**（`data-section-id="arrivals"`，納入 `appearance.js` 可拖曳排序與隱藏，預設在繼續閱讀後、書籤清單前；≥1200px 書架版面放右邊兩欄）：混合顯示網站更新、動畫新一集、漫畫／小說新章節，附來源圖示、依類型篩選（全部／網站／動畫／漫畫／小說）、單筆／全部標為已讀與移除；訪客隱藏空殼。
 - **訂閱資料夾管理視窗**（Bootstrap Modal，可從鈴鐺、時間軸、個人選單或 `Ctrl+K` 開啟）：管理資料夾（上限 20）與 4 種類型訂閱（上限 100，漫畫／小說支援從現有書架快速帶入）；完整帳號備份／還原一併納入訂閱資料夾（舊備份沒有此欄不報錯）。
@@ -371,7 +380,7 @@
 - **Bangumi Token 存伺服器**（`api/bangumi-token.js`）：AES-256-GCM（主金鑰 `AI_KEY_SECRET`，AAD＝帳號＋bangumi），存在 `ai.db` 該帳號的 `bangumi` 欄位（不進備份、刪帳號一併刪）；`/api/bangumi/token` GET／PUT（先向 Bangumi `/v0/me` 驗證）／DELETE，只回末四碼；前端送代號 `__server__`，所有 Bangumi 代理路由用 `resolveBgmToken` 換成真正的 Token；`/api/bangumi` 在 `AUTH_PREFIXES`，但 Bangumi 回 401 不當成本站登入失效。訪客或沒設主金鑰時只存 sessionStorage。
 - **KazumiRules API 模式規則**（`api/custom-rules.js`）：`searchMode: "api"` 用 `searchApiConfig`／`chapterApiConfig`（JSONPath 子集 `$`、`.key`、`[*]`、`[n]`；`delimited` 線路格式；`episodePage`），不需要 `searchURL`；正規化後的欄位叫 `searchApi`／`chapterApi`，前後端兩種名稱都收；前端匯入保留設定物件（≤8KB）。
 - **自訂規則播放 AGE／7sefun**（第 24 項）：`/api/kazumi/custom-play` 遇到 agedm／7sefun 網址先用內建專屬解析（AGE 深入 wuzhoupai 播放器取 `Vurl`、7sefun 解 `player_aaaa` 並經官方解析器解密），拿到 m3u8／mp4 直連就站內播放，失敗才退回通用引擎。
-- **分享連結用公開網址**（第 25 項）：`PUBLIC_BASE_URL`＋`/api/site-info`；`js/shelves.js` 公開書架連結與 `js/learn.js` 內容包分享連結有設定就用它，沒設定且目前是 localhost／127.x／區網／`.local` 網址時顯示「這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享」（`.wl-share-local-warn`）。
+- **分享連結用公開網址**（第 25 項）：`PUBLIC_BASE_URL`＋`/api/site-info`；`js/shelves.js` 公開書架連結與 `js/learn.js` 內容包分享連結有設定就用它，沒設定且目前是 localhost／127.x／區網／`.local` 網址時顯示「這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享」（`.wl-share-local-warn`）。第 38 項：`PUBLIC_BASE_URL` 必須是「同一台伺服器」的對外網址（公開書架只讀這台的 NeDB），設定視窗在它和目前網址不同時提醒、說明 8090／8095／Render 各自是不同資料庫；啟用但沒勾任何分類時顯示「公開書架會是空的」；`shelf.html` 404 時顯示「這個書架不在本站」與可能原因（別台產生、展示站資料清空、已關閉或重新產生代碼），書架 0 筆時說明「擁有者可能還沒勾選公開分類」；入口另加在「編輯個人資料 → 體驗偏好」與 Ctrl+K「公開書架設定」。
 - **新手導覽動手加規則**（`js/tour.js`）：ACG 導覽的 KazumiRules 那步改為「動手加規則」＋「跳過這段」，自動打開自訂來源規則視窗與倉庫清單，三步小導覽（勾選 → 匯入，偵測到「完成：新增」自動下一步 → 完成）後接回主導覽。
 
 ## 7. 安全規格（開放給別人用前必須具備）

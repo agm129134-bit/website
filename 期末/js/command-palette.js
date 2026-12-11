@@ -74,6 +74,7 @@
       { title: "自習室（番茄鐘＋白噪音）", icon: "bi-hourglass-split", keys: ["study", "番茄", "專注", "pomodoro"], available: () => !!window.StudyRoom, run: () => window.StudyRoom.open() },
       { title: "訂閱資料夾與追更管理", icon: "bi-folder2-open", keys: ["訂閱", "rss", "通知", "追更", "subscriptions"], available: () => !!window.NotificationsCenter, run: () => window.NotificationsCenter.openModal() },
       { title: "新書到館時間軸", icon: "bi-stars", keys: ["新書", "到館", "通知", "arrivals", "timeline"], available: () => !!window.NotificationsCenter, run: () => window.NotificationsCenter.scrollToArrivals() },
+      { title: "公開書架設定", icon: "bi-globe2", keys: ["公開", "分享", "書架", "public", "share"], available: () => typeof window.openPublicShelfSettings === "function", run: () => window.openPublicShelfSettings() },
       { title: "回報問題", icon: "bi-bug", keys: ["bug", "回報", "問題", "錯誤", "issue", "feedback"], available: () => !!(window.WLFeedback && window.WLFeedback.available), run: () => window.WLFeedback.open() },
       { title: "GitHub 倉庫", icon: "bi-github", keys: ["github", "原始碼", "倉庫", "repo", "source"], available: () => !!(window.WLFeedback && window.WLFeedback.available), run: () => window.WLFeedback.openRepo() },
       { title: "新手導覽", icon: "bi-signpost-split", keys: ["tour", "教學", "說明"], available: () => !!window.WebLibraryTour && onHome(), run: () => window.WebLibraryTour.start(true) },

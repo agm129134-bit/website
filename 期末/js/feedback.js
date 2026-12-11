@@ -11,6 +11,8 @@
   "use strict";
 
   const MAX_URL_LEN = 7000; // GitHub 新增 Issue 的網址太長會被拒，超過就截短內文
+  // GitHub Issue 標題上限 256 字；前面還會加「[回報] 」，這裡限制 120 字，遠低於上限不會被截掉
+  const MAX_TITLE = 120;
   let repoUrl = "";
   let modal = null;
 
@@ -55,7 +57,19 @@
 
   function ensureModal() {
     if (modal && modal.isConnected) return modal;
-    const titleIn = el("input", { type: "text", class: "form-control", id: "wlFbTitle", maxlength: "120", placeholder: "例：ACG 區打開後一片空白", required: true });
+    // 標題改成會自動長高的多行輸入（第 39 項：單行時長標題後半段看不到）；不允許換行，按 Enter 等同送出
+    const titleIn = el("textarea", { class: "form-control", id: "wlFbTitle", rows: "1", maxlength: String(MAX_TITLE), placeholder: "例：ACG 區打開後一片空白", required: true, style: "resize:none;overflow:hidden", "aria-describedby": "wlFbTitleCount" });
+    const titleCount = el("div", { class: "form-text text-end", id: "wlFbTitleCount", text: `0／${MAX_TITLE} 字` });
+    const fitTitle = () => {
+      if (/[\r\n]/.test(titleIn.value)) titleIn.value = titleIn.value.replace(/[\r\n]+/g, " "); // 貼上多行時壓成一行
+      titleIn.style.height = "auto";
+      titleIn.style.height = titleIn.scrollHeight ? titleIn.scrollHeight + 2 + "px" : ""; // 視窗隱藏時 scrollHeight 是 0，就不設高度
+      titleCount.textContent = `${titleIn.value.length}／${MAX_TITLE} 字`;
+    };
+    titleIn.addEventListener("input", fitTitle);
+    titleIn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+    });
     const descIn = el("textarea", { class: "form-control", id: "wlFbDesc", rows: "4", maxlength: "3000", placeholder: "發生了什麼事？原本預期會怎樣？" });
     const stepsIn = el("textarea", { class: "form-control", id: "wlFbSteps", rows: "3", maxlength: "2000", placeholder: "1. 打開…\n2. 點…\n3. 結果…（選填）" });
     const envChk = el("input", { type: "checkbox", class: "form-check-input", id: "wlFbEnv", checked: true });
@@ -68,7 +82,7 @@
         el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "關閉" })),
       el("div", { class: "modal-body" },
         el("p", { class: "small text-muted", text: "填好後會開啟 GitHub 的「新增 Issue」頁，內容已幫你填好，用你的 GitHub 帳號按「Create」送出即可。回報會公開在 GitHub 上，請不要寫密碼、金鑰或個人資料。" }),
-        el("div", { class: "mb-3" }, el("label", { class: "form-label", for: "wlFbTitle", text: "標題（必填）" }), titleIn),
+        el("div", { class: "mb-3" }, el("label", { class: "form-label", for: "wlFbTitle", text: "標題（必填）" }), titleIn, titleCount),
         el("div", { class: "mb-3" }, el("label", { class: "form-label", for: "wlFbDesc", text: "問題描述" }), descIn),
         el("div", { class: "mb-3" }, el("label", { class: "form-label", for: "wlFbSteps", text: "重現步驟" }), stepsIn),
         el("div", { class: "form-check" }, envChk, el("label", { class: "form-check-label small", for: "wlFbEnv", text: "附上頁面、瀏覽器與畫面大小（不含帳號）" })),
@@ -80,7 +94,7 @@
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const title = titleIn.value.trim();
+      const title = titleIn.value.replace(/\s+/g, " ").trim().slice(0, MAX_TITLE);
       if (!title) {
         err.textContent = "請填標題。";
         err.classList.remove("d-none");
@@ -92,11 +106,12 @@
       bootstrap.Modal.getOrCreateInstance(modal).hide();
       form.reset();
       envChk.checked = true;
+      fitTitle();
     });
 
     modal = el("div", { class: "modal fade", id: "wlFeedbackModal", tabindex: "-1", "aria-labelledby": "wlFbLabel", "aria-hidden": "true" },
       el("div", { class: "modal-dialog modal-dialog-centered" }, form));
-    modal.addEventListener("shown.bs.modal", () => titleIn.focus());
+    modal.addEventListener("shown.bs.modal", () => { fitTitle(); titleIn.focus(); });
     document.body.append(modal);
     return modal;
   }

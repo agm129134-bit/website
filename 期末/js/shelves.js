@@ -450,6 +450,10 @@
     const site = await getSiteInfo();
     const shareBase = (site && site.publicBaseUrl) || location.origin;
     const localOnly = !(site && site.publicBaseUrl) && isLocalHostname(location.hostname);
+    // 第 38 項：分享連結的網址和目前開著的網站不同（PUBLIC_BASE_URL 設成別的網址）時提醒——
+    // 公開書架只會從「書籤所在的這台伺服器」讀資料，連結若指到另一台（例如 Render），對方會看到「不在本站」
+    let otherHost = "";
+    try { if (site && site.publicBaseUrl && new URL(site.publicBaseUrl).origin !== location.origin) otherHost = new URL(site.publicBaseUrl).host; } catch (e) {}
     const renderForm = () => {
       const shareUrl = ps.code ? `${shareBase}/shelf.html?c=${encodeURIComponent(ps.code)}` : "";
       const catsHtml = PUBLIC_CATS.map((c) => `
@@ -468,6 +472,7 @@
           <div class="fw-semibold small mb-2">要公開的分類（筆記 note 永遠不會公開）</div>
           <div>${catsHtml}</div>
           <div class="form-text">單一書籤可在編輯視窗使用「公開書架覆寫」強制公開或隱藏。</div>
+          <p class="small text-warning-emphasis mb-0 mt-1" id="psNoCatWarn" role="note" hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 還沒勾選任何分類：公開書架會是空的（除非個別書籤設了「強制公開」）。</p>
         </div>
         <div class="mb-3" ${shareUrl ? "" : "hidden"}>
           <label class="form-label fw-semibold small">公開書架連結</label>
@@ -476,7 +481,9 @@
             <button type="button" class="btn btn-outline-primary" id="btnPsCopyUrl">複製</button>
             <a class="btn btn-outline-secondary" href="${esc(shareUrl)}" target="_blank" rel="noopener noreferrer">預覽</a>
           </div>
-          ${localOnly ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享。</p>` : ""}
+          ${localOnly ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；部署到 Render，或把 PUBLIC_BASE_URL 設成「這台伺服器」的對外網址（區網 IP、通道網址）後才能分享。</p>` : ""}
+          ${otherHost ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i> 連結用的是 PUBLIC_BASE_URL（${esc(otherHost)}）。它必須是這台伺服器的對外網址；若指到另一台伺服器（例如 Render），那邊沒有你在這裡的帳號與書籤，打開會顯示「這個書架不在本站」。</p>` : ""}
+          <div class="form-text mb-2">公開書架只存在於產生連結的這台伺服器：8090、8095、Render 各自是不同的資料庫，要分享哪一台的書籤，就在那一台開啟並複製連結。</div>
           <button type="button" class="btn btn-sm btn-outline-warning" id="btnPsRegen">
             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>重新產生代碼（舊連結將立即失效）
           </button>
@@ -486,6 +493,15 @@
           <button type="button" class="btn btn-sm btn-primary" id="btnPsSave">儲存設定</button>
         </div>
       `;
+
+      const noCatWarn = body.querySelector("#psNoCatWarn");
+      const syncNoCatWarn = () => {
+        const on = body.querySelector("#psEnabledToggle").checked;
+        const any = !!body.querySelector("[data-ps-cat]:checked");
+        if (noCatWarn) noCatWarn.hidden = !(on && !any);
+      };
+      body.querySelectorAll("#psEnabledToggle, [data-ps-cat]").forEach((cb) => cb.addEventListener("change", syncNoCatWarn));
+      syncNoCatWarn();
 
       const copyBtn = body.querySelector("#btnPsCopyUrl");
       if (copyBtn) {
