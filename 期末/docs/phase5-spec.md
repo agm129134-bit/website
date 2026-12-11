@@ -53,3 +53,4 @@
   - b：`node scripts/setup-env.js` 問答產生 `.env`（部署方式 node／Docker、站長帳號、`AI_KEY_SECRET` 自動產生、是否用 Ollama 與位址、VAPID 自動產生、`PUBLIC_BASE_URL`）；**已有 `.env` 時預設不覆蓋**（要使用者明確回答 y）。
   - c：沒有站長時只「提示」，不擋任何操作：伺服器啟動 log 印出設定方式；`/api/site-info` 多回 `ownerConfigured`（只回有沒有設，不回帳號名稱）；網頁使用者選單顯示一行小字提示（純文字指向 README「站長帳號」，不寫死倉庫網址，避免個人資料進原始碼）。
 - **Render 的 `OWNER_USER` 維持留空**（Q6）。
+- **（2026-12-11 使用者追加）Docker 選單加「設定站長帳號」**：輸入名稱後後端只改 `.env` 的 `DOCKER_OWNER_USER` 一行，容器已建立就 `docker compose up -d` 重建套用；權限沿用 Docker 選單（沒站長時只限本機直接開 8090，有站長時只限站長），容器內停用；留空＝清除。8090 本身的 `OWNER_USER` 改了要重開 node，網頁無法自己重開，仍改 `.env`。

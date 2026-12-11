@@ -15458,6 +15458,63 @@ window.executeDockerAction = async function (action) {
   }
 };
 
+// 階段 5：Docker 選單「設定站長帳號」——讀／寫 .env 的 DOCKER_OWNER_USER（8095 的站長），容器已建立時後端會接著 up -d 套用
+async function loadDockerOwner() {
+  const sub = document.getElementById("dockerOwnerSub");
+  try {
+    const res = await fetch("/api/docker/owner");
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (sub) sub.textContent = data.owner ? `目前：${data.owner}` : "目前：未設定";
+    return data.owner || "";
+  } catch (_) {
+    return null;
+  }
+}
+
+window.setDockerOwner = async function () {
+  const current = await loadDockerOwner();
+  if (current === null) {
+    showToast("只有在本機直接開 http://localhost:8090（或站長登入）時才能設定", "bi-shield-lock text-warning");
+    return;
+  }
+  const input = prompt(
+    `設定 Docker（8095）的站長帳號\n設好後到 8095 註冊或登入同名帳號，就能用預設包後台、本地 AI。\n留空＝清除站長。容器已建立的話會自動重建套用（約數秒）。\n\n目前：${current || "未設定"}`,
+    current,
+  );
+  if (input === null) return;
+  const owner = input.trim();
+  if (owner === current) return;
+  showToast("正在儲存並重建容器…", "bi-hourglass-split text-info");
+  try {
+    const res = await fetch("/api/docker/owner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ owner }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      showToast(`設定失敗：${data.message || data.error || `HTTP ${res.status}`}`, "bi-exclamation-triangle-fill text-warning");
+      if (data.output) {
+        lastDockerOutput = { cmd: data.command || "docker compose -p web-library up -d", output: data.output, status: "警告/錯誤 (Error)" };
+        window.openDockerLogsModal();
+      }
+      return;
+    }
+    const who = data.owner ? `站長帳號已設為 ${data.owner}` : "已清除站長帳號";
+    showToast(data.applied ? `${who}，8095 已重建套用` : `${who}（${data.output}）`, "bi-check-circle-fill text-success");
+    loadDockerOwner();
+    window.checkDockerStatus();
+  } catch (e) {
+    showToast(`設定失敗：${e.message}`, "bi-exclamation-triangle-fill text-warning");
+  }
+};
+
+// 打開 Docker 選單時順便更新「目前站長」小字
+document.addEventListener("show.bs.dropdown", (e) => {
+  if (e.target && e.target.id === "dockerMenuBtn") loadDockerOwner();
+});
+
 // 移除容器是危險操作，先用 confirm 讓使用者確認（資料放在 ./data 目錄，不會被刪）
 window.confirmDockerDown = function () {
   if (

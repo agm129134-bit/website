@@ -3,6 +3,8 @@
 // 提供兩個 API：
 //  - GET  /api/docker/status  查詢容器狀態（有沒有建立、是否運行中）
 //  - POST /api/docker/action  執行 up / update / start / stop / restart / down
+//  - GET  /api/docker/owner   讀取 .env 的 DOCKER_OWNER_USER（8095 的站長帳號）
+//  - POST /api/docker/owner   設定／清除 DOCKER_OWNER_USER，容器已建立時接著 docker compose up -d 套用
 // 原理：用 Node 的 child_process.exec 在伺服器上執行 "docker compose ..." 指令，把輸出回傳給前端。
 // 安全重點：action 只接受白名單裡的值（switch 比對），不會把使用者輸入直接拼進指令，避免命令注入。
 /**
@@ -85,6 +87,81 @@ async function requireDockerAccess(req, res) {
     return true;
 }
 
+// ===== 階段 5：Docker 選單「設定站長帳號」（8095 的 OWNER_USER） =====
+// 只改專案根目錄 .env 的 DOCKER_OWNER_USER 那一行，其他設定（金鑰等）原封不動；docker-compose.yml 會把它映射成容器內的 OWNER_USER。
+// 權限跟其他 Docker API 一樣（requireDockerAccess）。帳號名稱的清洗規則同上面的 OWNER_USER。
+const ENV_PATH = path.join(ROOT_DIR, '.env');
+const OWNER_KEY_RE = /^[ \t]*DOCKER_OWNER_USER[ \t]*=.*$/m;
+const cleanOwner = (v) => String(v || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
+
+function readDockerOwner() {
+    let text = '';
+    try { text = fs.readFileSync(ENV_PATH, 'utf8'); } catch { return ''; }
+    const m = text.match(OWNER_KEY_RE);
+    return m ? cleanOwner(m[0].split('=').slice(1).join('=').replace(/^\s*(['"])(.*)\1\s*$/, '$2')) : '';
+}
+
+function writeDockerOwner(owner) {
+    let text = '';
+    try { text = fs.readFileSync(ENV_PATH, 'utf8'); } catch { text = ''; }
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
+    const line = `DOCKER_OWNER_USER=${owner}`;
+    if (OWNER_KEY_RE.test(text)) {
+        text = text.replace(OWNER_KEY_RE, line);
+    } else {
+        if (text && !text.endsWith('\n')) text += eol;
+        text += `${eol}# Docker（8095）的站長帳號：由網頁 Docker 選單設定${eol}${line}${eol}`;
+    }
+    // 先寫暫存檔再改名，寫到一半當掉也不會留下半個 .env
+    const tmp = ENV_PATH + '.tmp';
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, ENV_PATH);
+}
+
+function readSmallJson(req, limit = 4096) {
+    return new Promise((resolve, reject) => {
+        let body = '';
+        req.on('data', (chunk) => {
+            body += chunk;
+            if (body.length > limit) { reject(new Error('內容太大')); req.destroy(); }
+        });
+        req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { reject(new Error('格式錯誤')); } });
+        req.on('error', reject);
+    });
+}
+
+async function handleOwnerRoute(req, res) {
+    if (IS_IN_CONTAINER) {
+        return sendJson(res, 403, { success: false, code: 'DOCKER_DISABLED', message: '容器內無法設定，請在本機開啟 http://localhost:8090 操作' });
+    }
+    if (req.method === 'GET') return sendJson(res, 200, { success: true, owner: readDockerOwner() });
+
+    let data;
+    try { data = await readSmallJson(req); } catch (err) { return sendJson(res, 400, { success: false, message: err.message }); }
+    const raw = String(data.owner == null ? '' : data.owner).trim();
+    const owner = cleanOwner(raw);
+    if (raw && !owner) return sendJson(res, 400, { success: false, message: '帳號名稱只能用英數字、底線、連字號或中文' });
+    if (owner.length > 32) return sendJson(res, 400, { success: false, message: '帳號名稱最多 32 個字' });
+    if (owner === 'default') return sendJson(res, 400, { success: false, message: '不能用 default 當站長帳號' });
+    try {
+        writeDockerOwner(owner);
+    } catch (err) {
+        return sendJson(res, 500, { success: false, message: `寫入 .env 失敗：${err.message}` });
+    }
+
+    // 容器已建立才重建套用；還沒建立就等下次「一鍵部署」時自動帶入
+    exec('docker ps -a --filter "name=web-library" --format "{{.Names}}"', { cwd: ROOT_DIR, timeout: 5000 }, (psErr, psOut) => {
+        if (psErr || !String(psOut || '').trim()) {
+            return sendJson(res, 200, { success: true, owner, applied: false, output: psErr ? 'Docker 沒有在執行，已存進 .env，下次部署時套用。' : '容器還沒建立，已存進 .env，部署時會自動套用。' });
+        }
+        const cmd = `${COMPOSE_BASE} up -d`;
+        exec(cmd, { cwd: ROOT_DIR }, (err, stdout, stderr) => {
+            const output = [stdout, stderr].filter(Boolean).join('\n').trim();
+            sendJson(res, 200, { success: !err, owner, applied: !err, command: cmd, output: output || (err ? err.message : '已重建容器'), error: err ? err.message : null });
+        });
+    });
+}
+
 // handleDockerRoute(req, res)：Docker API 的總處理器。
 //  參數：req 請求物件、res 回應物件。回傳值：無（直接用 res 寫出 JSON）。
 //  流程：先處理 CORS / OPTIONS 預檢 -> 依 pathname 與 HTTP 方法分派到 status / action -> 都不符就回 404。
@@ -105,8 +182,9 @@ async function handleDockerRoute(req, res) {
     const pathname = url.pathname;
 
     // 已知的兩個路由先驗證身分，未通過就到此為止（不會執行任何 docker 指令）。
+    const isOwnerRoute = pathname === '/api/docker/owner' && (req.method === 'GET' || req.method === 'POST');
     const isKnownRoute = (pathname === '/api/docker/status' && req.method === 'GET') ||
-        (pathname === '/api/docker/action' && req.method === 'POST');
+        (pathname === '/api/docker/action' && req.method === 'POST') || isOwnerRoute;
     if (isKnownRoute) {
         try {
             if (!await requireDockerAccess(req, res)) return;
@@ -114,6 +192,8 @@ async function handleDockerRoute(req, res) {
             return sendJson(res, 500, { success: false, message: '驗證身分時發生錯誤' });
         }
     }
+
+    if (isOwnerRoute) return handleOwnerRoute(req, res);
 
     // 【GET /api/docker/status】查詢狀態。
     // 回傳 JSON：success、running(是否運行中)、exists(容器是否存在)、status(中文狀態)、details。
