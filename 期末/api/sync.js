@@ -56,6 +56,8 @@ const {
 } = require('./db');
 // 登入憑證 (session token)：伺服器用它認人，不再相信請求裡寫的 user 參數
 const { createSession, getSessionUser, revokeRequestSession, revokeUserSessions } = require('./auth');
+// 站長帳號判斷（與 api/packs.js、server.js 共用）
+const { getOwnerUser } = require('./owner');
 // 刪除帳號時一併清掉該帳號的內容包與預設包開關（階段 3A）
 const { deleteUserPacks } = require('./packs');
 const { deleteUserAi } = require('./ai');
@@ -238,6 +240,94 @@ async function requireUser(req, res) {
     if (username && await accountsDb.findOne({ username })) return username;
     sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '尚未登入或登入已失效，請重新登入' });
     return null;
+}
+
+// requireOwner：站長後台路由守門員（參照 api/packs.js）。
+// 沒設 OWNER_USER 回 403「尚未設定站長帳號」、沒登入回 401、非站長回 403。
+async function requireOwner(req, res) {
+    const ownerUser = getOwnerUser();
+    if (!ownerUser) {
+        sendJson(res, 403, { success: false, error: '尚未設定站長帳號' });
+        return null;
+    }
+    const user = await getSessionUser(req);
+    if (!user) {
+        sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '請先登入站長帳號' });
+        return null;
+    }
+    if (user !== ownerUser) {
+        sendJson(res, 403, { success: false, error: '只有站長可以管理全站預設遊戲卡片' });
+        return null;
+    }
+    return user;
+}
+
+// cleanGameCard(raw, options)：清洗單張遊戲專區卡片（白名單欄位與長度上限，自訂卡與站長預設卡共用）。
+// title 空或 url 非 http(s):// 的丟掉（回傳 null）；autoGenerateId 為 true 時 id 空會自動產生 game_ + 8 碼隨機 hex。
+function cleanGameCard(raw, { isCustom = true, autoGenerateId = false } = {}) {
+    if (!raw || typeof raw !== 'object') return null;
+
+    let id = String(raw.id || '').trim();
+    const title = String(raw.title || '').trim();
+    const url = String(raw.url || '').trim();
+
+    if (!id) {
+        if (!autoGenerateId) return null;
+        id = 'game_' + crypto.randomBytes(4).toString('hex');
+    }
+    if (!title) return null;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) return null;
+
+    const badge = String(raw.badge || '').trim().slice(0, 100);
+    const badgeClass = String(raw.badgeClass || '').trim().slice(0, 200);
+    const desc = String(raw.desc || '').trim().slice(0, 500);
+
+    let tags = [];
+    if (Array.isArray(raw.tags)) {
+        tags = raw.tags
+            .map(t => String(t || '').trim().slice(0, 40))
+            .filter(Boolean)
+            .slice(0, 20);
+    }
+
+    const cleanCard = {
+        id: id.slice(0, 100),
+        title: title.slice(0, 100),
+        url: url.slice(0, 2000),
+        badge,
+        badgeClass,
+        tags,
+        desc,
+        isCustom: !!isCustom
+    };
+    if (raw.openInNewTab) cleanCard.openInNewTab = true;
+    return cleanCard;
+}
+
+// loadDefaultGameCards：讀取 gamesDb 內所有全站預設卡片（依 order 排序，移除 _id / type / order）
+async function loadDefaultGameCards() {
+    const defaultDocs = await gamesDb.find({ type: 'default' });
+    defaultDocs.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+    return defaultDocs.map(doc => {
+        const item = { ...doc };
+        delete item._id;
+        delete item.type;
+        delete item.order;
+        return item;
+    });
+}
+
+// replaceDefaultGameCards：清空 gamesDb 既有預設卡並依陣列順序重新寫入
+async function replaceDefaultGameCards(defaults) {
+    await gamesDb.remove({ type: 'default' }, { multi: true });
+    if (defaults.length > 0) {
+        const docs = defaults.map((item, index) => ({
+            type: 'default',
+            order: index,
+            ...item
+        }));
+        await gamesDb.insert(docs);
+    }
 }
 
 // 外觀與版面偏好常數與驗證工具：
@@ -1242,15 +1332,7 @@ async function handleSyncRoute(req, res) {
         if (pathname === '/api/user/games') {
             if (req.method === 'GET') {
                 // 先查 gamesDb.find({ type: 'default' })，依 order 排序，每筆去掉 _id、type、order 欄位 → defaults
-                const defaultDocs = await gamesDb.find({ type: 'default' });
-                defaultDocs.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-                const defaults = defaultDocs.map(doc => {
-                    const item = { ...doc };
-                    delete item._id;
-                    delete item.type;
-                    delete item.order;
-                    return item;
-                });
+                const defaults = await loadDefaultGameCards();
 
                 // 有帶有效登入憑證才回傳該帳號的自訂卡片；訪客 / 沒登入只拿預設卡（不回 401，預設卡是公開的）
                 const safeUser = await getSessionUser(req);
@@ -1288,45 +1370,11 @@ async function handleSyncRoute(req, res) {
                     return sendJson(res, 400, { success: false, error: 'hidden 必須是陣列且不得超過 100 筆' });
                 }
 
-                // custom 每筆重新組裝白名單欄位（不要直接存 body 原物件）
-                // { id: String, title: String, url: String, badge: String, badgeClass: String, tags: 字串陣列(最多 20 個), desc: String, isCustom: true }
-                // 字串截長度（title/badge ≤ 100、desc ≤ 500、url ≤ 2000、badgeClass ≤ 200、每個 tag ≤ 40）
-                // url 必須以 http:// 或 https:// 開頭，否則該筆丟掉；title 空的丟掉；id 空的丟掉
+                // custom 每筆透過共用 cleanGameCard 白名單與長度規則清洗（isCustom: true，id/title 空或非 http(s) 丟掉）
                 const custom = [];
                 for (const rawItem of body.custom) {
-                    if (!rawItem || typeof rawItem !== 'object') continue;
-
-                    const id = String(rawItem.id || '').trim();
-                    const title = String(rawItem.title || '').trim();
-                    const url = String(rawItem.url || '').trim();
-
-                    if (!id || !title) continue;
-                    if (!url.startsWith('http://') && !url.startsWith('https://')) continue;
-
-                    const badge = String(rawItem.badge || '').trim().slice(0, 100);
-                    const badgeClass = String(rawItem.badgeClass || '').trim().slice(0, 200);
-                    const desc = String(rawItem.desc || '').trim().slice(0, 500);
-
-                    let tags = [];
-                    if (Array.isArray(rawItem.tags)) {
-                        tags = rawItem.tags
-                            .map(t => String(t || '').trim().slice(0, 40))
-                            .filter(Boolean)
-                            .slice(0, 20);
-                    }
-
-                    const cleanCard = {
-                        id: id.slice(0, 100),
-                        title: title.slice(0, 100),
-                        url: url.slice(0, 2000),
-                        badge,
-                        badgeClass,
-                        tags,
-                        desc,
-                        isCustom: true
-                    };
-                    if (rawItem.openInNewTab) cleanCard.openInNewTab = true;
-                    custom.push(cleanCard);
+                    const cleanCard = cleanGameCard(rawItem, { isCustom: true, autoGenerateId: false });
+                    if (cleanCard) custom.push(cleanCard);
                 }
 
                 // hidden 只留字串、每個 ≤ 100 字
@@ -1350,6 +1398,102 @@ async function handleSyncRoute(req, res) {
                     updatedAt
                 });
             }
+        }
+
+        // ==========================================
+        // 0.94 ACG 遊戲專區「站長後台」/api/user/games/admin/*（管理全站預設卡片）
+        // 路徑採完整比對，避免與 /api/user/games 混淆：
+        //   - GET  /api/user/games/admin/status   ：一律回 200 { success: true, isOwner }
+        //   - PUT  /api/user/games/admin/defaults ：僅站長，清洗並覆寫全站預設卡片
+        //   - POST /api/user/games/admin/reset    ：僅站長，自 api/game-defaults.js 還原預設卡片
+        //   - GET  /api/user/games/admin/export   ：僅站長，匯出完整 api/game-defaults.js 原始碼
+        // ==========================================
+        if (pathname === '/api/user/games/admin/status' && req.method === 'GET') {
+            const ownerUser = getOwnerUser();
+            const user = ownerUser ? await getSessionUser(req) : null;
+            return sendJson(res, 200, { success: true, isOwner: !!user && user === ownerUser });
+        }
+
+        if (pathname === '/api/user/games/admin/defaults' && req.method === 'PUT') {
+            const owner = await requireOwner(req, res);
+            if (!owner) return;
+
+            const body = await parseRequestBody(req);
+            if (!Array.isArray(body.defaults) || body.defaults.length > 100) {
+                return sendJson(res, 400, { success: false, error: 'defaults 必須是陣列且不得超過 100 筆' });
+            }
+
+            const seenIds = new Set();
+            const defaults = [];
+            for (const rawItem of body.defaults) {
+                const hasRawId = !!(rawItem && typeof rawItem === 'object' && String(rawItem.id || '').trim());
+                const card = cleanGameCard(rawItem, { isCustom: false, autoGenerateId: true });
+                if (!card) continue;
+                if (!hasRawId) {
+                    while (seenIds.has(card.id)) {
+                        card.id = 'game_' + crypto.randomBytes(4).toString('hex');
+                    }
+                } else if (seenIds.has(card.id)) {
+                    continue;
+                }
+                seenIds.add(card.id);
+                defaults.push(card);
+            }
+
+            await replaceDefaultGameCards(defaults);
+            return sendJson(res, 200, { success: true, defaults });
+        }
+
+        if (pathname === '/api/user/games/admin/reset' && req.method === 'POST') {
+            const owner = await requireOwner(req, res);
+            if (!owner) return;
+
+            const defaultsModulePath = require.resolve('./game-defaults');
+            delete require.cache[defaultsModulePath];
+            const rawDefaults = require('./game-defaults');
+            const list = Array.isArray(rawDefaults) ? rawDefaults : [];
+
+            const seenIds = new Set();
+            const defaults = [];
+            for (const rawItem of list) {
+                const hasRawId = !!(rawItem && typeof rawItem === 'object' && String(rawItem.id || '').trim());
+                const card = cleanGameCard(rawItem, { isCustom: false, autoGenerateId: true });
+                if (!card) continue;
+                if (!hasRawId) {
+                    while (seenIds.has(card.id)) {
+                        card.id = 'game_' + crypto.randomBytes(4).toString('hex');
+                    }
+                } else if (seenIds.has(card.id)) {
+                    continue;
+                }
+                seenIds.add(card.id);
+                defaults.push(card);
+            }
+
+            await replaceDefaultGameCards(defaults);
+            return sendJson(res, 200, { success: true, defaults });
+        }
+
+        if (pathname === '/api/user/games/admin/export' && req.method === 'GET') {
+            const owner = await requireOwner(req, res);
+            if (!owner) return;
+
+            const list = await loadDefaultGameCards();
+            const header = [
+                '/**',
+                ' * api/game-defaults.js',
+                ' *',
+                ` * ACG 專區：遊戲專區與工具攻略庫內建預設卡片清單 (${list.length} 張)`,
+                " * 伺服器初次啟動時由 api/db.js autoMigrate() 自動匯入至 data/games.db (type: 'default')。",
+                ' * 每張卡片包含：id、title、url、badge、badgeClass、tags、desc、isCustom: false，部分需另開分頁者包含 openInNewTab: true。',
+                ' */'
+            ].join('\n');
+            const content = `${header}\nconst DEFAULT_ACG_GAMES = ${JSON.stringify(list, null, 2)};\n\nmodule.exports = DEFAULT_ACG_GAMES;\n`;
+            return sendJson(res, 200, {
+                success: true,
+                filename: 'game-defaults.js',
+                content
+            });
         }
 
         // ==========================================
