@@ -147,9 +147,17 @@
       .catch(() => {});
   }
 
+  // 網站換頁（js/app.js 的 seamlessNavigateTo）會換掉 body 內容與導覽列：頁尾被移除、選單項目回到 hidden，要重新套用
+  function refresh() {
+    if (!repoUrl) return;
+    showMenuItems();
+    addFooter();
+  }
+
   window.WLFeedback = {
     open,
     openRepo,
+    refresh,
     get available() { return !!repoUrl; },
   };
 

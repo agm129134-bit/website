@@ -346,6 +346,9 @@ async function seamlessNavigateTo(url, isPopState = false) {
     if (document.getElementById("dockerDropdownWrapper") && typeof window.checkDockerStatus === "function") {
       window.checkDockerStatus();
     }
+    // 導覽列與 body 換掉了：重新套用站長提示、回報問題選單項目與頁尾（js/feedback.js）
+    if (typeof window.initOwnerSetupHint === "function") window.initOwnerSetupHint();
+    if (window.WLFeedback && typeof window.WLFeedback.refresh === "function") window.WLFeedback.refresh();
     // 階段 2：同步新頁面的通知鈴鐺未讀數與首頁「新書到館」時間軸
     if (window.NotificationsCenter && typeof window.NotificationsCenter.init === "function") {
       window.NotificationsCenter.init();
@@ -16657,7 +16660,7 @@ document.addEventListener("show.bs.modal", async (e) => {
 });
 
 // 階段 5：沒有設定站長帳號（OWNER_USER）時，在使用者選單顯示一行提示（只提示，不擋任何操作）
-document.addEventListener("DOMContentLoaded", async function initOwnerSetupHint() {
+async function initOwnerSetupHint() {
   const li = document.getElementById("ownerSetupHint");
   if (!li) return;
   try {
@@ -16666,4 +16669,6 @@ document.addEventListener("DOMContentLoaded", async function initOwnerSetupHint(
   } catch (_) {
     /* 讀不到就不顯示 */
   }
-});
+}
+document.addEventListener("DOMContentLoaded", initOwnerSetupHint);
+window.initOwnerSetupHint = initOwnerSetupHint; // 換頁後重新套用（導覽列會被換掉）
