@@ -16548,3 +16548,15 @@ document.addEventListener("show.bs.modal", async (e) => {
     }
   });
 });
+
+// 階段 5：沒有設定站長帳號（OWNER_USER）時，在使用者選單顯示一行提示（只提示，不擋任何操作）
+document.addEventListener("DOMContentLoaded", async function initOwnerSetupHint() {
+  const li = document.getElementById("ownerSetupHint");
+  if (!li) return;
+  try {
+    const info = await fetch("/api/site-info").then((r) => r.json());
+    if (info && info.ok && info.ownerConfigured === false) li.hidden = false;
+  } catch (_) {
+    /* 讀不到就不顯示 */
+  }
+});

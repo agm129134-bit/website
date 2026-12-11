@@ -78,14 +78,20 @@ function readPublicBaseUrl() {
 const PUBLIC_BASE_URL = readPublicBaseUrl();
 if (process.env.PUBLIC_BASE_URL && !PUBLIC_BASE_URL) console.warn('⚠️  PUBLIC_BASE_URL 格式不正確（需為 http／https 網址），已忽略');
 
-// GET /api/site-info：免登入，回傳前端需要的站台資訊（目前只有公開網址）
+// 階段 5：有沒有設定站長帳號（OWNER_USER）。清洗規則同 api/docker.js；'default' 視同沒設（docker.js 的規則）
+const OWNER_CONFIGURED = (() => {
+    const u = String(process.env.OWNER_USER || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
+    return !!u && u !== 'default';
+})();
+
+// GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長；不回站長帳號名稱）
 function handleSiteInfoRoute(req, res) {
     if (req.method !== 'GET') {
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL }));
+    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL, ownerConfigured: OWNER_CONFIGURED }));
 }
 
 // handleHealthRoute(req, res)：健康檢查端點（給 UptimeRobot 等外部監控用）。
@@ -290,6 +296,10 @@ function startServer(port) {
         console.log(` 🎬 ACG 專區: ${localUrl}/acg.html`);
         console.log(` ⌨️  關閉方式: 在終端機按下 Ctrl + C`);
         console.log(`======================================================\n`);
+        if (!OWNER_CONFIGURED) {
+            console.log(' 💡 尚未設定站長帳號（不影響使用）。自架想當站長、用本地 AI：');
+            console.log('    執行 node scripts/setup-env.js，或在 .env 填 OWNER_USER（Docker 填 DOCKER_OWNER_USER），重啟後註冊同名帳號。\n');
+        }
 
         // 自動開啟預設瀏覽器 (支援 Windows / macOS / Linux)
         const openCommand = process.platform === 'win32' ? `start ${localUrl}` : (process.platform === 'darwin' ? `open ${localUrl}` : `xdg-open ${localUrl}`);

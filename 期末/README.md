@@ -70,7 +70,7 @@
 ├── js/                       # app.js（主邏輯）、three-*.js（3D）、learn.js、shelves.js、notifications.js、push.js、tour.js …
 ├── api/                      # sync.js（帳號、書籤、Bangumi 代理）、kazumi.js、manga.js、novel.js、custom-rules.js、
 │                             # subscriptions*.js、packs.js、public-shelf.js、ai.js、push.js、reader.js、safe-fetch.js …
-├── scripts/                  # test-*.js（測試）、gen-vapid.js、publish-deploy.js（同步部署倉庫）
+├── scripts/                  # test-*.js（測試）、gen-vapid.js、publish-deploy.js（同步部署倉庫）、setup-env.js（問答產生 .env）
 ├── tampermonkey/             # 篡改猴收藏腳本
 ├── data/                     # NeDB 資料庫檔（不進 git）
 └── docs/                     # rebuild-spec.md（完整重建規格書）、phase0～6-spec.md（各階段規格與決議）
@@ -113,7 +113,7 @@ node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push
 | 變數 | 用途 |
 |---|---|
 | `PORT` | 埠號，預設 8090 |
-| `DOCKER_OWNER_USER`（容器內為 `OWNER_USER`） | 站長帳號：Docker 管理、預設包後台、本機 Ollama；展示站請留空 |
+| `OWNER_USER`（node）／`DOCKER_OWNER_USER`（Docker，容器內為 `OWNER_USER`） | 站長帳號：Docker 管理、預設包後台、本機 Ollama；展示站請留空。可用 `node scripts/setup-env.js` 問答產生 `.env` |
 | `AI_KEY_SECRET` | 加密主金鑰（32 bytes base64）；沒設定就停用 AI 摘要，Bangumi 令牌也只能暫存在分頁 |
 | `AI_PROVIDERS` / `DOCKER_OLLAMA_BASE_URL` | 開放的 AI 供應商；Ollama 位址 |
 | `ENABLE_SCHEDULER` | 訂閱背景排程（Web Push 只在排程找到新書時送出） |

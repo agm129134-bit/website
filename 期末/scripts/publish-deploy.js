@@ -75,32 +75,68 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
+      # 站長帳號：公開展示站建議留空（免費方案重啟會清空帳號，別人可能搶先註冊同名帳號）
+      - key: OWNER_USER
+        sync: false
 `);
 
 fs.writeFileSync(path.join(TARGET, "README.md"), `# Web Library 個人網頁收藏圖書館
 
 書籤圖書館＋ACG 影音漫讀專區＋學習站內容包＋訂閱追更與 Web Push 推播。Node.js 原生 http 伺服器＋NeDB，前端不用打包工具。
 
-## 在本機執行
+部署方式有三種：本機 \`node server.js\`、自己電腦上的 Docker、Render 免費方案。三種用的是同一份程式碼，差別只在環境變數。
+
+## 快速設定：\`node scripts/setup-env.js\`
+
+用問答方式產生 \`.env\`：部署方式（node／Docker）、站長帳號、AI 摘要主金鑰（自動產生）、要不要用本地 AI（Ollama）、Web Push 金鑰（自動產生）、公開網址。已經有 \`.env\` 時不會覆蓋，除非你明確同意。全部都可以按 Enter 跳過，之後再改 \`.env\`。
+
+## 站長帳號
+
+設定 \`OWNER_USER\`（Docker 是 \`DOCKER_OWNER_USER\`）後，**用同名帳號註冊的人就是站長**，可以使用：
+
+- 學習站的預設包後台
+- 本地 AI（Ollama，只給站長）
+- 網頁上的 Docker 管理
+
+不設也能正常使用，只是沒有站長功能（網頁使用者選單會顯示一行提示）。設好之後到網站註冊同名帳號即可。
+
+## 用 node 在本機執行
 
 \`\`\`
 npm install
+node scripts/setup-env.js   # 選填；或複製 .env.example 成 .env 自己填
 node server.js
 \`\`\`
 
 預設網址 http://localhost:8090。資料存在 \`data/\`（第一次執行自動建立，不會進 git）。
 
+## 用 Docker 在自己電腦部署（可用本地 AI）
+
+1. \`git clone\` 這個倉庫，進入資料夾。
+2. 執行 \`node scripts/setup-env.js\` 選 Docker；或複製 \`.env.example\` 成 \`.env\`，填：
+   - \`DOCKER_OWNER_USER=你的帳號名稱\`
+   - \`AI_KEY_SECRET=\`（產生方式見 \`.env.example\`）
+   - 要用本地 AI：\`AI_PROVIDERS=gemini,openai,claude,opencode-go,ollama\`、\`DOCKER_OLLAMA_BASE_URL=http://host.docker.internal:11434\`
+3. \`docker compose up -d --build\`，打開 http://localhost:8095，註冊和 \`DOCKER_OWNER_USER\` 同名的帳號。
+
+Ollama 注意事項：
+
+- Ollama 要允許容器連線：啟動 Ollama 前設環境變數 \`OLLAMA_HOST=0.0.0.0\`（Windows 在「系統環境變數」加上後重開 Ollama）。
+- 資料存在 Docker volume \`web-library-data\`，刪容器不會不見；**不要執行 \`docker compose down -v\`**（會連資料一起刪）。
+- Render 版不能用本地 AI（雲端連不到你的電腦）。
+
 ## 部署到 Render（免費方案）
 
 1. Render 後台 → New → Blueprint，選這個倉庫，會讀取 \`render.yaml\`。
-2. 在 Environment 填 \`VAPID_PUBLIC_KEY\`、\`VAPID_PRIVATE_KEY\`、\`VAPID_SUBJECT\`（用 \`node scripts/gen-vapid.js\` 產生）。
+2. 在 Environment 填 \`VAPID_PUBLIC_KEY\`、\`VAPID_PRIVATE_KEY\`、\`VAPID_SUBJECT\`（用 \`node scripts/gen-vapid.js\` 產生）與 \`PUBLIC_BASE_URL\`（服務網址）。
 3. \`AI_KEY_SECRET\` 由 Render 自動產生，不要改（改了之後使用者存的 AI key 會全部失效）。
+4. \`OWNER_USER\` 可以不填。公開展示站建議留空：免費方案重啟會清空帳號，別人可能比你先註冊同名帳號拿到站長權限；真的要設，請用別人猜不到的名稱。
 
 注意：免費方案每次部署或重啟都會清空 \`data/\`，帳號與書籤需要用網站的「完整帳號備份」手動還原。
 
 ## 環境變數
 
-完整說明見 \`.env.example\`。常用：\`PORT\`、\`OWNER_USER\`（站長帳號，展示站請留空）、\`ENABLE_SCHEDULER\`（訂閱背景排程）、\`AI_KEY_SECRET\`／\`AI_PROVIDERS\`（AI 摘要）、\`VAPID_*\`（Web Push）。
+完整說明見 \`.env.example\`。常用：\`PORT\`、\`OWNER_USER\`／\`DOCKER_OWNER_USER\`（站長帳號）、\`ENABLE_SCHEDULER\`（訂閱背景排程）、\`AI_KEY_SECRET\`／\`AI_PROVIDERS\`／\`DOCKER_OLLAMA_BASE_URL\`（AI 摘要）、\`VAPID_*\`（Web Push）、\`PUBLIC_BASE_URL\`（分享連結用的公開網址）。
 
 ## 健康檢查
 

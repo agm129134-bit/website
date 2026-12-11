@@ -12,7 +12,8 @@ main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建�
 - 階段 6 待修清單第 1～14 項（Antigravity）、第 18～25 項（Claude）已完成並合併 main，8095 已重建；**第 15、16、17 項尚未處理**（見 `docs/phase0-spec.md` 第七輪）。
 - README 與規格書已改成最終版：`docs/rebuild-spec.md`（技術棧、目錄、資料模型、API、三站台部署、安全第 14 條、里程碑 M10）、各 `docs/phaseN-spec.md` 開頭補了「最終狀態」。
 - 公開部署倉庫 `web-library` 已同步到 main `f5d3f75`（部署倉庫 `cf5b77a`）。主倉庫之後有改動，要在 `期末` 執行 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push` 才會同步（先不加 `--push` 檢查 diff）。
-- 剩下：階段 5 的 Render 建服務、UptimeRobot、部署驗證、「部署時可設定站長帳號」與自架 Docker 說明（使用者會在新對話做），以及第 15～17 項。
+- 「部署時可設定站長帳號」與自架 Docker 說明已完成（2026-12-11，`docs/phase5-spec.md` 4.1：`.env.example` 的 `OWNER_USER`、`scripts/setup-env.js`、`/api/site-info` 的 `ownerConfigured`、使用者選單提示、部署倉庫 README）。
+- 剩下：階段 5 的 Render 建服務、UptimeRobot、部署驗證，以及第 15～17 項。
 
 **接下來要做（依序）**
 1. **階段 6 待修清單第 18～20 項**（`docs/phase0-spec.md` 第七輪清單；使用者已決定，開工前不用再問大方向，細節照清單）：

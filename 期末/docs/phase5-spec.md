@@ -1,6 +1,6 @@
 # 階段 5 規格：新 GitHub 倉庫＋Render 免費方案部署＋UptimeRobot
 
-> **最終狀態（2026-12-11）**：已完成公開部署倉庫 [web-library](https://github.com/agm129134-bit/web-library)（`render.yaml`、部署用 README）、同步腳本 `scripts/publish-deploy.js`、篡改猴 1.11.0 允許 `onrender.com`、`PUBLIC_BASE_URL`。**尚未完成**：在 Render 建立服務與填 VAPID／`PUBLIC_BASE_URL`、UptimeRobot 監控、部署驗證、第 4 節「自架 Docker 版」與「部署時可設定站長帳號」。主倉庫更新不會自動同步到部署倉庫，要手動執行同步腳本。
+> **最終狀態（2026-12-11）**：已完成公開部署倉庫 [web-library](https://github.com/agm129134-bit/web-library)（`render.yaml`、部署用 README）、同步腳本 `scripts/publish-deploy.js`、篡改猴 1.11.0 允許 `onrender.com`、`PUBLIC_BASE_URL`。**尚未完成**：在 Render 建立服務與填 VAPID／`PUBLIC_BASE_URL`、UptimeRobot 監控、部署驗證。第 4 節「自架 Docker 版」與「部署時可設定站長帳號」已於 2026-12-11 完成（見 4.1）。主倉庫更新不會自動同步到部署倉庫，要手動執行同步腳本。
 
 > 日期：2026-12-10｜負責：Claude｜依據：`docs/phase0-spec.md`「後續階段」表第 5 列、第二輪與第五輪決議、`docs/handoff-antigravity.md` 第 6 節。
 > **狀態：Q1～Q8 已決議（2026-12-10）**：Q1、Q2、Q3、Q5、Q7、Q8 採「建議」；**Q4 改為 Node 原生，Build 指令 `npm install`、Start 指令 `node server.js`**；**Q6 改為 `OWNER_USER` 留空**（重新討論時發現：Render 重啟會清空帳號資料，設了站長帳號名稱的話，任何人都能在你重新註冊前搶註同名帳號拿到站長權限）。Q9 待確認。
@@ -44,3 +44,12 @@
 - 註明 Ollama 要允許容器連線（`OLLAMA_HOST=0.0.0.0`），以及 Render 版不能用本地 AI（連不到使用者電腦）。
 - 可考慮：第一次啟動時沒有任何帳號就提示「第一個註冊的帳號可設為站長」，或提供產生 `.env` 的小腳本，降低設定難度（實作前再和使用者確認）。
 - **（2026-12-11 使用者提出）部署時可設定站長帳號**：8090（`node server.js`）、Docker、Render 的部署選項都要能設定站長帳號（`OWNER_USER`），讓自架的人自己當站長、用本地 AI。做法候選（實作前和使用者確認）：(a) `.env.example`／`render.yaml` 與 README 清楚列出 `OWNER_USER`（8090 直接讀 `OWNER_USER`，Docker 用 `DOCKER_OWNER_USER`，Render 在後台填）；(b) 提供 `node scripts/setup-env.js` 互動產生 `.env`（站長帳號、`AI_KEY_SECRET`、Ollama 位址、VAPID）；(c) 第一次啟動且沒有站長時，在網站上提示設定方式。**Render 公開展示站**仍要提醒：重啟會清空帳號資料，設了站長名稱可能被搶註（第 2 節 Q6 的考量），建議站長名稱用別人猜不到的帳號。8095 目前尚未加入本地 AI 設定（使用者說之後再加）。
+
+### 4.1 決議（2026-12-11）
+
+- **順序**：先做站長設定與自架 Docker 說明，同步到部署倉庫後，再到 Render 建服務（Render 只需部署一次最終版）。
+- **站長設定採 a＋b＋c，都不強制**：
+  - a：`.env.example` 加 `OWNER_USER`（給 `node server.js` 自架用；8090 展示站保持留空）、`render.yaml` 列出 `OWNER_USER`（`sync: false`，可不填）、部署倉庫 README 補「自架（node／Docker）」與「站長帳號」說明。
+  - b：`node scripts/setup-env.js` 問答產生 `.env`（部署方式 node／Docker、站長帳號、`AI_KEY_SECRET` 自動產生、是否用 Ollama 與位址、VAPID 自動產生、`PUBLIC_BASE_URL`）；**已有 `.env` 時預設不覆蓋**（要使用者明確回答 y）。
+  - c：沒有站長時只「提示」，不擋任何操作：伺服器啟動 log 印出設定方式；`/api/site-info` 多回 `ownerConfigured`（只回有沒有設，不回帳號名稱）；網頁使用者選單顯示一行小字提示，連到部署倉庫 README 的說明。
+- **Render 的 `OWNER_USER` 維持留空**（Q6）。

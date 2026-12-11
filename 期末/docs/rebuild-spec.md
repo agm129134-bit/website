@@ -126,7 +126,7 @@
 ├── learn.html  shelf.html                       # 學習站、公開書架唯讀頁
 ├── scripts/test-ai.js     # 階段 3B：AI 供應商請求／回應／加解密測試（測試替身，不連網）：node scripts/test-ai.js
 ├── scripts/test-push.js   # 階段 4：Web Push 加密（RFC 8291 測試向量）、VAPID、白名單
-├── scripts/test-ai-live.js  scripts/gen-vapid.js  scripts/publish-deploy.js   # 真 key 實測、產生 VAPID 金鑰、同步部署倉庫
+├── scripts/test-ai-live.js  scripts/gen-vapid.js  scripts/publish-deploy.js  scripts/setup-env.js   # 真 key 實測、產生 VAPID 金鑰、同步部署倉庫、問答產生 .env
 ├── tampermonkey/web-library.user.js
 ├── images/  (kazumi_logo.png、tachimanga_logo.png、docker_logo.png)
 ├── data/    (*.db，不進 git)
@@ -180,7 +180,7 @@
 | `GET/POST/DELETE /api/subscriptions*`、`GET/POST/DELETE /api/notifications*` | 階段 2 訂閱資料夾、訂閱項目 CRUD、手動立即檢查（單筆冷卻 30 秒／全帳號冷卻 5 分鐘，超過回 429）、完整備份還原（`/api/subscriptions/restore`）、新書到館時間軸（上限 100 筆、依類型篩選）、未讀數查詢與單筆／全部已讀；皆需登入（訪客回 401）；背景排程由 `ENABLE_SCHEDULER=true` 控制（預設關閉） |
 | `GET/POST/PUT /api/push*` | 階段 4 Web Push：`GET /api/push/config`（免登入，回 `enabled`、`publicKey`）、`GET /api/push/devices`（用 `X-Push-Endpoint` 標頭標出哪台是目前裝置；不回 endpoint 與金鑰）、`POST /api/push/subscribe`（瀏覽器 `PushSubscription.toJSON()`＋`label`）、`POST /api/push/unsubscribe`（`{ id }` 或 `{ endpoint }`）、`POST /api/push/test`（對自己的裝置送測試推播，冷卻 30 秒）、`PUT /api/push/settings`（`{ hideContent }`）；除 config 外都需登入；推播停用時回 503；body 上限 8 KB |
 | `GET/PUT/DELETE /api/bangumi/token` | 階段 6 第 23 項：登入帳號的 Bangumi 令牌加密存伺服器；GET 回 `canStore`／`hasToken`／`last4`／`bgmUser`，PUT `{ token }` 先向 Bangumi `/v0/me` 驗證再存，DELETE 刪除；其他 `/api/bangumi/*` 代理收到 `__server__` 代號時由伺服器換成真正的令牌（`resolveBgmToken`）；需登入 |
-| `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl }`（環境變數 `PUBLIC_BASE_URL`，只收 http／https、去結尾斜線），前端組公開書架與內容包分享連結用 |
+| `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl, ownerConfigured }`（`PUBLIC_BASE_URL` 只收 http／https、去結尾斜線，前端組公開書架與內容包分享連結用；`ownerConfigured` 只回有沒有設 `OWNER_USER`，不回帳號名稱，沒設時主頁使用者選單顯示 `#ownerSetupHint` 提示） |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
@@ -394,10 +394,12 @@
 |---|---|---|---|
 | 啟動 | `node server.js` | `docker compose up -d --build` | 部署倉庫 `web-library` 的 `render.yaml`（Node 原生，`npm install`／`node server.js`，`healthCheckPath: /api/health`） |
 | 資料 | `./data/` | 具名 volume `web-library-data` 掛 `/app/data` | 每次部署／重啟清空，使用者用完整帳號備份手動還原 |
-| 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` | 不設（避免重啟後被搶註同名帳號；「部署時可設定站長帳號」待做，見 phase5-spec 第 4 節） |
+| 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` | 不設（避免重啟後被搶註同名帳號；`render.yaml` 有列 `OWNER_USER`，`sync: false` 可不填） |
 | 程式更新 | 直接用主倉庫 | 從主資料夾 `期末` 重建 | 主倉庫 push 後執行 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`（不會自動同步） |
 
-`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
+**站長帳號（階段 5，phase5-spec 4.1）**：三種部署都可設，都不強制。`node server.js` 讀 `.env` 的 `OWNER_USER`；Docker 用 `DOCKER_OWNER_USER`（compose 映射成容器內 `OWNER_USER`，同一份 `.env` 不會讓本機 node 也變站長模式）；Render 在後台填。`node scripts/setup-env.js` 問答產生 `.env`（node／Docker、站長、Ollama、公開網址、排程；`AI_KEY_SECRET` 與 VAPID 自動產生，已有 `.env` 要回答 y 才覆蓋，舊檔備份成 `.env.bak` 並沿用舊金鑰）。沒設站長時：伺服器啟動 log 印設定方式、使用者選單顯示一行提示，連到部署倉庫 README「站長帳號」。
+
+`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`OWNER_USER`（node 自架的站長）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
 
 常用：
 

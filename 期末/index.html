@@ -775,6 +775,17 @@
                     重置清空資料</a
                   >
                 </li>
+                <!-- 階段 5：沒有設定站長帳號（OWNER_USER）時才顯示的提示，只提示不擋操作（js/app.js 的 initOwnerSetupHint） -->
+                <li id="ownerSetupHint" hidden>
+                  <a
+                    class="dropdown-item d-flex align-items-start gap-2 small text-muted text-wrap"
+                    style="max-width: 260px"
+                    href="https://github.com/agm129134-bit/web-library#站長帳號"
+                    target="_blank"
+                    rel="noopener"
+                    ><i class="bi bi-info-circle mt-1"></i><span>此站未設定站長帳號。自架的話可用 <code>node scripts/setup-env.js</code> 設定（說明）</span></a
+                  >
+                </li>
                 <li><hr class="dropdown-divider" /></li>
                 <li>
                   <a
@@ -5462,7 +5473,7 @@
          custom-rules.js：自訂播放/搜尋來源規則。三支檔案要在函式庫之後載入。 -->
     <!-- App Logic JS -->
 
-    <script src="js/app.js?v=20261211_p6b"></script>
+    <script src="js/app.js?v=20261211_p5owner"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261210_p2"></script>
