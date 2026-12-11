@@ -66,7 +66,7 @@ const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 const GEMINI_MODEL_RE = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 
 function readOwner() {
-    return String(process.env.OWNER_USER || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
+    return require('./owner').getOwnerUser();
 }
 
 // AI_KEY_SECRET：32 bytes 的 base64；不合格回 null（＝停用）

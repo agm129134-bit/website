@@ -780,16 +780,8 @@ async function fetchDandanplayDanmaku(animeTitle, episodeIndex = 1, appId = '', 
 }
 
 // 解碼常見的 HTML 實體符號，注意 &amp; 必須放在最後解碼以避免二次解碼
-function decodeEntities(str) {
-    if (!str) return '';
-    return String(str)
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&#039;/g, "'")
-        .replace(/&amp;/g, '&');
-}
+// HTML 實體還原：共用 api/xpath-lite.js 的版本（支援名稱與數字實體，一次掃過不會重複還原）
+const decodeEntities = (s) => require('./xpath-lite').decodeHtmlEntities(s);
 
 // ===== 以下是路由總入口 =====
 // handleKazumiRoute：所有 /api/kazumi/* 請求都先進來這裡，再依 pathname（網址路徑）用 if / else if 分派到對應的處理區塊。

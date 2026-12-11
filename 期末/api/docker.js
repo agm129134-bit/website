@@ -33,7 +33,8 @@ const IS_IN_CONTAINER = fs.existsSync('/.dockerenv');
 //     也就是坐在這台電腦前、直接開 http://localhost:8090 的人；任何遠端來源一律拒絕。
 //     跑在容器內（8095）時本來就無法控制宿主機的 Docker，直接停用。
 // 帳號名稱的清洗規則與 sync.js 的 sanitizeUsername 一致（只留英數、_、-、中文，轉小寫）。
-const OWNER_USER = String(process.env.OWNER_USER || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
+const { cleanUsername, getOwnerUser } = require('./owner');
+const OWNER_USER = getOwnerUser(); // 沒設（或設成 'default'）是空字串
 
 const LOOPBACK_ADDRS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -65,7 +66,7 @@ function isTrustedLocalRequest(req) {
 // requireDockerAccess：通過回傳 true；否則直接回 401（擁有者模式下沒帶 / 帶了無效的登入憑證）或 403 並回傳 false。
 // 注意：停用時回 403 而不是 401，因為前端帶了有效 token 卻收到 401 會被當成「登入失效」踢回登入頁。
 async function requireDockerAccess(req, res) {
-    if (!OWNER_USER || OWNER_USER === 'default') {
+    if (!OWNER_USER) {
         if (isTrustedLocalRequest(req)) return true;
         sendJson(res, 403, {
             success: false,
@@ -92,7 +93,7 @@ async function requireDockerAccess(req, res) {
 // 只改專案根目錄 .env 的 DOCKER_OWNER_USER 那一行，其他設定（金鑰等）原封不動；docker-compose.yml 會把它映射成容器內的 OWNER_USER。
 // 權限跟其他 Docker API 一樣（requireDockerAccess）。帳號名稱的清洗規則同上面的 OWNER_USER。
 const ENV_PATH = path.join(ROOT_DIR, '.env');
-const cleanOwner = (v) => String(v || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
+const cleanOwner = cleanUsername;
 const envKeyRe = (key) => new RegExp(`^[ \\t]*${key}[ \\t]*=.*$`, 'm');
 const CLOUD_PROVIDERS = 'gemini,openai,claude,opencode-go'; // AI_PROVIDERS 留空時的預設（同 api/ai.js）
 const DEFAULT_DOCKER_OLLAMA = 'http://host.docker.internal:11434';
@@ -144,19 +145,21 @@ function probeHostOllama() {
     });
 }
 
-function readSmallJson(req, limit = 4096) {
-    return new Promise((resolve, reject) => {
-        const chunks = []; // 收原始位元組最後才解碼，避免中文字被切在兩塊之間變亂碼（第 15 項）
-        let size = 0;
-        req.on('data', (chunk) => {
-            size += chunk.length;
-            if (size > limit) { reject(new Error('內容太大')); req.destroy(); return; }
-            chunks.push(chunk);
-        });
-        req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new Error('格式錯誤')); } });
-        req.on('error', reject);
-    });
+// composeEnv()：執行 docker compose 時用的環境變數。
+// server.js 啟動時用 process.loadEnvFile 把 .env 讀進 process.env，子程序會繼承這份「啟動當下」的值；
+// 而 docker compose 的規則是「環境變數優先於 .env 檔」，所以之後改了 .env（設定站長、本地 AI 開關）再 up -d，
+// 會被舊值蓋過、容器沒變。這裡把 .env 裡出現的變數從子程序環境拿掉，compose 就一定讀到 .env 最新的內容。
+function composeEnv() {
+    const env = { ...process.env };
+    for (const line of readEnvText().split(/\r?\n/)) {
+        const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/);
+        if (m) delete env[m[1]];
+    }
+    return env;
 }
+
+// 讀小型 JSON 請求：共用 api/safe-fetch.js 的 readJsonBody（收原始位元組最後解碼）
+const readSmallJson = (req) => require('./safe-fetch').readJsonBody(req, 4096);
 
 // 改完 .env 後：容器已建立才 up -d 重建套用；還沒建立就等下次「一鍵部署」時自動帶入
 function applyEnvChange(res, extra) {
@@ -165,7 +168,7 @@ function applyEnvChange(res, extra) {
             return sendJson(res, 200, { success: true, ...extra, applied: false, output: psErr ? 'Docker 沒有在執行，已存進 .env，下次部署時套用。' : '容器還沒建立，已存進 .env，部署時會自動套用。' });
         }
         const cmd = `${COMPOSE_BASE} up -d`;
-        exec(cmd, { cwd: ROOT_DIR }, (err, stdout, stderr) => {
+        exec(cmd, { cwd: ROOT_DIR, env: composeEnv() }, (err, stdout, stderr) => {
             const output = [stdout, stderr].filter(Boolean).join('\n').trim();
             sendJson(res, 200, { success: !err, ...extra, applied: !err, command: cmd, output: output || (err ? err.message : '已重建容器'), error: err ? err.message : null });
         });
@@ -354,7 +357,7 @@ async function handleDockerRoute(req, res) {
 
                 // 真正執行 docker 指令（沒設 timeout，因為 build 可能要好幾分鐘）。
                 // stdout 與 stderr 合併當成輸出；err 有值代表指令失敗（success 就是 false）。
-                exec(cmd, { cwd: ROOT_DIR }, (err, stdout, stderr) => {
+                exec(cmd, { cwd: ROOT_DIR, env: composeEnv() }, (err, stdout, stderr) => {
                     const combined = [stdout, stderr].filter(Boolean).join("\n").trim();
                     const outputMsg = combined || (err ? err.message : '指令已成功派發完成');
                     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -381,4 +384,4 @@ async function handleDockerRoute(req, res) {
 }
 
 // 匯出給 server.js 的 API_ROUTES 使用。
-module.exports = { handleDockerRoute };
+module.exports = { handleDockerRoute, composeEnv }; // composeEnv 給測試用

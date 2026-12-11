@@ -78,11 +78,8 @@ function readPublicBaseUrl() {
 const PUBLIC_BASE_URL = readPublicBaseUrl();
 if (process.env.PUBLIC_BASE_URL && !PUBLIC_BASE_URL) console.warn('⚠️  PUBLIC_BASE_URL 格式不正確（需為 http／https 網址），已忽略');
 
-// 階段 5：有沒有設定站長帳號（OWNER_USER）。清洗規則同 api/docker.js；'default' 視同沒設（docker.js 的規則）
-const OWNER_CONFIGURED = (() => {
-    const u = String(process.env.OWNER_USER || '').replace(/[^a-zA-Z0-9_\-一-龥]/g, '').trim().toLowerCase();
-    return !!u && u !== 'default';
-})();
+// 階段 5：有沒有設定站長帳號（OWNER_USER；判斷共用 api/owner.js，'default' 視同沒設）
+const OWNER_CONFIGURED = !!require('./api/owner').getOwnerUser();
 
 // 「回報問題」與「GitHub 倉庫」連結要用的倉庫網址：環境變數 REPO_URL（只收 https://github.com/<擁有者>/<倉庫>），
 // 沒設時用 Render 自動提供的 RENDER_GIT_REPO_SLUG（「擁有者/倉庫」）。都沒有就回空字串，前端隱藏這兩個入口。

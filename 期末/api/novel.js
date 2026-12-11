@@ -73,16 +73,8 @@ async function fetchRemote(url, { method = 'GET', body, encoding, headers = {} }
 
 // decodeEntities(s)：把 HTML 實體碼（&lt; &amp; &#39; 等）還原成真正字元。
 //  注意 &amp; 要最後才換，否則像 &amp;lt; 會被錯誤地二次還原。
-function decodeEntities(s) {
-    return String(s || '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;|&apos;/g, "'")
-        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-        .replace(/&amp;/g, '&');
-}
+// HTML 實體還原：共用 api/xpath-lite.js 的版本（支援名稱與數字實體，一次掃過不會重複還原）
+const decodeEntities = (s) => require('./xpath-lite').decodeHtmlEntities(s);
 
 // stripTags(s)：去掉所有 <...> 標籤、還原實體碼、去頭尾空白，得到純文字。
 const stripTags = s => decodeEntities(String(s || '').replace(/<[^>]*>/g, '')).trim();

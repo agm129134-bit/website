@@ -1,7 +1,7 @@
 // ================================================================
 // feedback.js — 「回報問題」與「GitHub 倉庫」連結（2026-12-11，使用者提出）
 // ----------------------------------------------------------------
-// 倉庫網址來自 GET /api/site-info 的 repoUrl（環境變數 REPO_URL，Render 上自動用 RENDER_GIT_REPO_SLUG），
+// 倉庫網址來自 GET /api/site-info 的 repoUrl（經 js/site-info.js 共用）（環境變數 REPO_URL，Render 上自動用 RENDER_GIT_REPO_SLUG），
 // 沒設定就什麼都不顯示。回報不存在本站：在視窗填好後開啟 GitHub 的「新增 Issue」頁，內容預先填好，
 // 回報的人用自己的 GitHub 帳號送出（Render 重啟也不會遺失）。
 // 入口：使用者選單（#feedbackMenuItems）、頁尾（自動加在 body 最後）、Ctrl+K 指令面板（window.WLFeedback）。
@@ -137,8 +137,7 @@
   }
 
   function init() {
-    fetch("/api/site-info")
-      .then((r) => r.json())
+    window.WLSiteInfo.get() // 共用 js/site-info.js（整頁只打一次 /api/site-info）
       .then((info) => {
         repoUrl = info && typeof info.repoUrl === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(info.repoUrl) ? info.repoUrl : "";
         if (!repoUrl) return;

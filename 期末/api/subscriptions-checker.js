@@ -52,25 +52,11 @@ async function waitForDomainSlot(urlStr) {
 }
 
 // 解碼常見 XML / HTML 實體並去除標籤與控制字元
+// HTML 實體還原：先拿掉 RSS 的 <![CDATA[ … ]]> 外殼，再用 api/xpath-lite.js 的共用版本
+// （以前自己寫一份，先還原 &amp; 會把 &amp;lt; 多還原成「<」）
 function decodeEntities(str) {
     if (!str) return '';
-    return String(str)
-        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
-            const code = parseInt(hex, 16);
-            return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-        })
-        .replace(/&#(\d+);/g, (_, dec) => {
-            const code = parseInt(dec, 10);
-            return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-        })
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&apos;/g, "'")
-        .replace(/&#39;/g, "'")
-        .replace(/&nbsp;/g, ' ');
+    return require('./xpath-lite').decodeHtmlEntities(String(str).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'));
 }
 
 function cleanText(raw, maxLen = 200) {

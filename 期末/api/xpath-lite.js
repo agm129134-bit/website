@@ -54,6 +54,7 @@ function decodeEntities(s) {
     return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (m, e) => {
         if (e[0] === '#') {
             const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+            if (!(code > 0 && code <= 0x10FFFF)) return m; // &#0; 或超出範圍的不還原
             try { return String.fromCodePoint(code); } catch (_) { return m; }
         }
         const v = NAMED_ENTITIES[e.toLowerCase()];
@@ -684,4 +685,12 @@ function selectLink(context, expr, attrs = ['href']) {
 }
 
 // 對外匯出：parseHtml 解析網頁；select / selectText / selectLink 查詢；textContent、compile 供其他模組使用。
-module.exports = { parseHtml, select, selectText, selectLink, textContent, compile };
+// decodeHtmlEntities(s)：給其他模組用的共用版（null／undefined 回空字串）。
+// 以前 kazumi.js、manga.js、novel.js、subscriptions-checker.js 各寫一份，支援的實體不一樣、
+// 有的先還原 &amp; 會把 &amp;lt; 多還原一次；2026-12-11 統一用這份（一次掃過，不會重複還原）。
+function decodeHtmlEntities(s) {
+    // &nbsp; 還原成一般空白（以前各模組的寫法都是這樣；內部的 decodeEntities 則保留 U+00A0）
+    return decodeEntities((s == null ? '' : String(s)).replace(/&nbsp;?/gi, ' '));
+}
+
+module.exports = { parseHtml, select, selectText, selectLink, textContent, compile, decodeHtmlEntities };

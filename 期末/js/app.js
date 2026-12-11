@@ -16661,7 +16661,7 @@ document.addEventListener("DOMContentLoaded", async function initOwnerSetupHint(
   const li = document.getElementById("ownerSetupHint");
   if (!li) return;
   try {
-    const info = await fetch("/api/site-info").then((r) => r.json());
+    const info = await window.WLSiteInfo.get(); // 共用 js/site-info.js
     if (info && info.ok && info.ownerConfigured === false) li.hidden = false;
   } catch (_) {
     /* 讀不到就不顯示 */

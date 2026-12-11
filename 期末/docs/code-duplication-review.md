@@ -21,3 +21,20 @@
 
 - 後端 `sendJson`／`decodeEntities` 抽成共用模組（例如 `api/http-util.js`），減少五到十幾份相同的小函式。
 - `js/learn.js` 與 `js/shelves.js` 的 `getSiteInfo`／`isLocalHostname`（第 25 項）完全相同，可移到共用檔。
+
+## 第二次檢查（2026-12-11 晚）
+
+用同一支腳本重掃（含新加的 `js/feedback.js`），再合併下面這些「同一件事寫了好幾份」的地方：
+
+| 合併前 | 問題 | 合併後 |
+|---|---|---|
+| `/api/site-info` 在 `js/app.js`、`js/shelves.js`、`js/learn.js`、`js/feedback.js` 各 fetch 一次 | 主頁一開就打三次同一支 API；`getSiteInfo`／`isLocalHostname` 在 learn.js 與 shelves.js 一模一樣 | 新增 `js/site-info.js`（`window.WLSiteInfo.get()` 快取、`isLocalHostname()`），四頁都先載入；實測主頁、ACG、學習站、公開書架都只打一次 |
+| `OWNER_USER` 清洗規則在 `api/ai.js`、`api/docker.js`、`api/packs.js`、`server.js` 各寫一份 | 有的把 'default' 當沒設、有的沒有，要靠呼叫端自己再判斷 | 新增 `api/owner.js`（`getOwnerUser()` 已把 'default' 當沒設、`cleanUsername()`） |
+| `decodeEntities` 在 `api/kazumi.js`、`api/manga.js`、`api/novel.js`、`api/subscriptions-checker.js`、`api/xpath-lite.js` 各一份 | kazumi／manga 不支援數字實體（`&#8220;` 不會還原）；subscriptions-checker 先還原 `&amp;`，`&amp;lt;` 會被多還原成「<」 | 統一用 `api/xpath-lite.js` 的 `decodeHtmlEntities`（一次掃過、名稱與數字實體都支援、超出範圍保留原樣、`&nbsp;` 變一般空白）；subscriptions-checker 先拆 CDATA 再呼叫 |
+| `api/docker.js` 的 `readSmallJson` | 和 `api/safe-fetch.js` 的 `readJsonBody` 一樣 | 改用 `readJsonBody(req, 4096)` |
+
+回歸測試：`scripts/test-shared-utils.js`。
+
+順便修掉的 bug：Docker 選單「設定站長帳號」「本地 AI 開關」「一鍵部署／更新」執行 `docker compose` 時，子程序繼承了 8090 啟動當下從 `.env` 讀進來的舊環境變數，而 compose 以環境變數優先，結果容器一直用舊設定；改成 `composeEnv()` 把 `.env` 裡的變數從子程序環境拿掉。
+
+仍維持不合併：各前端模組閉包內的小工具（`el`、`esc`、`toast`、`readUser`…）與各 API 的 `sendJson`（行為一致、彼此不影響）。

@@ -157,15 +157,8 @@ function isShareRateLimited(req) {
     return hits.length > SHARE_RATE_MAX;
 }
 
-/**
- * getOwnerUser()：讀取並正規化環境變數 OWNER_USER（清洗規則比照 api/docker.js 與 api/sync.js）。
- */
-function getOwnerUser() {
-    return String(process.env.OWNER_USER || '')
-        .replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5]/g, '')
-        .trim()
-        .toLowerCase();
-}
+// getOwnerUser()：站長帳號（共用 api/owner.js；沒設或 'default' 回空字串）
+const { getOwnerUser } = require('./owner');
 
 /**
  * requireLogin(req, res)：驗證登入憑證，未登入時直接回應 401 並回傳 null。
@@ -185,7 +178,7 @@ async function requireLogin(req, res) {
  */
 async function requireOwner(req, res) {
     const ownerUser = getOwnerUser();
-    if (!ownerUser || ownerUser === 'default') {
+    if (!ownerUser) {
         sendJson(res, 403, { ok: false, error: '尚未設定站台擁有者（OWNER_USER），預設包後台已停用' });
         return null;
     }
@@ -785,7 +778,7 @@ async function handlePacksRoute(req, res) {
         // 給學習站判斷要不要顯示預設包後台（以前直接打 admin/system 試探，非站長會在 console 留一筆紅色 403）
         if (pathname === '/api/packs/admin/status' && req.method === 'GET') {
             const ownerUser = getOwnerUser();
-            const user = ownerUser && ownerUser !== 'default' ? await getSessionUser(req) : null;
+            const user = ownerUser ? await getSessionUser(req) : null;
             return sendJson(res, 200, { ok: true, isOwner: !!user && user === ownerUser });
         }
 

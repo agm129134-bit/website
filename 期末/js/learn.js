@@ -8,17 +8,9 @@
   const { createApp } = Vue;
 
   // 階段 6 第 25 項：分享連結用站台設定的公開網址（PUBLIC_BASE_URL）；沒設定就用目前網址，
-  // 若目前是本機／區網網址（localhost、127.x、10.x、192.168.x、172.16～31.x、*.local），提醒別人打不開
-  let siteInfoPromise = null;
-  function getSiteInfo() {
-    if (!siteInfoPromise) siteInfoPromise = fetch("/api/site-info").then((r) => r.json()).catch(() => ({}));
-    return siteInfoPromise;
-  }
-  function isLocalHostname(h) {
-    h = String(h || "").toLowerCase().replace(/^\[|\]$/g, "");
-    return h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "::1" || h === "0.0.0.0" ||
-      /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
-  }
+  // 若目前是本機／區網網址，提醒別人打不開。站台資訊與判斷共用 js/site-info.js
+  const getSiteInfo = () => window.WLSiteInfo.get();
+  const isLocalHostname = (h) => window.WLSiteInfo.isLocalHostname(h);
 
   function getStoredUser() {
     try {
