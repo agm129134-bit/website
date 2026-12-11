@@ -146,12 +146,14 @@ function probeHostOllama() {
 
 function readSmallJson(req, limit = 4096) {
     return new Promise((resolve, reject) => {
-        let body = '';
+        const chunks = []; // 收原始位元組最後才解碼，避免中文字被切在兩塊之間變亂碼（第 15 項）
+        let size = 0;
         req.on('data', (chunk) => {
-            body += chunk;
-            if (body.length > limit) { reject(new Error('內容太大')); req.destroy(); }
+            size += chunk.length;
+            if (size > limit) { reject(new Error('內容太大')); req.destroy(); return; }
+            chunks.push(chunk);
         });
-        req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { reject(new Error('格式錯誤')); } });
+        req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new Error('格式錯誤')); } });
         req.on('error', reject);
     });
 }
@@ -294,9 +296,10 @@ async function handleDockerRoute(req, res) {
     // body 用事件分段接收（data 累加、end 時才處理），因為 POST 內容可能分多塊傳來。
     // POST /api/docker/action
     if (pathname === '/api/docker/action' && req.method === 'POST') {
-        let body = '';
-        req.on('data', chunk => { body += chunk; });
+        const chunks = []; // 收原始位元組最後才解碼（第 15 項）
+        req.on('data', chunk => { chunks.push(chunk); });
         req.on('end', () => {
+            const body = Buffer.concat(chunks).toString('utf8');
             try {
                 const data = JSON.parse(body || '{}');
                 const action = data.action;

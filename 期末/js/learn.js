@@ -169,6 +169,9 @@
       },
       async checkAdminAccess() {
         try {
+          // 第 16 項：先問 admin/status（一律 200），是站長才讀預設包，避免非站長在 console 留 403
+          const st = await apiJson("/api/packs/admin/status");
+          if (!(st.ok && st.data && st.data.isOwner)) return;
           const { status, ok, data } = await apiJson("/api/packs/admin/system");
           if (status === 200 && ok && data.ok) {
             this.isAdmin = true;

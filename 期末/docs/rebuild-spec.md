@@ -169,6 +169,7 @@
 | `GET/POST /api/user/profile` | 暱稱、密碼、頭像、偏好（預設排序、預設分類、Spotlight、深色模式、色系 `palette`［`oak`／`walnut`／`birch`／`classic`，預設 `classic`］、版面設定 `layoutPref`［`{ order, hidden }`，區塊 id 限 `^[a-z0-9-]{1,32}$`，各最多 30 項、序列化上限 4KB，預設皆空陣列］、新手導覽進度 `tourSeen`［整數 0～1000，預設 0］、自習室偏好 `studyPref`［缺欄補預設，超範圍回 400］、主題書架 `themeShelves`［整份覆蓋，格式錯回 400］、公開書架 `publicShelf`［只收 `enabled`、`categories`，不接受前端指定代碼；開啟時若沒有代碼自動產生］） |
 | `POST /api/user/public-shelf` | 階段 3A：`{ enabled?, categories?, regenerate? }`（登入）；第一次開啟或 `regenerate:true` 產生 24 字元隨機碼，舊碼立即失效；關閉後再開沿用原代碼 |
 | `GET /api/public-shelf/:code` | 階段 3A：公開書架唯讀資料（免登入、同 IP 每分鐘 30 次、`X-Robots-Tag: noindex`）；`enabled` 為真才回，否則一律 404；項目＝`(categories[分類] 且 publicOverride≠'hide') 或 publicOverride='show'`，排除 `note`，只回 `title`、`url`、`cover`（http(s) 或本站截圖路徑）、`category`、`tags`，加暱稱（沒填或等於帳號名稱時顯示「匿名書架」）與 `updatedAt`，最多 500 筆 |
+| `GET /api/packs/admin/status` | 第 16 項：一律 200 `{ ok, isOwner }`，學習站用來判斷要不要顯示預設包後台（不再用 admin/system 試探留 403） |
 | `GET/POST/DELETE /api/packs*` | 階段 3A 內容包：`GET /api/packs`（訪客只回系統包）、`POST /api/packs`（新增／修改自己的包）、`DELETE /api/packs/:id`、`POST /api/packs/:id/share`、`GET /api/packs/shared/:code`（免登入、不回 owner、同 IP 每分鐘 30 次）、`POST /api/packs/import`（`{ code }` 或 `{ json }`，body ≤ 512KB）、`GET /api/packs/:id/export`（`{ format:'web-library-pack', version:1, pack }`）、`POST /api/packs/system-prefs`；後台 `GET/POST /api/packs/admin/system`、`GET /api/packs/admin/export-defaults` 只限 `OWNER_USER`（未設定一律 403）；網址經 `assertUrlShape`，不安全回 403 |
 | `POST /api/user/delete`、`/api/user/clear` | 刪除帳號、清空資料 |
 | `GET/POST /api/user/bookmarks`、`/api/bookmarks` | 書籤同步（保留合法 ISO `lastVisited` 與 `updatedAt`）；篡改猴寫入（單筆模式依網址更新時，沒帶的 `lastVisited`、`readLater`／`readLaterAt`、`shelves`、`publicOverride` 保留原值） |
@@ -541,3 +542,5 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - Antigravity CLI（`agy.exe -p "..." --mode accept-edits`）：依規格檔寫程式，Claude 審查與瀏覽器測試（headless agy 不能跑 shell 指令）。
 - dsh（DeepSeek v4.1 flash CLI）：小說開源方案調查（`docs/novel-oss-research.md`）、書架垃圾桶等修改，Claude 再審查修正。
 - Claude 子代理：平行 QA（帳號、首頁、ACG、API 四區）、程式碼審查、Playwright 實測。
+
+> **請求內容一律收原始位元組再一次解碼**（第 15 項）：`req.on('data')` 不可用 `body += chunk`，中文字跨塊會變 U+FFFD；用 `chunks.push(chunk)` ＋ `Buffer.concat(chunks).toString('utf8')`（回歸測試 `scripts/test-body-utf8.js`）。閱讀模式／摘要（第 17 項）：解析前移除參考文獻等非正文元素、參考文獻標題後截斷、摘要排除表格列與存檔樣板句；維基百科用 REST `page/summary`。

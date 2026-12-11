@@ -781,6 +781,14 @@ async function handlePacksRoute(req, res) {
             return sendJson(res, 200, { ok: true, enabled: enabledSystem, updatedAt });
         }
 
+        // 階段 6 第 16 項：GET /api/packs/admin/status —— 一律回 200 { ok, isOwner }，
+        // 給學習站判斷要不要顯示預設包後台（以前直接打 admin/system 試探，非站長會在 console 留一筆紅色 403）
+        if (pathname === '/api/packs/admin/status' && req.method === 'GET') {
+            const ownerUser = getOwnerUser();
+            const user = ownerUser && ownerUser !== 'default' ? await getSessionUser(req) : null;
+            return sendJson(res, 200, { ok: true, isOwner: !!user && user === ownerUser });
+        }
+
         // 6. GET /api/packs/admin/system（僅 OWNER_USER：讀取資料庫內的系統預設包）
         if (pathname === '/api/packs/admin/system' && req.method === 'GET') {
             const owner = await requireOwner(req, res);

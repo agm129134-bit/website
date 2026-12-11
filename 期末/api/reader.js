@@ -57,6 +57,19 @@ const UNSAFE_URL_MESSAGE = '該網址不允許透過伺服器存取';
 // 允許抽取正文的 MIME 類型白名單（只處理 HTML / XHTML）
 const ALLOWED_HTML_TYPES = new Set(['text/html', 'application/xhtml+xml']);
 
+// 階段 6 第 17 項：維基百科等頁面的參考文獻、導航框、資訊框不算正文，摘要會挑到「（原始內容存檔於…）」或表格列
+// 解析前先從 DOM 拿掉這些元素（閱讀模式也一起乾淨）
+const NON_CONTENT_SELECTORS = [
+    'sup.reference', '.mw-editsection', '.reflist', '.references', 'ol.references', '.mw-references-wrap',
+    '.navbox', '.vertical-navbox', '.catlinks', '.infobox', '.metadata', '.ambox', '.hatnote', '.noprint',
+    '.mw-cite-backlink', '#toc', '.toc', '.sistersitebox', '.portal-bar'
+].join(',');
+// 這些標題之後的區塊（參考文獻、外部連結…）一律不算正文
+const REF_HEADING_RE = /^(參考(文獻|資料|來源)|参考(文献|资料|来源)|參見|参见|注釋|注释|註釋|腳注|脚注|外部連結|外部链接|延伸閱讀|延伸阅读|相關條目|相关条目|References|External links|See also|Notes|Further reading|Bibliography|Sources|参考文献|関連項目|外部リンク|脚注|出典)\s*$/i;
+// 摘要不採用的樣板句（參考文獻、存檔說明）與引用標記
+const BOILERPLATE_SENTENCE_RE = /原始內容存檔|原始内容存档|存檔副本|存档副本|Archived from the original|檢索日期|访问日期|檢閱日期|Retrieved \d|ISBN[ \d-]/i;
+const CITATION_MARK_RE = /\[(?:\d+|[a-z]|註\s*\d+|注\s*\d+|note\s*\d+|來源請求|来源请求|需要更新|citation needed)\]/gi;
+
 // 抽取純文字時應完全忽略的 HTML 標籤（不輸出腳本、樣式、圖片、嵌入物件與表單）
 const SKIP_TAGS = new Set([
     'script', 'style', 'noscript', 'template', 'iframe', 'svg', 'math',
@@ -456,7 +469,8 @@ function domToPlainBlocks(rootEl) {
  */
 function splitSentences(blocks) {
     // 優先取正文段落（p / quote / li），跳過程式碼 pre 與標題 h；若正文段落太少才退回全部區塊
-    const proseBlocks = blocks.filter(b => b.type === 'p' || b.type === 'quote' || b.type === 'li');
+    // 表格列（「 | 」串起來的儲存格）不當正文句子（第 17 項）
+    const proseBlocks = blocks.filter(b => (b.type === 'p' || b.type === 'quote' || b.type === 'li') && !b.text.includes(' | '));
     const sourceBlocks = proseBlocks.length > 0 ? proseBlocks : blocks;
 
     const sentences = [];
@@ -473,8 +487,8 @@ function splitSentences(blocks) {
 
         const parts = marked.split('\u0000');
         for (const rawPart of parts) {
-            const cleaned = cleanInlineText(rawPart);
-            if (!cleaned) continue;
+            const cleaned = cleanInlineText(rawPart.replace(CITATION_MARK_RE, ''));
+            if (!cleaned || BOILERPLATE_SENTENCE_RE.test(cleaned)) continue;
             sentences.push(cleaned);
             if (sentences.length >= 400) return sentences; // 限制參與評分的句數上限，確保效能穩定
         }
@@ -632,6 +646,11 @@ function parseHtmlToArticle(html, finalUrl) {
     // 先讀取原始頁面的 meta / title / lang（因為 Readability.parse() 會改寫 DOM）
     const meta = readPageMetadata(doc);
 
+    // 第 17 項：拿掉參考文獻、導航框、資訊框等非正文元素
+    try {
+        doc.querySelectorAll(NON_CONTENT_SELECTORS).forEach((el) => el.remove());
+    } catch (_) {}
+
     // 提供 documentURI 給 Readability（包 try/catch 避免唯讀屬性丟錯）
     try {
         if (!doc.documentURI) {
@@ -652,7 +671,10 @@ function parseHtmlToArticle(html, finalUrl) {
         return { pageTitle: meta.pageTitle, article: { ok: false, reason: 'no-article' } };
     }
 
-    const blocks = domToPlainBlocks(readable.content);
+    let blocks = domToPlainBlocks(readable.content);
+    // 第 17 項：「參考文獻／外部連結／References…」這類標題之後都不是正文，整段截掉
+    const refIdx = blocks.findIndex((b, i) => i > 0 && b.type === 'h' && REF_HEADING_RE.test(b.text));
+    if (refIdx > 0) blocks = blocks.slice(0, refIdx);
     // 計算全文非空白字元數，未達 200 字視為沒有可閱讀正文
     const wordCount = blocks.reduce((sum, b) => sum + b.text.replace(/\s+/g, '').length, 0);
     if (blocks.length === 0 || wordCount < MIN_ARTICLE_CHARS) {
@@ -730,6 +752,11 @@ async function fetchAndAnalyzePage(url) {
         const parsed = parseHtmlToArticle(res.text, finalUrl);
         pageTitle = parsed.pageTitle || '';
         article = parsed.article;
+        // 第 17 項：維基百科改用官方 REST API 的導言摘要（比抽取式準）
+        if (article && article.ok) {
+            const wiki = await fetchWikipediaSummary(finalUrl);
+            if (wiki) article.summary = { method: 'wikipedia', text: wiki, sentences: article.summary ? article.summary.sentences : [] };
+        }
     }
 
     const entry = {
@@ -743,6 +770,39 @@ async function fetchAndAnalyzePage(url) {
     };
     setCachedEntry(url, entry);
     return entry;
+}
+
+/**
+ * fetchWikipediaSummary(pageUrl)：維基百科條目頁 → REST API /api/rest_v1/page/summary/<標題> 的 extract（導言第一段）。
+ * 只處理 <語言>.wikipedia.org/wiki/<標題>（含 m. 行動版）；失敗或不是條目就回空字串，照原本的抽取式摘要。
+ * 中文維基依網址的 /zh-tw/、/zh-hk/ 等變體送 Accept-Language，沒有就用台灣正體。
+ */
+async function fetchWikipediaSummary(pageUrl) {
+    let u;
+    try { u = new URL(pageUrl); } catch (_) { return ''; }
+    const m = u.hostname.match(/^([a-z][a-z-]{1,15})\.(?:m\.)?wikipedia\.org$/i);
+    const p = u.pathname.match(/^\/(wiki|zh-[a-z]{2,4})\/([^/]+)$/i);
+    if (!m || !p) return '';
+    const lang = m[1].toLowerCase();
+    let title;
+    try { title = decodeURIComponent(p[2]); } catch (_) { return ''; }
+    if (!title || /^(Special|Talk|User|File|Category|Template|Help|Wikipedia|Portal|特殊|Special|分類|分类|模板|檔案|文件)[:：]/i.test(title)) return '';
+    const variant = p[1].toLowerCase() === 'wiki' ? 'zh-tw' : p[1].toLowerCase();
+    const api = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+    try {
+        const r = await safeFetchText(api, {
+            timeoutMs: FETCH_TIMEOUT_MS,
+            maxBytes: 256 * 1024,
+            headers: { Accept: 'application/json', 'Accept-Language': lang === 'zh' ? variant : lang }
+        });
+        if (!r || r.status !== 200) return '';
+        const data = JSON.parse(r.text || '{}');
+        if (data.type && data.type !== 'standard') return ''; // 消歧義頁等
+        const text = cleanInlineText(String(data.extract || '').replace(CITATION_MARK_RE, ''));
+        return text.length >= 20 ? truncateText(text, SUMMARY_MAX_CHARS) : '';
+    } catch (_) {
+        return '';
+    }
 }
 
 /**

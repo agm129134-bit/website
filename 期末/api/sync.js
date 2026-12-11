@@ -90,17 +90,23 @@ function sendJson(res, statusCode, payload) {
 // 讀取請求體 Body (Promise 封裝)
 function parseRequestBody(req) {
     return new Promise((resolve, reject) => {
-        let body = '';
+        // 階段 6 第 15 項：先收原始位元組、最後一次解碼。以前用 body += chunk 逐塊轉字串，
+        // 中文字的 3 個 UTF-8 位元組被切在兩塊之間時會變成「���」，大量書籤同步時隨機壞字。
+        const chunks = [];
+        let size = 0;
         req.on('data', chunk => {
-            body += chunk;
-            if (body.length > 20 * 1024 * 1024) { // 限制 20MB
+            size += chunk.length;
+            if (size > 20 * 1024 * 1024) { // 限制 20MB
                 req.destroy();
                 const err = new Error('請求體過大');
                 err.statusCode = 413;
                 reject(err);
+                return;
             }
+            chunks.push(chunk);
         });
         req.on('end', () => {
+            const body = Buffer.concat(chunks).toString('utf8');
             if (!body) return resolve({});
             try {
                 resolve(JSON.parse(body));
@@ -2073,5 +2079,6 @@ async function handleSyncRoute(req, res) {
 
 // 只匯出 handleSyncRoute 這個函式，server.js 用 require 取得後掛到路由表。
 module.exports = {
-    handleSyncRoute
+    handleSyncRoute,
+    parseRequestBody // 給 scripts/test-body-utf8.js 測試用
 };
