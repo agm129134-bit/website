@@ -14,7 +14,8 @@ main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建�
 - 公開部署倉庫 `web-library` 已同步到 main `c7eadd7`（部署倉庫 `67f9929`）。主倉庫之後有改動，要在 `期末` 執行 `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push` 才會同步（先不加 `--push` 檢查 diff）。
 - 「部署時可設定站長帳號」與自架 Docker 說明已完成（2026-12-11，`docs/phase5-spec.md` 4.1：`.env.example` 的 `OWNER_USER`、`scripts/setup-env.js`、`/api/site-info` 的 `ownerConfigured`、使用者選單提示、部署倉庫 README）。
 - **Render 已部署（2026-12-11）**：https://web-library-qufr.onrender.com ，GitHub 自動部署（同步腳本 push 部署倉庫後 Render 會自己更新）。流程不變：在主倉庫改，改完跑同步腳本。
-- 剩下：UptimeRobot、使用者自己測登入／AI／手機推播，以及第 15～17 項。
+- UptimeRobot 已建立（2026-12-11）：HTTP 監控 `https://web-library-qufr.onrender.com/api/health`，每 5 分鐘，掛掉寄 Email。
+- 剩下：使用者自己測登入／AI／手機推播，以及第 15～17 項。
 
 **接下來要做（依序）**
 1. **階段 6 待修清單第 18～20 項**（`docs/phase0-spec.md` 第七輪清單；使用者已決定，開工前不用再問大方向，細節照清單）：

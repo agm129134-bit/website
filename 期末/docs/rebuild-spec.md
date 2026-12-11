@@ -404,7 +404,7 @@
 
 `.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`OWNER_USER`（node 自架的站長）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
 
-**Render 實際部署（2026-12-11）**：服務 `web-library`（免費方案、Blueprint 管理），網址 https://web-library-qufr.onrender.com ；GitHub 只安裝 Render App 給 `web-library` 倉庫，部署倉庫一 push 就自動重新部署（主倉庫改完 → `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`）。後台環境變數：VAPID 三個（金鑰備份在主倉庫外的 `F:/網站系統設計/render-vapid-keys.txt`）、`PUBLIC_BASE_URL`；`OWNER_USER` 未設。
+**Render 實際部署（2026-12-11）**：服務 `web-library`（免費方案、Blueprint 管理），網址 https://web-library-qufr.onrender.com ；GitHub 只安裝 Render App 給 `web-library` 倉庫，部署倉庫一 push 就自動重新部署（主倉庫改完 → `node scripts/publish-deploy.js "F:/網站系統設計/web-library-deploy" --push`）。後台環境變數：VAPID 三個（金鑰備份在主倉庫外的 `F:/網站系統設計/render-vapid-keys.txt`）、`PUBLIC_BASE_URL`；`OWNER_USER` 未設。UptimeRobot（免費）每 5 分鐘打 `/api/health`，防閒置休眠，掛掉寄 Email。
 
 常用：
 
