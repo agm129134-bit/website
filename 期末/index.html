@@ -1567,7 +1567,7 @@
                   <h5 class="fw-bold mb-0 text-dark" id="aboutPageTitle">📖 本站緣起與設計初衷</h5>
                 </div>
                 <div class="d-flex align-items-center gap-3">
-                  <span class="badge bg-light text-secondary border px-2.5 py-1 rounded-pill small" id="aboutPageNumberBadge">頁碼 1 / 4</span>
+                  <span class="badge bg-light text-secondary border px-2.5 py-1 rounded-pill small" id="aboutPageNumberBadge">頁碼 1 / 5</span>
                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
                 </div>
               </div>
@@ -1707,6 +1707,41 @@
                     </ul>
                   </div>
                 </div>
+                <div class="about-page-content d-none" id="bookPage5">
+                  <div class="mb-3">
+                    <span class="text-success fw-bold fs-6">Self-Hosting</span>
+                    <h3 class="fw-black text-dark mt-1" style="letter-spacing: -0.5px;">在自己電腦架設 Web Library</h3>
+                    <p class="text-muted small mb-0">從 GitHub 下載程式，在你自己的電腦執行。網址 <code>localhost</code> 指的是你自己的電腦，資料也只存在你的電腦，和這個網站互不相通。</p>
+                  </div>
+                  <div class="p-3 bg-light rounded-3 border text-dark mb-3">
+                    <h6 class="fw-bold text-primary mb-2"><i class="bi bi-terminal"></i> 方式一：用 Node.js（最簡單，預設 8090）</h6>
+                    <p class="small text-muted mb-2">先安裝 Node.js 20 以上與 git，然後在終端機執行：</p>
+<pre class="small bg-dark text-light rounded-2 p-2 mb-2" style="white-space: pre-wrap;">git clone <span data-wl-repo-git>&lt;GitHub 倉庫網址&gt;</span>
+cd web-library
+npm install
+node scripts/setup-env.js   (選填：問答產生設定檔)
+node server.js</pre>
+                    <ul class="small text-muted ps-3 mb-0" style="line-height: 1.8;">
+                      <li>啟動後會自動打開 <code>http://localhost:8090</code>；8090 被占用會自動換下一個埠號，看終端機印出的網址。</li>
+                      <li><code>setup-env.js</code> 可以設定自己的站長帳號、AI 主金鑰、要不要用本地 AI（Ollama）。不跑也能用，只是沒有站長功能。</li>
+                    </ul>
+                  </div>
+                  <div class="p-3 bg-light rounded-3 border text-dark mb-3">
+                    <h6 class="fw-bold text-primary mb-2"><i class="bi bi-box-seam"></i> 方式二：用 Docker（預設 8095）</h6>
+                    <p class="small text-muted mb-2">先安裝 Docker Desktop。下載程式後執行 <code>node scripts/setup-env.js</code>（部署方式選 Docker），再執行：</p>
+<pre class="small bg-dark text-light rounded-2 p-2 mb-2" style="white-space: pre-wrap;">docker compose up -d --build</pre>
+                    <ul class="small text-muted ps-3 mb-0" style="line-height: 1.8;">
+                      <li>打開 <code>http://localhost:8095</code>，註冊和設定檔裡站長同名的帳號，就是站長。</li>
+                      <li>資料存在 Docker 的 volume，刪掉容器也不會不見。</li>
+                      <li>要用本地 AI：Ollama 要先設環境變數 <code>OLLAMA_HOST=0.0.0.0</code> 再重開，容器才連得到。</li>
+                    </ul>
+                  </div>
+                  <ul class="small text-muted ps-3 mb-0" style="line-height: 1.8;">
+                    <li>篡改猴腳本會自動找 <code>localhost</code> 的 8090／8095，在自己架的網站登入一次，就能用 Alt+B 收藏。</li>
+                    <li>不想自己架：直接用線上版也可以；免費主機重啟會清空資料，記得用「完整帳號備份」還原。</li>
+                    <li class="d-none" data-wl-repo-only>完整說明與環境變數表：<a href="#" target="_blank" rel="noopener" data-wl-repo-link>GitHub 倉庫的 README</a>。發現問題可以用頁尾的「回報問題」。</li>
+                  </ul>
+                </div>
               </div>
 
               <!-- 底部操作翻頁按鈕列 -->
@@ -1716,6 +1751,7 @@
                 </button>
                 <div class="d-flex gap-1.5" id="bookPageIndicators">
                   <span class="badge bg-primary rounded-circle p-1" style="width: 9px; height: 9px;"></span>
+                  <span class="badge bg-secondary-subtle text-secondary rounded-circle p-1" style="width: 9px; height: 9px;"></span>
                   <span class="badge bg-secondary-subtle text-secondary rounded-circle p-1" style="width: 9px; height: 9px;"></span>
                   <span class="badge bg-secondary-subtle text-secondary rounded-circle p-1" style="width: 9px; height: 9px;"></span>
                   <span class="badge bg-secondary-subtle text-secondary rounded-circle p-1" style="width: 9px; height: 9px;"></span>
@@ -5521,12 +5557,12 @@
 
     <!-- 共用站台資訊（/api/site-info 只打一次），要在 app.js／shelves.js／learn.js／feedback.js 之前 -->
     <script src="js/site-info.js?v=20261211_dedupe2"></script>
-    <script src="js/app.js?v=20261211_bgmamp"></script>
+    <script src="js/app.js?v=20261211_selfhost"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261211_feedback"></script>
     <!-- 回報問題與 GitHub 倉庫連結（js/feedback.js；倉庫網址來自 /api/site-info） -->
-    <script src="js/feedback.js?v=20261211_spafooter"></script>
+    <script src="js/feedback.js?v=20261211_selfhost"></script>
     <!-- 階段 1：繼續閱讀卡片 -->
     <script src="js/continue-reading.js?v=20261211_pick"></script>
     <script src="js/reading-desk.js?v=20261211_pick2"></script>

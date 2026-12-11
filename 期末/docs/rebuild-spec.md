@@ -184,6 +184,7 @@
 | `GET/PUT/DELETE /api/bangumi/token` | 階段 6 第 23 項：登入帳號的 Bangumi 令牌加密存伺服器；GET 回 `canStore`／`hasToken`／`last4`／`bgmUser`，PUT `{ token }` 先向 Bangumi `/v0/me` 驗證再存，DELETE 刪除；其他 `/api/bangumi/*` 代理收到 `__server__` 代號時由伺服器換成真正的令牌（`resolveBgmToken`）；需登入 |
 | `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl, ownerConfigured }`（`PUBLIC_BASE_URL` 只收 http／https、去結尾斜線，前端組公開書架與內容包分享連結用；`ownerConfigured` 只回有沒有設 `OWNER_USER`，不回帳號名稱，沒設時主頁使用者選單顯示 `#ownerSetupHint` 提示） |
 | （回報問題，2026-12-11） | `site-info` 另回 `repoUrl`：環境變數 `REPO_URL`（只收 `https://github.com/擁有者/倉庫`），沒設時用 Render 自動提供的 `RENDER_GIT_REPO_SLUG`；都沒有回空字串。`js/feedback.js`（index／acg／learn／shelf 都載入）：有 repoUrl 才顯示使用者選單「回報問題」「GitHub 倉庫」、頁尾連結、Ctrl+K 兩個動作；回報視窗（標題必填、描述、重現步驟、可勾選附上頁面／瀏覽器／畫面大小，不含帳號）送出後開 `<repo>/issues/new?labels=bug&title=[回報] …&body=…`，網址超過 7000 字元就截短內文；沒有 Bootstrap 的 shelf.html 直接開新增 Issue 頁。回報不存在本站 |
+| （關於本站第 5 頁，2026-12-11） | 「關於本站」書本視窗加 Chapter 05「🖥️ 在自己電腦架設」（`TOTAL_FLOATING_PAGES = 5`）：Node.js（8090）與 Docker（8095）兩種步驟、setup-env.js、Ollama 的 `OLLAMA_HOST`、篡改猴、線上版資料會清空的提醒。`git clone` 網址與 README 連結由 `js/feedback.js` 依 `repoUrl` 填入（`data-wl-repo-git`／`data-wl-repo-link`／`data-wl-repo-only`），沒設倉庫網址時顯示「<GitHub 倉庫網址>」 |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |

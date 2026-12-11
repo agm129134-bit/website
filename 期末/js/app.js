@@ -16078,15 +16078,16 @@ window.handleCustomAvatarUpload = function(event) {
 };
 
 // ==================== 獨立飄浮層疊書頁 3D 翻頁動效 (Stacked Floating Pages Flip) ====================
-// 「關於本站」書本視窗共 4 頁（Chapter 01~04），currentFloatingPage 是目前頁碼
+// 「關於本站」書本視窗共 5 頁（Chapter 01~05；05 是在自己電腦架設的步驟），currentFloatingPage 是目前頁碼
 let currentFloatingPage = 1;
-const TOTAL_FLOATING_PAGES = 4;
+const TOTAL_FLOATING_PAGES = 5;
 
 const FLOATING_PAGE_META = [
     { badge: 'Chapter 01', title: '📖 本站緣起與設計初衷' },
     { badge: 'Chapter 02', title: '🚀 全端架構與重大版本演進歷程' },
     { badge: 'Chapter 03', title: '🧩 核心功能架構與開源生態整合' },
-    { badge: 'Chapter 04', title: '🔮 未來版本展望與規劃藍圖 (Roadmap)' }
+    { badge: 'Chapter 04', title: '🔮 未來版本展望與規劃藍圖 (Roadmap)' },
+    { badge: 'Chapter 05', title: '🖥️ 在自己電腦架設' }
 ];
 
 // 開啟「關於本站」書本視窗：重置回第 1 頁，其他頁隱藏，並用 GSAP 把動畫位置/旋轉歸零

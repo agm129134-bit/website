@@ -143,15 +143,24 @@
         if (!repoUrl) return;
         showMenuItems();
         addFooter();
+        fillRepoPlaceholders();
       })
       .catch(() => {});
   }
 
   // 網站換頁（js/app.js 的 seamlessNavigateTo）會換掉 body 內容與導覽列：頁尾被移除、選單項目回到 hidden，要重新套用
+  // 「關於本站」第 5 頁（自架步驟）裡的倉庫網址：git clone 的網址與 README 連結
+  function fillRepoPlaceholders() {
+    document.querySelectorAll("[data-wl-repo-git]").forEach((el) => { el.textContent = repoUrl + ".git"; });
+    document.querySelectorAll("[data-wl-repo-link]").forEach((a) => { a.href = repoUrl + "#readme"; });
+    document.querySelectorAll("[data-wl-repo-only]").forEach((el) => el.classList.remove("d-none"));
+  }
+
   function refresh() {
     if (!repoUrl) return;
     showMenuItems();
     addFooter();
+    fillRepoPlaceholders();
   }
 
   window.WLFeedback = {
