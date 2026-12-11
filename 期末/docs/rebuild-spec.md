@@ -81,7 +81,6 @@
 ├── js/
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
-│   ├── announcements.js   # 第 35 項：站務公告（GET /api/announcements、已讀：登入存伺服器／訪客 localStorage、公告視窗）
 │   ├── notifications.js   # 階段 2：導覽列通知鈴鐺、首頁「新書到館」時間軸與訂閱資料夾管理視窗
 │   ├── reading-desk.js    # 閱覽檯的「內容摘要」（非 AI）與空著時的「隨機推薦一本」（renderPick；階段 6 第 18 項取代原本的最近閱覽）
 │   ├── ai-summary.js      # 階段 3B：閱覽檯 AI 摘要按鈕與「AI 摘要設定」視窗（window.AiSummary、openAiSettings）
@@ -107,7 +106,6 @@
 │   ├── subscriptions.js   # 階段 2：訂閱資料夾、排程器（ENABLE_SCHEDULER）與站內通知／新書到館 API
 │   ├── subscriptions-checker.js # 階段 2：網站（RSS／Atom／雜湊）、動畫、漫畫、小說更新檢查引擎
 │   ├── push.js            # 階段 4：Web Push 裝置訂閱 API、VAPID 金鑰載入、新書到館合併推播
-│   ├── announcements.js   # 第 35 項：站務公告 API（announcements.json＋SITE_NOTICE）與啟動時推播新公告
 │   ├── push-endpoints.js  # 階段 4：推播服務網址白名單（防 SSRF）
 │   ├── web-push-crypto.js # 階段 4：RFC 8291 aes128gcm 加密＋RFC 8292 VAPID（ES256 JWT），只用 Node crypto
 │   ├── kazumi.js          # 動畫搜尋/選集/播放解析、彈幕、串流代理、自訂規則
@@ -185,8 +183,6 @@
 | `GET/POST/PUT /api/push*` | 階段 4 Web Push：`GET /api/push/config`（免登入，回 `enabled`、`publicKey`）、`GET /api/push/devices`（用 `X-Push-Endpoint` 標頭標出哪台是目前裝置；不回 endpoint 與金鑰）、`POST /api/push/subscribe`（瀏覽器 `PushSubscription.toJSON()`＋`label`）、`POST /api/push/unsubscribe`（`{ id }` 或 `{ endpoint }`）、`POST /api/push/test`（對自己的裝置送測試推播，冷卻 30 秒）、`PUT /api/push/settings`（`{ hideContent }`）；除 config 外都需登入；推播停用時回 503；body 上限 8 KB |
 | `GET/PUT/DELETE /api/bangumi/token` | 階段 6 第 23 項：登入帳號的 Bangumi 令牌加密存伺服器；GET 回 `canStore`／`hasToken`／`last4`／`bgmUser`，PUT `{ token }` 先向 Bangumi `/v0/me` 驗證再存，DELETE 刪除；其他 `/api/bangumi/*` 代理收到 `__server__` 代號時由伺服器換成真正的令牌（`resolveBgmToken`）；需登入 |
 | `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl, ownerConfigured }`（`PUBLIC_BASE_URL` 只收 http／https、去結尾斜線，前端組公開書架與內容包分享連結用；`ownerConfigured` 只回有沒有設 `OWNER_USER`，不回帳號名稱，沒設時主頁使用者選單顯示 `#ownerSetupHint` 提示） |
-| `GET /api/announcements`、`POST /api/announcements/read` | 第 35 項（`api/announcements.js`）：GET 免登入，回 `{ ok, items, read }`，items 來自根目錄 `announcements.json`（`id` 3～80 字元 `[A-Za-z0-9_.-]`、`date` YYYY-MM-DD、`kind` feature／fix／deploy、`title` ≤120、`body` ≤2000），`SITE_NOTICE` 有設時多一則 `site-notice-<內容雜湊>`（kind deploy，排第一）；有登入時 `read` 是帳號的 `announcementsRead`，訪客 `null`。POST 需登入，`{ ids }` 或 `{ all: true }`，只收存在的 id，最多存 200 筆。`/api/announcements` 在 `AUTH_PREFIXES`。伺服器啟動時 `pushPendingAnnouncements(sendPushToUser)`：最近 14 天內、`data/announcements-pushed.json` 沒有的公告合併成一則推給有裝置且推播設定 `announcements !== false` 的帳號（`url: /index.html?push=announcement&ann=<id>`），所有公告 id 都記為已推（最多 500）。`PUT /api/push/settings` 多收 `announcements`（兩個開關分開存，沒帶的欄位不變），`GET /api/push/devices` 多回 `announcements`。 |
-| （展示站提示條，第 34 項） | `site-info` 另回 `ephemeral`（`RENDER` 或 `EPHEMERAL_DATA=1`）與 `siteNotice`（`SITE_NOTICE`，去控制字元、≤300 字）。`js/site-info.js` 有其一就放 `#wlSiteNoticeBar`（`.wl-site-notice`）：有導覽列放在導覽列後面並把文字推到動態島下方，body 是 flex 版面（登入頁）改 `position: fixed` 頂部；shelf.html 不顯示；關閉後 localStorage `web_library_site_notice_dismissed` 記「ephemeral|siteNotice」簽章，內容改了才再顯示；SPA 換頁後 `WLSiteInfo.refreshBanner()`。login.html 也載入 site-info.js。 |
 | （回報問題，2026-12-11） | `site-info` 另回 `repoUrl`：環境變數 `REPO_URL`（只收 `https://github.com/擁有者/倉庫`），沒設時用 Render 自動提供的 `RENDER_GIT_REPO_SLUG`；都沒有回空字串。`js/feedback.js`（index／acg／learn／shelf 都載入）：有 repoUrl 才顯示使用者選單「回報問題」「GitHub 倉庫」、頁尾連結、Ctrl+K 兩個動作；回報視窗（標題必填、描述、重現步驟、可勾選附上頁面／瀏覽器／畫面大小，不含帳號）送出後開 `<repo>/issues/new?labels=bug&title=[回報] …&body=…`，網址超過 7000 字元就截短內文；標題欄（第 39 項）是會自動長高的單列 textarea（不允許換行，Enter 送出、貼上多行壓成一行），下方顯示「N／120 字」，送出時空白壓成單一空格並截到 120 字（GitHub Issue 標題上限 256，加上「[回報] 」仍遠低於上限）；沒有 Bootstrap 的 shelf.html 直接開新增 Issue 頁。回報不存在本站 |
 | （關於本站第 5 頁，2026-12-11） | 「關於本站」書本視窗加 Chapter 05「🖥️ 在自己電腦架設」（`TOTAL_FLOATING_PAGES = 5`）：Node.js（8090）與 Docker（8095）兩種步驟、setup-env.js、Ollama 的 `OLLAMA_HOST`、篡改猴、線上版資料會清空的提醒。`git clone` 網址與 README 連結由 `js/feedback.js` 依 `repoUrl` 填入（`data-wl-repo-git`／`data-wl-repo-link`／`data-wl-repo-only`），沒設倉庫網址時顯示「<GitHub 倉庫網址>」 |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
@@ -333,13 +329,11 @@
 ### 6.14 新手導覽（階段 1，`js/tour.js`）
 - driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 1`：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，訪客 sessionStorage）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
 - 11 步：搜尋、分類與工具、檢視切換、閱覽檯（書架色系）、新增書籤、繼續閱讀、全站搜尋、個人選單、ACG 特藏室、音樂庫、結尾（提到自習室）。看不到的元素（被版面隱藏、收在漢堡選單、沒有紀錄的繼續閱讀）自動跳過。氣泡 `.wl-tour` 吃主題變數；減少動態時不做動畫。
-- 第 32 項（2026-12-11）：主頁導覽第一步固定是置中的「歡迎來到 Web Library 網頁圖書館」，說明網站用途（收藏網頁／影片／動畫／漫畫排成書架、搜尋分類、站內閱讀、ACG 專區、學習站）。書架沒有書籤時（`typeof state` 讀 `state.bookmarks.length === 0`，讀不到就看 `#emptyState` 是否可見）略過標了 `needsBooks` 的步驟（3D 抽書、閱覽檯、新增與管理書籤），最後一步框空狀態的「立即新增收藏」（沒有就框 `#openAddModalBtn`），完成鈕文字改「立即新增收藏」，按下結束導覽並打開新增書籤視窗。步驟可帶 `doneBtnText`／`onNext`。
 
 ### 6.15 規則一鍵匯入（階段 1）
 - 自訂來源規則視窗的動畫分頁多一顆「從 KazumiRules 匯入」：列出 `/api/rules/catalog`（可搜尋、顯示版本與更新日期，需要反爬蟲驗證的灰掉），勾選後逐條 `GET /api/rules/catalog/:name`，再走前端 `fromImported()` 同一套檢查後 `upsertRules()`；同名時先 confirm 覆蓋或略過。底部固定標示「規則來源：Predidit/KazumiRules（MIT License，Copyright (c) 2024 Predidit）」。規則庫的 `index.json` 只列目前維護中的規則（2026-12 為 12 條），倉庫裡其他 .json 不會出現在清單。
 
 ### 6.16 訂閱資料夾、通知鈴鐺與「新書到館」時間軸（階段 2，`js/notifications.js`）
-- **站務公告**（第 35 項，`js/announcements.js`，要在 notifications.js 之前載入）：鈴鐺徽章＝站內通知未讀＋公告未讀（訪客只算公告）；浮層標題列下方「站務公告」區塊列最近 3 則（未讀有圓點，類型圖示 新功能 `bi-stars`／修正 `bi-wrench-adjustable`／部署 `bi-cloud-arrow-up`），「全部公告」開 `#wlAnnouncementsModal`；點一則打開內容並標已讀；「全部已讀」連公告一起標。推播設定（`js/push.js`）多一個「站務公告」開關（預設開）；點公告推播（`?push=announcement&ann=`）打開那一則。**工作流程**：每次 commit 新功能或修 bug，在 `announcements.json` 最前面加一筆（id 用「日期-簡短代號」，不寫個人資料）。
 - **通知鈴鐺**（主頁與 ACG 頁導覽列共用，`#notifBellBtn`、`#notifUnreadBadge`）：登入者於載入、SPA 換頁與前景每 5 分鐘輪詢 `/api/notifications/unread-count`（切回前景超過 60 秒補查）；點開顯示最新 10 筆、快速「全部已讀」、「立即檢查」、以及「管理訂閱資料夾」與「新書到館時間軸」入口；訪客顯示登入提示且不呼叫 API。
 - **首頁「新書到館」時間軸**（`data-section-id="arrivals"`，納入 `appearance.js` 可拖曳排序與隱藏，預設在繼續閱讀後、書籤清單前；≥1200px 書架版面放右邊兩欄）：混合顯示網站更新、動畫新一集、漫畫／小說新章節，附來源圖示、依類型篩選（全部／網站／動畫／漫畫／小說）、單筆／全部標為已讀與移除；訪客隱藏空殼。
 - **訂閱資料夾管理視窗**（Bootstrap Modal，可從鈴鐺、時間軸、個人選單或 `Ctrl+K` 開啟）：管理資料夾（上限 20）與 4 種類型訂閱（上限 100，漫畫／小說支援從現有書架快速帶入）；完整帳號備份／還原一併納入訂閱資料夾（舊備份沒有此欄不報錯）。

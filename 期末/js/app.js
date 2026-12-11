@@ -55,7 +55,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi", "/api/push", "/api/announcements"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi", "/api/push"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 
@@ -362,8 +362,6 @@ async function seamlessNavigateTo(url, isPopState = false) {
     // 導覽列與 body 換掉了：重新套用站長提示、回報問題選單項目與頁尾（js/feedback.js）
     if (typeof window.initOwnerSetupHint === "function") window.initOwnerSetupHint();
     if (window.WLFeedback && typeof window.WLFeedback.refresh === "function") window.WLFeedback.refresh();
-    // 第 34 項：展示站提示條在 body 裡，換頁後重新放上
-    if (window.WLSiteInfo && typeof window.WLSiteInfo.refreshBanner === "function") window.WLSiteInfo.refreshBanner();
     // 階段 2：同步新頁面的通知鈴鐺未讀數與首頁「新書到館」時間軸
     if (window.NotificationsCenter && typeof window.NotificationsCenter.init === "function") {
       window.NotificationsCenter.init();

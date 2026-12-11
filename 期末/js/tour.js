@@ -75,37 +75,6 @@
   };
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-  // ---------------- 第 32 項：先講網站用途；書架空著時改走「帶去新增第一本」 ----------------
-  // 書架是不是空的：app.js 的 state 是頂層 const（不在 window 上），用 typeof 讀
-  function hasNoBookmarks() {
-    try {
-      // eslint-disable-next-line no-undef
-      if (typeof state !== "undefined" && state && Array.isArray(state.bookmarks)) return state.bookmarks.length === 0;
-    } catch (e) { }
-    return visible(document.getElementById("emptyState"));
-  }
-  function openAddBookmark() {
-    if (running) running.destroy();
-    const btn = document.getElementById("openAddModalBtn");
-    const modalEl = document.getElementById("bookmarkModal");
-    if (btn) btn.click();
-    else if (modalEl && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
-  }
-  const INTRO_STEP = {
-    title: "歡迎來到 Web Library 網頁圖書館",
-    text: "這是一座「個人網頁圖書館」：把在網路上看到的好網頁、影片、動畫、漫畫收進來，排成一本本書放在書架上，之後可以搜尋、分類、在站內直接閱讀，並記住你看到哪裡。另外還有 ACG 專區（動畫劇院、條漫與小說閱覽器）和學習站（整理成內容包分享）。接下來帶你看看各個區塊。",
-  };
-  const EMPTY_ADD_STEP = {
-    el: () => {
-      const b = document.querySelector('#emptyState [data-bs-target="#bookmarkModal"]');
-      return visible(b) ? b : document.getElementById("openAddModalBtn");
-    },
-    title: "從第一本收藏開始",
-    text: "你的書架還是空的。按「立即新增收藏」貼上一個網址，系統會自動抓標題與封面，它就會變成書架上的第一本書；之後也能用篡改猴插件在任何網站一鍵收藏，或從「個人選單 → 匯入書籤」匯入瀏覽器書籤。",
-    doneBtnText: "立即新增收藏",
-    onNext: openAddBookmark,
-  };
-
   // ---------------- 主頁完整步驟 ----------------
   const INDEX_STEPS = [
     {
@@ -155,20 +124,17 @@
     },
     {
       // 階段 6 第 26 項：原本一步同時講抽書和閱覽檯、框的卻是閱覽檯，拆成兩步：這一步框書架
-      needsBooks: true, // 第 32 項：書架空著時沒有書可抽，跳過
       el: () => document.getElementById("bookmarkContainer"),
       title: "3D 抽書開書與站內閱讀模式",
       text: "在書架上點任一本書脊（或用方向鍵挑書、按 Enter），書會以 3D 動畫從層板抽出並翻開，顯示封面、備註、操作按鈕、自動擷取的內容摘要（非 AI）與「AI 摘要」按鈕；沒有 WebGL 或開了減少動態時改用 2D。按 Esc、× 或點外面闔上書。點「站內開啟」可在頁內用安全 iframe 或純文字「閱讀模式」直接看文章。",
     },
     {
       // 只在書架配色、桌機看得到閱覽檯時出現（看不到的步驟 buildSteps 會自動略過）
-      needsBooks: true,
       el: () => (isShelfPalette() ? document.getElementById("readingDesk") : null),
       title: "閱覽檯：剛看的書與隨機推薦",
       text: "闔上書之後，剛看的那本會留在右側閱覽檯，可以繼續看摘要、按操作按鈕；按閱覽檯右上角的 × 收起。閱覽檯空著時改成「隨機推薦一本」：優先挑很久沒開或從沒打開過的書，按「換一本」重抽、按「抽出這本」直接翻開。最近看過的書在主頁上方的「繼續閱讀」。",
     },
     {
-      needsBooks: true, // 空書架時改由最後的 EMPTY_ADD_STEP 帶去新增
       el: () => document.getElementById("openAddModalBtn"),
       title: "新增與管理書籤",
       text: "點擊新增書籤，貼上網址可自動抓標題與封面；編輯視窗內還能同時勾選所屬「主題書架」與設定「公開書架覆寫」（跟隨分類／強制公開／強制隱藏）。",
@@ -213,17 +179,10 @@
   function buildSteps(rawSteps) {
     const out = [];
     rawSteps.forEach((s, idx) => {
-      let step;
-      if (!s.el) {
-        step = { popover: { title: s.title, description: s.text } };
-      } else {
-        const el = s.el();
-        if (!visible(el)) return;
-        step = { element: el, popover: { title: s.title, description: s.text } };
-      }
-      // 第 32 項：自訂按鈕文字與「下一步」動作（例如最後一步直接打開新增書籤）
-      if (s.doneBtnText) step.popover.doneBtnText = s.doneBtnText;
-      if (s.onNext) step.popover.onNextClick = () => s.onNext();
+      if (!s.el) { out.push({ popover: { title: s.title, description: s.text } }); return; }
+      const el = s.el();
+      if (!visible(el)) return;
+      const step = { element: el, popover: { title: s.title, description: s.text } };
       // 階段 6 第 22 項：KazumiRules 這一步改成「動手做」
       if (s.handsOn === "kazumi" && window.CustomRules && typeof window.CustomRules.openManager === "function") {
         const rest = rawSteps.slice(idx + 1);
@@ -397,11 +356,7 @@
       return;
     }
     if (!force && seenVersion() >= TOUR_VERSION) return;
-    // 第 32 項：先講網站用途；書架空著時略過要有書才看得到的步驟，最後帶到「立即新增收藏」
-    const steps = hasNoBookmarks()
-      ? [INTRO_STEP, ...INDEX_STEPS.filter((s) => !s.needsBooks), EMPTY_ADD_STEP]
-      : [INTRO_STEP, ...INDEX_STEPS];
-    return runSteps(steps, true);
+    return runSteps(INDEX_STEPS, true);
   }
 
   function startAcgTour() {

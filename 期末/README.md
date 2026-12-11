@@ -122,12 +122,7 @@ node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push
 | `DEFAULT_ADMIN_PASSWORD` | 第一次啟動建立的示範帳號 `demo` 的密碼 |
 | `DANDANPLAY_APP_ID` / `DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN` | 彈幕 API、拷貝漫畫（選填） |
 | `PUBLIC_BASE_URL` | 這台伺服器對外的網址（組公開書架／內容包分享連結）；必須是同一台，指到別台會看不到書籤 |
-| `EPHEMERAL_DATA` | 設 `1` 時頁面頂部顯示「展示站：重新部署或閒置重啟後資料會清空」提示條；Render 上自動開啟（偵測 `RENDER`），不用設 |
-| `SITE_NOTICE` | 選填的站務文字（例如「預計 12/20 重新部署」）：顯示在提示條，也會變成一則「部署」站務公告並推播一次 |
 
-### 站務公告
-
-倉庫根目錄的 `announcements.json` 是站務公告清單（`id`、`date`、`kind`：`feature`／`fix`／`deploy`、`title`、`body`），跟著程式碼部署，會出現在通知鈴鐺的「站務公告」（訪客也看得到）。伺服器啟動時會把最近 14 天內還沒推播過的公告推給開了推播的裝置（推播設定可關掉「站務公告」），已推過的 id 記在 `data/announcements-pushed.json`。每次 commit 新功能或修 bug 時，順手在最前面加一筆。
 
 ### 測試
 

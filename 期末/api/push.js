@@ -78,13 +78,12 @@ async function getPushDoc(user) {
     return {
         user,
         hideContent: Boolean(doc && doc.hideContent),
-        announcements: !(doc && doc.announcements === false), // 第 35 項：站務公告推播，預設開
         devices: doc && Array.isArray(doc.devices) ? doc.devices : []
     };
 }
 
 async function savePushDoc(doc) {
-    const payload = { user: doc.user, hideContent: Boolean(doc.hideContent), announcements: doc.announcements !== false, devices: doc.devices.slice(0, MAX_DEVICES), updatedAt: new Date().toISOString() };
+    const payload = { user: doc.user, hideContent: Boolean(doc.hideContent), devices: doc.devices.slice(0, MAX_DEVICES), updatedAt: new Date().toISOString() };
     await pushDb.update({ user: doc.user }, { $set: payload }, { upsert: true });
     return payload;
 }
@@ -234,7 +233,6 @@ async function handlePushRoute(req, res) {
             return sendJson(res, 200, {
                 ok: true,
                 hideContent: doc.hideContent,
-                announcements: doc.announcements,
                 devices: doc.devices.map((d) => ({ ...publicDevice(d), current: Boolean(mine) && d.endpoint === mine }))
             });
         }
@@ -296,11 +294,9 @@ async function handlePushRoute(req, res) {
         if (pathname === '/api/push/settings' && req.method === 'PUT') {
             const body = await readJsonBody(req, 8 * 1024);
             const doc = await getPushDoc(user);
-            // 兩個開關分開存：沒帶的欄位維持原值
-            if (body && 'hideContent' in body) doc.hideContent = Boolean(body.hideContent);
-            if (body && 'announcements' in body) doc.announcements = Boolean(body.announcements);
+            doc.hideContent = Boolean(body && body.hideContent);
             await savePushDoc(doc);
-            return sendJson(res, 200, { ok: true, hideContent: doc.hideContent, announcements: doc.announcements });
+            return sendJson(res, 200, { ok: true, hideContent: doc.hideContent });
         }
 
         return sendJson(res, 404, { ok: false, error: '找不到該 API 端點' });

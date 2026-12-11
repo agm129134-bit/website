@@ -20,12 +20,7 @@
     anime: { label: "動畫", icon: "bi-tv", badge: "動畫" },
     manga: { label: "漫畫", icon: "bi-book", badge: "漫畫" },
     novel: { label: "小說", icon: "bi-journal-text", badge: "小說" },
-    announcement: { label: "站務公告", icon: "bi-megaphone", badge: "站務公告" }, // 第 35 項（資料在 js/announcements.js）
   };
-
-  // 第 35 項：站務公告（訪客也看得到）
-  const ann = () => window.WLAnnouncements || null;
-  const annUnread = () => (ann() ? ann().unreadCount() : 0);
 
   const SOURCE_ICON = {
     rss: "bi-rss-fill",
@@ -157,7 +152,7 @@
   // ---------- 徽章與輪詢 ----------
   function updateBadgeUI() {
     const badges = document.querySelectorAll("#notifUnreadBadge, [data-notif-badge]");
-    const count = (isLoggedIn() ? state.unreadCount : 0) + annUnread();
+    const count = isLoggedIn() ? state.unreadCount : 0;
     badges.forEach((b) => {
       if (count > 0) {
         b.textContent = count > 99 ? "99+" : String(count);
@@ -384,9 +379,8 @@
     icon.setAttribute("aria-hidden", "true");
     titleWrap.appendChild(icon);
     titleWrap.appendChild(el("span", "fw-semibold", "站內通知"));
-    const totalUnread = (isLoggedIn() ? state.unreadCount : 0) + annUnread();
-    if (totalUnread > 0) {
-      titleWrap.appendChild(el("span", "badge rounded-pill notif-count-pill", `${totalUnread} 未讀`));
+    if (isLoggedIn() && state.unreadCount > 0) {
+      titleWrap.appendChild(el("span", "badge rounded-pill notif-count-pill", `${state.unreadCount} 未讀`));
     }
     header.appendChild(titleWrap);
 
@@ -402,45 +396,12 @@
 
       const readAllBtn = el("button", "btn btn-sm notif-ghost-btn", "全部已讀");
       readAllBtn.type = "button";
-      readAllBtn.disabled = state.unreadCount === 0 && annUnread() === 0;
-      readAllBtn.addEventListener("click", () => {
-        if (ann()) ann().markAllRead();
-        if (state.unreadCount > 0) markAllRead("all");
-      });
+      readAllBtn.disabled = state.unreadCount === 0;
+      readAllBtn.addEventListener("click", () => markAllRead("all"));
       actions.appendChild(readAllBtn);
       header.appendChild(actions);
     }
     pop.appendChild(header);
-
-    // 第 35 項：站務公告區塊（最近 3 則，未讀的有圓點；訪客也顯示）
-    const annItems = ann() ? ann().items().slice(0, 3) : [];
-    if (annItems.length) {
-      const annBox = el("div", "notif-ann-section");
-      const annHead = el("div", "notif-ann-head");
-      annHead.appendChild(el("span", "small fw-semibold", "站務公告"));
-      const allBtn = el("button", "btn btn-sm notif-ghost-btn", "全部公告");
-      allBtn.type = "button";
-      allBtn.addEventListener("click", () => { closePopover(false); ann().open(); });
-      annHead.appendChild(allBtn);
-      annBox.appendChild(annHead);
-      annItems.forEach((a) => {
-        const unread = !ann().isRead(a.id);
-        const row = el("button", `notif-pop-item${unread ? " is-unread" : ""}`);
-        row.type = "button";
-        const kind = (ann().KIND && ann().KIND[a.kind]) || { label: "公告", icon: "bi-megaphone" };
-        const icWrap = el("span", "notif-source-icon type-announcement");
-        icWrap.appendChild(el("i", `bi ${kind.icon}`));
-        row.appendChild(icWrap);
-        const content = el("span", "notif-pop-content");
-        content.appendChild(el("span", "notif-pop-title", a.title));
-        content.appendChild(el("span", "notif-pop-meta", [kind.label, a.date].filter(Boolean).join(" · ")));
-        row.appendChild(content);
-        if (unread) row.appendChild(el("span", "notif-unread-dot"));
-        row.addEventListener("click", () => { closePopover(false); ann().open(a.id); });
-        annBox.appendChild(row);
-      });
-      pop.appendChild(annBox);
-    }
 
     const body = el("div", "notif-popover-body");
     if (!isLoggedIn()) {
@@ -1504,19 +1465,10 @@
     }
   }
 
-  let annHooked = false;
   async function init() {
     bindGlobalListeners();
     closePopover(false);
     updateBadgeUI();
-    // 第 35 項：公告載入或已讀變動時更新徽章與浮層
-    if (ann()) {
-      if (!annHooked) {
-        annHooked = true;
-        ann().onChange(() => { updateBadgeUI(); if (state.popoverOpen) renderPopoverBody(); });
-      }
-      ann().load();
-    }
 
     const hasArrivals = !!document.getElementById("arrivalsSection");
     if (!isLoggedIn()) {
