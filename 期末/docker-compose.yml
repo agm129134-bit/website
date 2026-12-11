@@ -51,6 +51,8 @@ services:
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_SUBJECT=${VAPID_SUBJECT:-}
+      # 分享連結用的公開網址（階段 6 第 25 項；留空＝用瀏覽器目前的網址）
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
 
 # 頂層 volumes：宣告上面用到的具名 volume，由 Docker 管理實際儲存位置。
 volumes:

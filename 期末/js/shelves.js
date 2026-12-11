@@ -28,6 +28,19 @@
   let activeShelfId = null;
   let newShelfIcon = "bi-bookshelf";
 
+  // 階段 6 第 25 項：分享連結用站台設定的公開網址（PUBLIC_BASE_URL）；沒設定就用目前網址，
+  // 若目前是本機／區網網址（localhost、127.x、10.x、192.168.x、172.16～31.x、*.local），提醒別人打不開
+  let siteInfoPromise = null;
+  function getSiteInfo() {
+    if (!siteInfoPromise) siteInfoPromise = fetch("/api/site-info").then((r) => r.json()).catch(() => ({}));
+    return siteInfoPromise;
+  }
+  function isLocalHostname(h) {
+    h = String(h || "").toLowerCase().replace(/^\[|\]$/g, "");
+    return h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "::1" || h === "0.0.0.0" ||
+      /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  }
+
   function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -442,8 +455,11 @@
       if (res.ok && prof && prof.publicShelf) ps = prof.publicShelf;
     } catch (e) {}
 
+    const site = await getSiteInfo();
+    const shareBase = (site && site.publicBaseUrl) || location.origin;
+    const localOnly = !(site && site.publicBaseUrl) && isLocalHostname(location.hostname);
     const renderForm = () => {
-      const shareUrl = ps.code ? `${location.origin}/shelf.html?c=${encodeURIComponent(ps.code)}` : "";
+      const shareUrl = ps.code ? `${shareBase}/shelf.html?c=${encodeURIComponent(ps.code)}` : "";
       const catsHtml = PUBLIC_CATS.map((c) => `
         <div class="form-check form-check-inline">
           <input class="form-check-input" type="checkbox" id="psCat_${c.id}" data-ps-cat="${c.id}" ${ps.categories && ps.categories[c.id] ? "checked" : ""} />
@@ -468,6 +484,7 @@
             <button type="button" class="btn btn-outline-primary" id="btnPsCopyUrl">複製</button>
             <a class="btn btn-outline-secondary" href="${esc(shareUrl)}" target="_blank" rel="noopener noreferrer">預覽</a>
           </div>
+          ${localOnly ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享。</p>` : ""}
           <button type="button" class="btn btn-sm btn-outline-warning" id="btnPsRegen">
             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>重新產生代碼（舊連結將立即失效）
           </button>

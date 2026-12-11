@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="css/vendor/bootstrap.min.css" />
   <link rel="stylesheet" href="css/vendor/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="css/style.css?v=20261211_p6b4" />
-  <link rel="stylesheet" href="css/phase3d.css?v=20261210_p3dfix" />
+  <link rel="stylesheet" href="css/phase3d.css?v=20261211_share" />
 </head>
 <body class="wl-p3d-page">
   <div id="learnApp" v-cloak>
@@ -431,6 +431,7 @@
                 <input type="text" class="form-control" readonly :value="shareLinkFor(shareTarget.shareCode)" />
                 <button type="button" class="btn btn-outline-primary" @click="copyText(shareLinkFor(shareTarget.shareCode), '已複製分享連結')">複製連結</button>
               </div>
+              <p v-if="shareLocalOnly" class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享。</p>
               <label class="form-label small fw-bold">分享碼</label>
               <div class="input-group input-group-sm mb-3">
                 <input type="text" class="form-control" readonly :value="shareTarget.shareCode" />
@@ -450,6 +451,6 @@
   <script src="js/vendor/bootstrap.bundle.min.js"></script>
   <script src="js/vendor/vue.global.prod.js"></script>
   <script src="js/site-viewer.js?v=20261210_p1b"></script>
-  <script src="js/learn.js?v=20261210_p3d"></script>
+  <script src="js/learn.js?v=20261211_share"></script>
 </body>
 </html>

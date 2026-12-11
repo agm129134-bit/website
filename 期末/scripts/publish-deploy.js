@@ -73,6 +73,8 @@ services:
         sync: false
       - key: VAPID_SUBJECT
         sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
 `);
 
 fs.writeFileSync(path.join(TARGET, "README.md"), `# Web Library 個人網頁收藏圖書館

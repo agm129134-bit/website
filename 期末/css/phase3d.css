@@ -342,3 +342,19 @@
   --bs-btn-hover-bg: var(--accent);
   --bs-btn-hover-border-color: var(--accent);
 }
+
+/* 階段 6 第 25 項：分享連結是本機網址時的提醒（色系變數，四色系淺深色都看得清楚） */
+.wl-share-local-warn {
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+}
+.wl-share-local-warn .bi {
+  color: var(--accent);
+}

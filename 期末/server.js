@@ -61,6 +61,33 @@ const MIME_TYPES = {
     '.mp4': 'video/mp4'
 };
 
+// 階段 6 第 25 項：網站對外的公開網址（PUBLIC_BASE_URL），用來組公開書架、內容包等分享連結。
+// 在 8090／8095 用 localhost 開時，location.origin 是 localhost，別人電腦打不開；設了這個就改用它。
+// 只接受 http／https、不可帶帳密，去掉結尾斜線；格式不對就當沒設定。
+function readPublicBaseUrl() {
+    const raw = String(process.env.PUBLIC_BASE_URL || '').trim();
+    if (!raw) return '';
+    try {
+        const u = new URL(raw);
+        if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password) return '';
+        return (u.origin + u.pathname).replace(/\/+$/, '');
+    } catch (_) {
+        return '';
+    }
+}
+const PUBLIC_BASE_URL = readPublicBaseUrl();
+if (process.env.PUBLIC_BASE_URL && !PUBLIC_BASE_URL) console.warn('⚠️  PUBLIC_BASE_URL 格式不正確（需為 http／https 網址），已忽略');
+
+// GET /api/site-info：免登入，回傳前端需要的站台資訊（目前只有公開網址）
+function handleSiteInfoRoute(req, res) {
+    if (req.method !== 'GET') {
+        res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
+        return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ ok: true, publicBaseUrl: PUBLIC_BASE_URL }));
+}
+
 // handleHealthRoute(req, res)：健康檢查端點（給 UptimeRobot 等外部監控用）。
 // 只接受 GET 與 HEAD，不需登入、不碰資料庫、不寫任何檔案，固定回傳 200 與 {"ok":true}。
 function handleHealthRoute(req, res) {
@@ -97,6 +124,7 @@ function handleHealthRoute(req, res) {
 // API 路由前綴對照表 (依序比對，命中即交由對應模組處理)
 const API_ROUTES = [
     [['/api/health'], handleHealthRoute], // 健康檢查（給 UptimeRobot 監控用）
+    [['/api/site-info'], handleSiteInfoRoute], // 站台公開網址（階段 6 第 25 項，分享連結用）
     [['/api/kazumi'], handleKazumiRoute], // 動漫後端模組
     [['/api/manga'], handleMangaRoute],   // Tachimanga 條漫
     [['/api/novel'], handleNovelRoute],   // Legado 沉浸小說
