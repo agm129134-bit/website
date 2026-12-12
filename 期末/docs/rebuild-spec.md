@@ -569,6 +569,7 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - 新手導覽：登入者自動開始前先 `GET /api/user/profile`，以伺服器的 `tourSeen` 為準，並同步改 localStorage「記住我」副本（`rememberedUser.user.tourSeen`）；看完／略過時也一起改。訪客的「看過」改存 localStorage `web_library_tour_seen`（重開分頁不再問）。原因：「記住我」還原的是舊資料，重開網頁就重跳導覽。
 - 登入守衛與 Chrome 預先載入（index.html／acg.html 的 authGuard）：網址列打字時 Chrome 可能先 prerender 頁面，期間用暫時的 sessionStorage，正式打開時換回分頁原本那份（新分頁是空的），從「記住我」還原的 `currentUser` 會消失（鈴鐺要求登入、舊版推播被取消）。守衛在 `document.prerendering` 時掛 `prerenderingchange`，換回當下若 `currentUser` 不見就補回剛還原的值。用 Claude in Chrome 等接管的分頁不會 prerender，無法自動化重現，以使用者實測為準。
 - 推播訂閱的保留（`js/push.js` 的 `reconcileOwnership`）：載入時沒讀到登入資料就不動訂閱（正常登出由 `wrapLogout` 取消）；伺服器沒有這台裝置時，看 localStorage `web_library_push_owner`（只存帳號名稱）——同一個帳號（或沒記錄）、通知權限仍允許、VAPID 公鑰相同，就自動 `POST /api/push/subscribe` 重新登記（例如 Render 重新部署清空 push.db）；記錄的是別的帳號才取消訂閱。查詢失敗（離線、伺服器重啟中）什麼都不做。
+- 瀏覽器自己弄丟推播訂閱（Chrome 更新、推播服務換 token 等；權限仍是允許、登入資料也還在）：`reconcileOwnership` 在載入時發現瀏覽器端沒有訂閱，若 `web_library_push_owner` 等於目前帳號、通知權限為 granted，就靜默 `pushManager.subscribe` 並 `POST /api/push/subscribe`（權限已允許時不需要使用者手勢）；登記失敗就取消剛建的訂閱。使用者按「關閉這台裝置的推播」會清掉 owner 記錄，所以不會被自動打開。伺服器上的舊 endpoint 下次送出時回 410 自動刪除。
 - 推播／通知的提示訊息：`js/push.js` 與 `js/notifications.js` 的 `toast()` 沒有動態島時改傳圖示給 `showToast`（以前一律綠勾，連失敗都像成功）；測試推播被冷卻（429）顯示沙漏。無痕視窗會自動拒絕通知：開啟失敗與 `denied` 狀態說明都提示改用一般視窗；這台沒開推播時按「傳送測試推播」，提示通知會出現在其他已登記的裝置（測試推播送給帳號所有裝置）。
 - 兩個公告開關的文字（避免混淆）：推播區塊的個人開關叫「站務公告推播（只影響你自己的裝置…關掉後鈴鐺裡仍看得到）」；站長區塊叫「本站接收官方公告（影響全站所有人）」。
 
