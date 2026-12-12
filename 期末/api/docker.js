@@ -136,10 +136,12 @@ function readOllamaSetting() {
     return { enabled: providers.includes('ollama') && !!url, url };
 }
 
-// 宿主機上的 Ollama 有沒有在跑（只看本機 127.0.0.1:11434，1.5 秒逾時）；給選單提示用
+// 宿主機上的 Ollama 有沒有在跑（看本機 127.0.0.1，埠號跟 .env 的 DOCKER_OLLAMA_BASE_URL 一樣，沒設才用 11434；1.5 秒逾時）；給選單提示用
 function probeHostOllama() {
+    let port = 11434;
+    try { port = Number(new URL(readEnvValue('DOCKER_OLLAMA_BASE_URL') || DEFAULT_DOCKER_OLLAMA).port) || 11434; } catch (_) {}
     return new Promise((resolve) => {
-        const r = require('http').get({ host: '127.0.0.1', port: 11434, path: '/api/version', timeout: 1500 }, (resp) => { resp.resume(); resolve(resp.statusCode === 200); });
+        const r = require('http').get({ host: '127.0.0.1', port, path: '/api/version', timeout: 1500 }, (resp) => { resp.resume(); resolve(resp.statusCode === 200); });
         r.on('timeout', () => { r.destroy(); resolve(false); });
         r.on('error', () => resolve(false));
     });

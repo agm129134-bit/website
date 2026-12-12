@@ -249,6 +249,7 @@
   - 播放來源視窗的集數：原網站有多條線路時，上方一排「線路N（集數）」切換鈕，下面只列該線路的集數（標題去掉 `[線路N]` 前綴，超過 48 集可展開）；送進劇院右側選集的也只有該線路。
   - 防內嵌提示卡的「切換為 ○○」按鈕依目前已匯入的來源動態產生（排除正在播的來源，最多 3 個＋Bilibili 搜尋）；按下直接在目標來源搜同一部作品、對到同一集數就開播（`quickSwitchKazumiSource`），找不到該集才從第 1 集播。
   - 「AI 解說」視窗（`#aiExplainModal`）z-index 1075、遮罩 1072，從播放來源視窗（1065）裡開也會在最上層。
+  - 劇院標題（`#animePlayerTitle`）不限寬度，片名可截斷、狀態徽章固定在後；劇院的 AI 解說只送片名（`window.currentKazumiAnimeTitle`），不帶集數與徽章文字。
   - 待命狀態：中間搜尋框可以點、可以打字；不要一打開就寫入歷史，只有真的播放（動畫、YouTube、Bilibili）才記錄；歷史紀錄用小按鈕開懸浮視窗，記錄「動畫完整名稱」而不是搜尋字，存伺服器、重開還在。
   - 播放器：視窗夠大（注意 RWD），非全螢幕時下方控制列要能自動隱藏不擋畫面；暫停後點畫面可繼續；進度條不能消失；保留上下黑邊但不要過大；第三方 iframe 盡量只留影片本體。
   - 彈幕：彈彈play（`DANDANPLAY_APP_ID/SECRET`）＋ Bilibili（`order=dm`、**無上限**）；`clearAllDanmakuState()` 關閉時徹底清除；暫停/繼續（空白鍵）、時間軸滑桿、0/25/50/75% 跳轉、±10 秒、方向鍵 ±5 秒、點側欄時間戳跳轉；第 1 集也要比對標題避免配錯；搜尋去掉「第二季」等季數。
@@ -559,3 +560,8 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - 站務公告：倉庫根的 `announcements.json`（陣列，`id`、`date`、`type` 為 `feature`／`fix`／`deploy`、`title`、`body`），跟著程式碼部署；**每次加功能或修 bug 要加一筆**。`api/announcements.js` 啟動時讀一次快取，`GET /api/announcements`（公開）依日期新到舊最多 50 筆，有 SITE_NOTICE 時最前面加一筆 `site-notice-<sha256 前 10 碼>`。
 - 鈴鐺（`js/notifications.js`）新類型「站務」（`bi-megaphone`），浮層有「全部／站務」分頁；訪客也看得到；已讀一律存 localStorage `wl_announcements_read_v1`（最多 200 筆）。「新書到館」每則通知右側都有 ×：一般通知 `DELETE /api/notifications/:id` 刪伺服器紀錄；站務公告只在這台瀏覽器隱藏（localStorage `wl_announcements_hidden_v1`，最多 200 筆），刪掉的不再計入未讀數。網址帶 `?push=announcements` 時自動開浮層並切到站務。
 - 推播：伺服器啟動 4 秒後找出沒推過的公告，用 `api/push.js` 的 `sendAnnouncementPush` 推給沒關「站務公告」開關（`announcements`，預設 true）的裝置；已推 id 記在 `data/announcements-pushed.json`（gitignore），檔案不存在（第一次啟動、Render 重新部署後）只記錄不推。
+
+## 卡片／清單檢視的書頁
+
+- 卡片版面（含「極簡」classic 色系，沒有書架）每張卡片按鈕列多一顆書本按鈕 `openBookmarkBook(id, el)`：打開跟書架同一套的 3D／2D 書頁（`ThreeBook.open`），裡面有內容摘要與 AI 摘要／解說；書架檢視時改走 `openShelfBook`。書頁與閱覽檯裡的按鈕列不顯示這顆（`buildBookmarkActionsHtml(item, { inBook: true })`）。卡片重畫時若書頁開著，用 `state.gridBookId` 同步 `ThreeBook.refresh`。
+- Docker 選單的「這台電腦的 Ollama 有沒有在跑」提示，埠號跟 `.env` 的 `DOCKER_OLLAMA_BASE_URL` 一致（沒設才看 11434）。

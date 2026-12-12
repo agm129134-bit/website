@@ -1583,7 +1583,7 @@ function revealBookmarkCols(cols) {
 
 // 卡片底部與閱覽檯共用的操作按鈕（前往、播放、漫畫、小說、Bangumi 狀態、置頂、編輯、刪除）。
 // 卡片版與書架閱覽檯輸出同一段 HTML，功能完全一致。
-function buildBookmarkActionsHtml(item) {
+function buildBookmarkActionsHtml(item, { inBook = false } = {}) {
   return `<div class="d-flex align-items-center gap-1 flex-wrap">
                             <button class="btn btn-dark btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="jumpToBookmark(${jsArg(item.id)})">
                                 <i class="bi bi-box-arrow-up-right"></i> 前往
@@ -1663,6 +1663,9 @@ function buildBookmarkActionsHtml(item) {
                             }
                         </div>
                         <div class="btn-group btn-group-sm">
+                            ${inBook ? "" : `<button class="btn btn-outline-secondary" onclick="openBookmarkBook(${jsArg(item.id)}, this)" title="打開書頁：看摘要、用 AI 摘要／解說" aria-label="打開書頁看摘要">
+                                <i class="bi bi-book"></i>
+                            </button>`}
                             <button class="btn btn-outline-secondary" onclick="toggleReadLaterBookmark(${jsArg(item.id)})" title="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-label="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-pressed="${item.readLater ? "true" : "false"}">
                                 <i class="bi bi-clock${item.readLater ? "-fill text-info" : "-history"}"></i>
                             </button>
@@ -1981,9 +1984,20 @@ function buildShelfBookHelpers(item) {
     isNote: cat === "note",
     createdText: shelfFormatDate(item.createdAt),
     visitedText: shelfFormatDate(item.lastVisited),
-    actionsHtml: buildBookmarkActionsHtml(item)
+    actionsHtml: buildBookmarkActionsHtml(item, { inBook: true })
   };
 }
+
+// 卡片／清單檢視（含「極簡」色系）沒有書架：按卡片上的書本按鈕，打開跟書架同一套的 3D／2D 書頁（摘要、AI 摘要都在裡面）
+window.openBookmarkBook = function (id, el) {
+  const item = state.bookmarks.find((b) => b.id === id);
+  if (!item) return;
+  if (getEffectiveViewMode() === "shelf") return openShelfBook(id);
+  if (!(window.ThreeBook && typeof window.ThreeBook.open === "function")) return;
+  state.gridBookId = id;
+  const origin = (el && el.closest(".bookmark-card, .card, .list-group-item")) || el || null;
+  window.ThreeBook.open(item, origin, buildShelfBookHelpers(item));
+};
 
 // 抽出一本書：書脊標成「已抽出」、同步右側閱覽檯，並透過 3C ThreeBook 播抽書開書（或 2D 備援）
 function openShelfBook(id) {
@@ -2135,7 +2149,7 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
     ${tagsHtml ? `<div class="desk-tags card-tags">${tagsHtml}</div>` : ""}
     <section class="desk-summary" id="deskSummary" data-bookmark-id="${escapeHtml(item.id)}" aria-label="內容摘要"></section>
     <div class="desk-actions card-actions-footer">
-      ${buildBookmarkActionsHtml(item)}
+      ${buildBookmarkActionsHtml(item, { inBook: true })}
     </div>`;
 
   // 階段 3B：摘要區塊（agy 的 js/reading-desk.js 畫非 AI 摘要並留出 AI 插槽；沒載入時自己放插槽，AI 按鈕照常可用）
@@ -2424,6 +2438,12 @@ function renderBookmarks(skipAnimation = false) {
   const viewChanged = container._renderedView !== getEffectiveViewMode();
   container._renderedIds = new Set(items.map((it) => it.id));
   container._renderedView = getEffectiveViewMode();
+
+  // 卡片檢視開著的書頁（openBookmarkBook）：資料變了（置頂、AI 摘要完成…）就同步更新書頁
+  if (state.gridBookId && window.ThreeBook && window.ThreeBook.isOpen()) {
+    const openItem = state.bookmarks.find((b) => b.id === state.gridBookId);
+    if (openItem) window.ThreeBook.refresh(openItem, buildShelfBookHelpers(openItem));
+  }
 
   // 雙向捲動進場（js/scroll-reveal.js）：每次重繪都是全新的卡片，舊觸發器整批清掉再替新卡片建立；
   // 畫面內的卡片直接顯示不重播，畫面外的等捲到再進場
