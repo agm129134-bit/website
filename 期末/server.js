@@ -65,8 +65,8 @@ const MIME_TYPES = {
 // 階段 6 第 25 項：網站對外的公開網址（PUBLIC_BASE_URL），用來組公開書架、內容包等分享連結。
 // 在 8090／8095 用 localhost 開時，location.origin 是 localhost，別人電腦打不開；設了這個就改用它。
 // 只接受 http／https、不可帶帳密，去掉結尾斜線；格式不對就當沒設定。
-function readPublicBaseUrl() {
-    const raw = String(process.env.PUBLIC_BASE_URL || '').trim();
+function normalizePublicBaseUrl(value) {
+    const raw = String(value || '').trim();
     if (!raw) return '';
     try {
         const u = new URL(raw);
@@ -76,8 +76,15 @@ function readPublicBaseUrl() {
         return '';
     }
 }
-const PUBLIC_BASE_URL = readPublicBaseUrl();
-if (process.env.PUBLIC_BASE_URL && !PUBLIC_BASE_URL) console.warn('⚠️  PUBLIC_BASE_URL 格式不正確（需為 http／https 網址），已忽略');
+const ENV_PUBLIC_BASE_URL = normalizePublicBaseUrl(process.env.PUBLIC_BASE_URL);
+if (process.env.PUBLIC_BASE_URL && !ENV_PUBLIC_BASE_URL) console.warn('⚠️  PUBLIC_BASE_URL 格式不正確（需為 http／https 網址），已忽略');
+// 2026-12-12：站長也能在網頁上設定（公開書架設定視窗），存在 data/site-settings.json 的 publicBaseUrl，優先於 .env；
+// 清空網頁設定就回到 .env 的值。Docker 自架的人不用去改 .env 再重建。
+const { readSiteSettings, writeSiteSettings } = require('./api/announcements');
+function currentPublicBaseUrl() {
+    const saved = readSiteSettings().publicBaseUrl;
+    return (typeof saved === 'string' && normalizePublicBaseUrl(saved)) || ENV_PUBLIC_BASE_URL;
+}
 
 // 階段 5：有沒有設定站長帳號（OWNER_USER；判斷共用 api/owner.js，'default' 視同沒設）
 const OWNER_CONFIGURED = !!require('./api/owner').getOwnerUser();
@@ -99,7 +106,29 @@ const EPHEMERAL_DATA = Boolean(process.env.RENDER) || String(process.env.EPHEMER
 const SITE_NOTICE = String(process.env.SITE_NOTICE || '').trim().slice(0, 300);
 
 // GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長、倉庫網址、展示站清空提醒、站務通知；不回站長帳號名稱）
+async function handlePublicUrlSetting(req, res) {
+    const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+    const owner = require('./api/owner').getOwnerUser();
+    const user = owner ? String(await require('./api/auth').getSessionUser(req) || '').toLowerCase() : '';
+    const isOwner = !!owner && user === owner;
+    const info = () => ({ ok: true, isOwner, ownerConfigured: !!owner, url: currentPublicBaseUrl(), envUrl: isOwner ? ENV_PUBLIC_BASE_URL : '', saved: isOwner ? (readSiteSettings().publicBaseUrl || '') : '' });
+    if (req.method === 'GET') return send(200, info());
+    if (req.method !== 'POST') return send(405, { ok: false, error: '僅支援 GET 與 POST' });
+    // 不回 401：前端帶了 token 卻收到 401 會被當成登入失效
+    if (!isOwner) return send(403, { ok: false, error: '只有站長可以變更分享用網址' });
+    let body;
+    try { body = await require('./api/safe-fetch').readJsonBody(req, 2048); } catch (e) { return send(400, { ok: false, error: e.message }); }
+    const raw = String((body && body.url) || '').trim();
+    const url = normalizePublicBaseUrl(raw);
+    if (raw && !url) return send(400, { ok: false, error: '網址格式不正確：要以 http:// 或 https:// 開頭，例如 http://192.168.1.5:8095' });
+    try { writeSiteSettings({ publicBaseUrl: url }); } catch (e) { return send(500, { ok: false, error: `儲存失敗：${e.message}` }); }
+    return send(200, info());
+}
+
 function handleSiteInfoRoute(req, res) {
+    if (req.url.split('?')[0] === '/api/site-info/public-url') return handlePublicUrlSetting(req, res).catch((e) => {
+        if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ ok: false, error: e.message })); }
+    });
     if (req.method !== 'GET') {
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
@@ -107,7 +136,7 @@ function handleSiteInfoRoute(req, res) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({
         ok: true,
-        publicBaseUrl: PUBLIC_BASE_URL,
+        publicBaseUrl: currentPublicBaseUrl(),
         ownerConfigured: OWNER_CONFIGURED,
         repoUrl: REPO_URL,
         ephemeral: EPHEMERAL_DATA,

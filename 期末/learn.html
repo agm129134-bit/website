@@ -431,7 +431,7 @@
                 <input type="text" class="form-control" readonly :value="shareLinkFor(shareTarget.shareCode)" />
                 <button type="button" class="btn btn-outline-primary" @click="copyText(shareLinkFor(shareTarget.shareCode), '已複製分享連結')">複製連結</button>
               </div>
-              <p v-if="shareLocalOnly" class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；部署到 Render 或設定 PUBLIC_BASE_URL 後才能分享。</p>
+              <p v-if="shareLocalOnly" class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；請站長在主頁「公開書架設定」填「分享用網址」（或部署到 Render）後才能分享。</p>
               <label class="form-label small fw-bold">分享碼</label>
               <div class="input-group input-group-sm mb-3">
                 <input type="text" class="form-control" readonly :value="shareTarget.shareCode" />

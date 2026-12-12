@@ -447,13 +447,24 @@
       if (res.ok && prof && prof.publicShelf) ps = prof.publicShelf;
     } catch (e) {}
 
-    const site = await getSiteInfo();
-    const shareBase = (site && site.publicBaseUrl) || location.origin;
-    const localOnly = !(site && site.publicBaseUrl) && isLocalHostname(location.hostname);
-    // 第 38 項：分享連結的網址和目前開著的網站不同（PUBLIC_BASE_URL 設成別的網址）時提醒——
-    // 公開書架只會從「書籤所在的這台伺服器」讀資料，連結若指到另一台（例如 Render），對方會看到「不在本站」
-    let otherHost = "";
-    try { if (site && site.publicBaseUrl && new URL(site.publicBaseUrl).origin !== location.origin) otherHost = new URL(site.publicBaseUrl).host; } catch (e) {}
+    const site = (await getSiteInfo()) || {};
+    // 2026-12-12：站長可在這裡直接設定分享用網址（存 data/site-settings.json，優先於 .env 的 PUBLIC_BASE_URL）
+    const tokenHeaders = () => {
+      const u = getCurrentUserObj();
+      return u && u.token ? { "X-WL-Token": u.token } : {};
+    };
+    let urlInfo = {};
+    try { urlInfo = await fetch("/api/site-info/public-url", { headers: tokenHeaders() }).then((r) => r.json()); } catch (e) {}
+    let shareBase, localOnly, otherHost;
+    const computeBase = () => {
+      shareBase = site.publicBaseUrl || location.origin;
+      localOnly = !site.publicBaseUrl && isLocalHostname(location.hostname);
+      // 第 38 項：分享連結的網址和目前開著的網站不同（PUBLIC_BASE_URL 設成別的網址）時提醒——
+      // 公開書架只會從「書籤所在的這台伺服器」讀資料，連結若指到另一台（例如 Render），對方會看到「不在本站」
+      otherHost = "";
+      try { if (site.publicBaseUrl && new URL(site.publicBaseUrl).origin !== location.origin) otherHost = new URL(site.publicBaseUrl).host; } catch (e) {}
+    };
+    computeBase();
     const renderForm = () => {
       // 連結只在「已儲存為啟用」且有代碼時才有效；關閉中的舊代碼打開會顯示「找不到」，所以不顯示，改成說明怎麼做
       const shareUrl = ps.enabled && ps.code ? `${shareBase}/shelf.html?c=${encodeURIComponent(ps.code)}` : "";
@@ -489,13 +500,21 @@
             <button type="button" class="btn btn-outline-primary" id="btnPsCopyUrl">複製</button>
             <a class="btn btn-outline-secondary" href="${esc(shareUrl)}" target="_blank" rel="noopener noreferrer">預覽</a>
           </div>
-          ${localOnly ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；部署到 Render，或把 PUBLIC_BASE_URL 設成「這台伺服器」的對外網址（區網 IP、通道網址）後才能分享。</p>` : ""}
-          ${otherHost ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i> 連結用的是 PUBLIC_BASE_URL（${esc(otherHost)}）。它必須是這台伺服器的對外網址；若指到另一台伺服器（例如 Render），那邊沒有你在這裡的帳號與書籤，打開會顯示「這個書架不在本站」。</p>` : ""}
+          ${localOnly ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> 這是本機網址，別人打不開；${urlInfo.isOwner ? "在下方「分享用網址」" : "請站長在公開書架設定的「分享用網址」"}填這台伺服器的對外網址（區網 IP、通道網址）後才能分享，或部署到 Render。</p>` : ""}
+          ${otherHost ? `<p class="wl-share-local-warn" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i> 連結用的是分享用網址（${esc(otherHost)}）。它必須是這台伺服器的對外網址；若指到另一台伺服器（例如 Render），那邊沒有你在這裡的帳號與書籤，打開會顯示「這個書架不在本站」。</p>` : ""}
           <div class="form-text mb-2">公開書架只存在於產生連結的這台伺服器：8090、8095、Render 各自是不同的資料庫，要分享哪一台的書籤，就在那一台開啟並複製連結。</div>
           <button type="button" class="btn btn-sm btn-outline-warning" id="btnPsRegen">
             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>重新產生代碼（舊連結將立即失效）
           </button>
         </div>
+        ${urlInfo.isOwner ? `<div class="mb-3 p-2 border rounded" id="psPublicUrlBox">
+          <label class="form-label fw-semibold small mb-1" for="psPublicUrlInput">站長設定：分享用網址</label>
+          <div class="input-group input-group-sm mb-1">
+            <input type="url" class="form-control" id="psPublicUrlInput" placeholder="例如 http://192.168.1.5:8095" value="${esc(urlInfo.saved || "")}" />
+            <button type="button" class="btn btn-outline-primary" id="btnPsSaveUrl">儲存網址</button>
+          </div>
+          <div class="form-text">別人要用哪個網址連到「這台伺服器」，分享連結就用它（公開書架、學習站內容包）。同一個 Wi-Fi／區網的人：填 <code>http://這台電腦的區網 IP:埠號</code>；外網的人：要先用 Cloudflare Tunnel、Tailscale Funnel 之類的通道把這台開到網路上，再填通道網址。留空＝用 .env 的 PUBLIC_BASE_URL（${urlInfo.envUrl ? esc(urlInfo.envUrl) : "目前沒設定"}）。</div>
+        </div>` : ""}
         <div class="d-flex justify-content-end gap-2 pt-2 border-top">
           <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">關閉</button>
           <button type="button" class="btn btn-sm btn-primary" id="btnPsSave">儲存設定</button>
@@ -549,6 +568,27 @@
       };
 
       body.querySelector("#btnPsSave").addEventListener("click", () => save(false));
+      const saveUrlBtn = body.querySelector("#btnPsSaveUrl");
+      if (saveUrlBtn) {
+        saveUrlBtn.addEventListener("click", async () => {
+          const url = body.querySelector("#psPublicUrlInput").value.trim();
+          const res = await fetch("/api/site-info/public-url", {
+            method: "POST",
+            headers: Object.assign({ "Content-Type": "application/json" }, tokenHeaders()),
+            body: JSON.stringify({ url })
+          }).catch(() => null);
+          const data = res ? await res.json().catch(() => ({})) : {};
+          if (!res || !res.ok || data.ok === false) {
+            toast((data && data.error) || "儲存分享用網址失敗", "bi-exclamation-triangle-fill text-danger");
+            return;
+          }
+          urlInfo = data;
+          site.publicBaseUrl = data.url || ""; // 共用的 site-info 物件一起更新，學習站等其他分享連結也會用新網址
+          computeBase();
+          renderForm();
+          toast(url ? "分享用網址已儲存" : "已清除，改用 .env 的設定");
+        });
+      }
       const regenBtn = body.querySelector("#btnPsRegen");
       if (regenBtn) {
         regenBtn.addEventListener("click", () => {

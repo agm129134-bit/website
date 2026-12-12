@@ -12,6 +12,7 @@
 - ACG：集數依線路分頁、「切換來源」真的切換到同一集、7sefun 換線路取直連、劇院標題不截斷、AI 解說只送片名且疊在最上層、Ctrl+K 疊在漫畫／播放視窗上、深色視窗按鈕顏色。
 - 主頁：卡片（極簡）版面的書本按鈕可開書頁看摘要與 AI 摘要；訂閱資料夾不限 20 個。
 - Docker 選單（只在 8090）：「Ollama 埠號」可直接改，自動改 `.env` 並重建 8095。
+- 分享用網址：站長可在「公開書架設定」視窗直接填（`/api/site-info/public-url`，存 `data/site-settings.json`，優先於 `.env` 的 `PUBLIC_BASE_URL`），Docker 自架不用改 `.env` 重建。
 - 8090（`node server.js`）目前沒有在跑；要用時自己在終端機啟動。
 
 main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建（之後一律從主資料夾 `期末` 執行 `docker compose up -d --build`；Claude 的 worktree 已移除）。

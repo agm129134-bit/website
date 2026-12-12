@@ -287,5 +287,7 @@ module.exports = {
     scheduleAnnouncementPush,
     getAnnouncements,
     pushPendingAnnouncements,
-    refreshUpstream
+    refreshUpstream,
+    readSiteSettings,
+    writeSiteSettings
 };

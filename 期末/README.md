@@ -122,7 +122,7 @@ node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push
 | `ALLOW_PASSWORD_RESET` | 設 `true` 才開放忘記密碼直接改新密碼 |
 | `DEFAULT_ADMIN_PASSWORD` | 第一次啟動建立的示範帳號 `demo` 的密碼 |
 | `DANDANPLAY_APP_ID` / `DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN` | 彈幕 API、拷貝漫畫（選填） |
-| `PUBLIC_BASE_URL` | 這台伺服器對外的網址（組公開書架／內容包分享連結）；必須是同一台，指到別台會看不到書籤 |
+| `PUBLIC_BASE_URL` | 這台伺服器對外的網址（組公開書架／內容包分享連結）；必須是同一台，指到別台會看不到書籤。站長也可以在「公開書架設定」視窗直接填，網頁設定優先 |
 | `EPHEMERAL_DATA` | 設 `1` 時顯示展示站資料清空提醒條（Render 環境會自動偵測 `RENDER` 變數，無須手動設定） |
 | `SITE_NOTICE` | 站務通知文字（最多 300 字）；會附加於展示站提醒條、置頂於通知鈴鐺「站務」分類並推播一次 |
 | `UPSTREAM_ANNOUNCEMENTS_URL` | 上游公告網址：每小時讀一次原作者部署倉庫的 `announcements.json`，與本站公告合併、新的一則會推播；留空用官方網址，填 `off` 強制關閉；站長也能在網頁「訂閱資料夾與追更管理」視窗直接開關 |
