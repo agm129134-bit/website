@@ -20,6 +20,19 @@
       return null;
     }
   }
+  // 這台瀏覽器的推播訂閱屬於哪個帳號（只存帳號名稱，用來分辨「伺服器資料被清空」與「換了帳號」）
+  const OWNER_KEY = "web_library_push_owner";
+  function setPushOwner(name) {
+    try { if (name) localStorage.setItem(OWNER_KEY, name); else localStorage.removeItem(OWNER_KEY); } catch (e) { }
+  }
+  function getPushOwner() {
+    try { return localStorage.getItem(OWNER_KEY) || ""; } catch (e) { return ""; }
+  }
+  function sameKey(sub, publicKey) {
+    const key = sub && sub.options && sub.options.applicationServerKey;
+    return !!key && btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") === publicKey;
+  }
+
   function isLoggedIn() {
     const u = readUser();
     return !!(u && u.token);
@@ -143,9 +156,7 @@
       let sub = await reg.pushManager.getSubscription();
       // 站台換過 VAPID 金鑰時，舊訂閱要先取消才能重新訂閱
       if (sub) {
-        const key = sub.options && sub.options.applicationServerKey;
-        const same = key && btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") === cfg.publicKey;
-        if (!same) {
+        if (!sameKey(sub, cfg.publicKey)) {
           await sub.unsubscribe().catch(() => {});
           sub = null;
         }
@@ -161,6 +172,7 @@
         await sub.unsubscribe().catch(() => {});
         throw new Error(data.error || "登記裝置失敗");
       }
+      setPushOwner((readUser() || {}).username);
       toast("已在這台裝置開啟推播", "bi-bell-fill text-success");
       return true;
     } catch (e) {
@@ -181,6 +193,7 @@
         await sub.unsubscribe().catch(() => {});
         if (isLoggedIn()) await api("/api/push/unsubscribe", { method: "POST", body: { endpoint } }).catch(() => {});
       }
+      setPushOwner("");
       toast("已關閉這台裝置的推播", "bi-bell-slash text-secondary");
       return true;
     } finally {
@@ -431,20 +444,32 @@
   }
 
   // ---------- 帳號切換與登出：瀏覽器的推播訂閱必須屬於目前登入的帳號 ----------
+  // 只有「確定換了帳號」才取消訂閱；沒讀到登入資料時不動（正常登出由 wrapLogout 取消），
+  // 伺服器沒有這台（例如 Render 重新部署清空資料、或資料庫還原）但仍是同一個帳號時，自動重新登記，不用使用者重開推播。
   async function reconcileOwnership() {
     const sub = await getBrowserSubscription().catch(() => null);
-    if (!sub) return;
-    if (!isLoggedIn()) {
-      await sub.unsubscribe().catch(() => {});
-      return;
-    }
+    if (!sub || !isLoggedIn()) return;
     const cfg = await getConfig();
     if (!cfg || !cfg.enabled) return;
+    const user = (readUser() || {}).username || "";
     const { res, data } = await api("/api/push/devices", { headers: { "X-Push-Endpoint": sub.endpoint } }).catch(() => ({ res: {}, data: {} }));
-    // 伺服器上不是目前帳號的裝置（換帳號登入、或伺服器資料被清空）：取消瀏覽器端訂閱，讓使用者自己重新開啟
-    if (res.ok && data.ok && !(data.devices || []).some((d) => d.current)) {
-      await sub.unsubscribe().catch(() => {});
+    if (!res.ok || !data.ok) return; // 查詢失敗（離線、伺服器重啟中）就什麼都不做
+    if ((data.devices || []).some((d) => d.current)) {
+      setPushOwner(user);
+      return;
     }
+    const owner = getPushOwner();
+    if (owner && owner !== user) {
+      await sub.unsubscribe().catch(() => {}); // 換帳號登入：舊帳號的訂閱不能沿用
+      setPushOwner("");
+      return;
+    }
+    if (Notification.permission !== "granted" || !sameKey(sub, cfg.publicKey)) return;
+    const again = await api("/api/push/subscribe", {
+      method: "POST",
+      body: Object.assign(sub.toJSON(), { label: deviceLabel() }),
+    }).catch(() => ({ res: {}, data: {} }));
+    if (again.res.ok && again.data.ok) setPushOwner(user);
   }
 
   function wrapLogout() {
@@ -467,6 +492,7 @@
             body: JSON.stringify({ endpoint: sub.endpoint }),
           }).catch(() => {});
           sub.unsubscribe().catch(() => {});
+          setPushOwner("");
         });
       }
       return result;
