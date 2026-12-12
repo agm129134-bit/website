@@ -580,7 +580,7 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - 訂閱資料夾不再限 20 個（`api/subscriptions.js` 的 `MAX_FOLDERS = 1000` 只是保護上限）；畫面顯示「上限：資料夾不限、100 筆訂閱、100 則站內通知」。
 
 ### ACG 動畫與漫畫
-- Bangumi 舊版 API 失效（2026-12-12 晚）：`GET /search/subject/{q}` 不再回應，`/api/bangumi/search`（`api/sync.js`）改用 `POST /v0/search/subjects?limit=10`（`{keyword, filter:{type:[n]}}`，回 `data.data`，欄位 id／name／name_cn／type／images 相同）。原本每筆選集結果的「辨識中」都等 10 秒逾時，12 筆就把瀏覽器同站 6 條連線佔滿，來源搜尋「檢索中」、規則庫「正在讀取規則庫…」都被排在後面。`/calendar` 現在固定 10～15 秒：狀態探測改打 `GET /v0/subjects/12`（5 秒、快取 60 秒），時間表另由 `refreshBangumiCalendar` 抓（25 秒、快取 6 小時，探測正常且過期時背景更新）。
+- Bangumi 舊版 API 失效（2026-12-12 晚）：`GET /search/subject/{q}` 不再回應，`/api/bangumi/search`（`api/sync.js`）改用 `POST /v0/search/subjects?limit=10`（`{keyword, filter:{type:[n]}}`，回 `data.data`，欄位 id／name／name_cn／type／images 相同）。原本每筆選集結果的「辨識中」都等 10 秒逾時，12 筆就把瀏覽器同站 6 條連線佔滿，來源搜尋「檢索中」、規則庫「正在讀取規則庫…」都被排在後面。`/calendar` 現在固定 10～15 秒：狀態探測改打 `GET /v0/subjects/12`（5 秒、快取 60 秒），時間表另由 `refreshBangumiCalendar` 抓（25 秒、快取 6 小時，探測正常且過期時背景更新）。8095 與 Render 實測：12 筆辨識約 1 秒、規則庫 0.8 秒、狀態 0.2～0.5 秒、時間表快取後 0.2 秒；Render 上 7 次搜尋有 1 次 10 秒逾時，原因不明，之後正常。
 - 播放來源視窗的集數依線路分頁（`renderEpisodeButtons`／`groupEpisodesByLine`）：上方「線路N（集數）」切換鈕，只列該線路、標題去掉 `[線路N]` 前綴；送進劇院右側選集的也只有該線路。
 - 「切換為 ○○」改成真的切換（`quickSwitchKazumiSource`）：防內嵌提示卡的按鈕依已匯入的來源動態產生（排除正在播的、最多 3 個＋Bilibili 搜尋），在目標來源搜同一部作品、對到同一集數（`episodeNumberOf`）就開播，找不到該集才從第 1 集。
 - 7sefun：`/api/kazumi/custom-play` 的專屬解析沒拿到直連時，改試同一集的其他線路（2→1→3→4），都沒有才用可內嵌的 dp.no3acg 播放頁。
