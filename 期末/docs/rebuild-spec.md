@@ -567,3 +567,4 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - Docker 選單的「這台電腦的 Ollama 有沒有在跑」提示，埠號跟 `.env` 的 `DOCKER_OLLAMA_BASE_URL` 一致（沒設才看 11434）。
 - Docker 選單（只在本機 8090 出現）多一項「Ollama 埠號」（`setDockerOllamaPort`）：輸入 1～65535，`POST /api/docker/ollama { port }` 只改 `DOCKER_OLLAMA_BASE_URL` 的埠（主機沿用），容器已建立就 `up -d` 重建套用；副標顯示目前埠號與該埠是否偵測到 Ollama。
 - 登入守衛與 Chrome 預先載入（index.html／acg.html 的 authGuard）：網址列打字時 Chrome 可能先 prerender 頁面，期間用暫時的 sessionStorage，正式打開時換回分頁原本那份（新分頁是空的），從「記住我」還原的 `currentUser` 會消失；守衛在 `document.prerendering` 時掛 `prerenderingchange`，換回當下若 `currentUser` 不見就補回剛還原的值。
+- 兩個公告開關的文字（避免混淆）：推播區塊的個人開關叫「站務公告推播（只影響你自己的裝置…關掉後鈴鐺裡仍看得到）」；站長區塊叫「本站接收官方公告（影響全站所有人）」。

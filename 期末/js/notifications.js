@@ -1232,7 +1232,7 @@
     input.setAttribute("role", "switch");
     input.checked = !!data.enabled;
     input.disabled = !!data.envForcedOff;
-    const label = el("label", "form-check-label small", "接收官方公告");
+    const label = el("label", "form-check-label small", "本站接收官方公告（影響全站所有人）");
     label.htmlFor = input.id;
     sw.appendChild(input);
     sw.appendChild(label);

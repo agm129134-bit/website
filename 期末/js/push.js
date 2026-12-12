@@ -356,7 +356,7 @@
     annInput.id = "pushAnnouncementsSwitch";
     annInput.setAttribute("role", "switch");
     annInput.checked = data.announcements !== false;
-    const annLabel = el("label", "form-check-label small", "站務公告（有新功能、修正或站務通知時推送系統通知）");
+    const annLabel = el("label", "form-check-label small", "站務公告推播（只影響你自己的裝置：有新功能、修正或站務通知時跳出系統通知；關掉後鈴鐺裡仍看得到）");
     annLabel.htmlFor = annInput.id;
     annInput.addEventListener("change", async () => {
       annInput.disabled = true;
