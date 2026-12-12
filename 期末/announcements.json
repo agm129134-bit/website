@@ -1,5 +1,12 @@
 [
   {
+    "id": "2026-12-12-upstream-notice",
+    "date": "2026-12-12",
+    "type": "feature",
+    "title": "自架站也能收到官方公告",
+    "body": "自己用 Docker 或 node 架設的站，現在每小時會讀一次官方公告並顯示在通知鈴鐺「站務」，新的一則也會推播（站長可在 .env 用 UPSTREAM_ANNOUNCEMENTS_URL=off 關閉）。另外修正漫畫閱覽器「選集」與搜尋按鈕在深色背景看不清楚；推播不會再因頁面預先載入而被取消。"
+  },
+  {
     "id": "2026-12-12-known-issues",
     "date": "2026-12-12",
     "type": "fix",

@@ -557,7 +557,7 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 
 ### 站務公告與展示站提醒（階段 6 第 34、35 項）
 - `/api/site-info` 多回 `ephemeral`（有 `RENDER` 環境變數或 `EPHEMERAL_DATA=1`）與 `siteNotice`（`SITE_NOTICE`，最多 300 字）。`js/ephemeral-notice.js` 在首頁與 ACG 頁導覽列下方、登入頁卡片上方（body 加 `wl-has-ephemeral-notice` 改直向排列）顯示可關閉的提示條（平板以上文字置中）：「這是展示站：重新部署或閒置一段時間後，帳號、書籤與推播訂閱都會清空…」，有 siteNotice 時多一行；關閉時把當下的 siteNotice 存進 localStorage `wl_ephemeral_notice_closed`，內容變了就再顯示。動態島被 `js/island-dodge.js` 移到導覽列下方時，它會在 body 加 `island-below-nav`，提示條 `margin-top: 3.25rem` 讓位。
-- 站務公告：倉庫根的 `announcements.json`（陣列，`id`、`date`、`type` 為 `feature`／`fix`／`deploy`、`title`、`body`），跟著程式碼部署；**每次加功能或修 bug 要加一筆**。`api/announcements.js` 啟動時讀一次快取，`GET /api/announcements`（公開）依日期新到舊最多 50 筆，有 SITE_NOTICE 時最前面加一筆 `site-notice-<sha256 前 10 碼>`。
+- 站務公告：倉庫根的 `announcements.json`（陣列，`id`、`date`、`type` 為 `feature`／`fix`／`deploy`、`title`、`body`），跟著程式碼部署；**每次加功能或修 bug 要加一筆**。`api/announcements.js` 啟動時讀一次快取，`GET /api/announcements`（公開）依日期新到舊最多 50 筆，有 SITE_NOTICE 時最前面加一筆 `site-notice-<sha256 前 10 碼>`。上游公告（自架站也收得到原作者的公告）：`UPSTREAM_ANNOUNCEMENTS_URL`（留空＝官方部署倉庫 raw 網址，只收 https，填 `off` 關閉）；啟動後先讀一次上游再跑推播（首次啟動連上游舊公告一起記為已推），之後每小時讀一次（`safeFetchText`，8 秒、256KB），與本機依 id 合併（本機優先）、依日期排序；讀到新的就推播；失敗沿用上次結果。內容只以 textContent 顯示。
 - 鈴鐺（`js/notifications.js`）新類型「站務」（`bi-megaphone`），浮層有「全部／站務」分頁；訪客也看得到；已讀一律存 localStorage `wl_announcements_read_v1`（最多 200 筆）。「新書到館」每則通知右側都有 ×：一般通知 `DELETE /api/notifications/:id` 刪伺服器紀錄；站務公告只在這台瀏覽器隱藏（localStorage `wl_announcements_hidden_v1`，最多 200 筆），刪掉的不再計入未讀數。網址帶 `?push=announcements` 時自動開浮層並切到站務。
 - 推播：伺服器啟動 4 秒後找出沒推過的公告，用 `api/push.js` 的 `sendAnnouncementPush` 推給沒關「站務公告」開關（`announcements`，預設 true）的裝置；已推 id 記在 `data/announcements-pushed.json`（gitignore），檔案不存在（第一次啟動、Render 重新部署後）只記錄不推。
 

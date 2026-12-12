@@ -51,6 +51,8 @@ services:
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_SUBJECT=${VAPID_SUBJECT:-}
+      # 上游公告（留空＝官方部署倉庫，填 off 關閉）
+      - UPSTREAM_ANNOUNCEMENTS_URL=${UPSTREAM_ANNOUNCEMENTS_URL:-}
       # 分享連結用的公開網址（階段 6 第 25 項；留空＝用瀏覽器目前的網址）
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
       # 「回報問題」與「GitHub 倉庫」連結用的倉庫網址（見 .env.example）
