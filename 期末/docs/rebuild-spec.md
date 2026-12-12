@@ -565,3 +565,4 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 
 - 卡片版面（含「極簡」classic 色系，沒有書架）每張卡片按鈕列多一顆書本按鈕 `openBookmarkBook(id, el)`：打開跟書架同一套的 3D／2D 書頁（`ThreeBook.open`），裡面有內容摘要與 AI 摘要／解說；書架檢視時改走 `openShelfBook`。書頁與閱覽檯裡的按鈕列不顯示這顆（`buildBookmarkActionsHtml(item, { inBook: true })`）。卡片重畫時若書頁開著，用 `state.gridBookId` 同步 `ThreeBook.refresh`。
 - Docker 選單的「這台電腦的 Ollama 有沒有在跑」提示，埠號跟 `.env` 的 `DOCKER_OLLAMA_BASE_URL` 一致（沒設才看 11434）。
+- Docker 選單（只在本機 8090 出現）多一項「Ollama 埠號」（`setDockerOllamaPort`）：輸入 1～65535，`POST /api/docker/ollama { port }` 只改 `DOCKER_OLLAMA_BASE_URL` 的埠（主機沿用），容器已建立就 `up -d` 重建套用；副標顯示目前埠號與該埠是否偵測到 Ollama。

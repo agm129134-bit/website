@@ -180,6 +180,7 @@ function applyEnvChange(res, extra) {
 // GET /api/docker/owner：回 8095 的站長與本地 AI 設定（給 Docker 選單顯示）
 // POST /api/docker/owner { owner }：設定／清除站長
 // POST /api/docker/ollama { enabled }：開關本地 AI（AI_PROVIDERS 加／減 ollama；開啟時位址沒設就填 host.docker.internal）
+// POST /api/docker/ollama { port }：改 Ollama 埠號（改 DOCKER_OLLAMA_BASE_URL 的埠，容器已建立就重建套用）
 async function handleOwnerRoute(req, res, pathname) {
     if (IS_IN_CONTAINER) {
         return sendJson(res, 403, { success: false, code: 'DOCKER_DISABLED', message: '容器內無法設定，請在本機開啟 http://localhost:8090 操作' });
@@ -192,6 +193,18 @@ async function handleOwnerRoute(req, res, pathname) {
     try { data = await readSmallJson(req); } catch (err) { return sendJson(res, 400, { success: false, message: err.message }); }
 
     if (pathname === '/api/docker/ollama') {
+        // { port }：只改 Ollama 的埠號（主機部分沿用目前設定，沒設就用 host.docker.internal），不動開關
+        if (data.port !== undefined) {
+            const port = Number(data.port);
+            if (!Number.isInteger(port) || port < 1 || port > 65535) return sendJson(res, 400, { success: false, message: '埠號要是 1～65535 的整數' });
+            let next;
+            try { const u = new URL(readEnvValue('DOCKER_OLLAMA_BASE_URL') || DEFAULT_DOCKER_OLLAMA); u.port = String(port); next = u.origin; }
+            catch { next = `http://host.docker.internal:${port}`; }
+            try { writeEnvValues([['DOCKER_OLLAMA_BASE_URL', next]], 'Docker（8095）本地 AI 位址：由網頁 Docker 選單設定'); } catch (err) {
+                return sendJson(res, 500, { success: false, message: `寫入 .env 失敗：${err.message}` });
+            }
+            return applyEnvChange(res, { ollama: { ...readOllamaSetting(), hostRunning: await probeHostOllama() } });
+        }
         const enabled = data.enabled === true;
         const current = readEnvValue('AI_PROVIDERS').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
         const base = (current.length ? current : CLOUD_PROVIDERS.split(',')).filter((p) => p !== 'ollama');

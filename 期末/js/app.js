@@ -15980,6 +15980,11 @@ async function loadDockerOwner() {
       const state = data.ollama.enabled ? "已開啟" : "已關閉";
       aiSub.textContent = data.ollama.enabled && !data.ollama.hostRunning ? `${state} · 這台電腦的 Ollama 沒在執行` : `${state}（只給站長）`;
     }
+    const portSub = document.getElementById("dockerOllamaPortSub");
+    if (portSub && data.ollama) {
+      const port = dockerOllamaPort(data.ollama.url);
+      portSub.textContent = `目前：${port}${data.ollama.hostRunning ? "（偵測到 Ollama）" : "（這個埠沒偵測到 Ollama）"}`;
+    }
     return data.owner || "";
   } catch (_) {
     return null;
@@ -16013,6 +16018,52 @@ window.toggleDockerOllama = async function () {
     text += data.applied ? "，8095 已重建套用" : `（${data.output}）`;
     if (next && !dockerEnvInfo.owner) text += "。提醒：還沒設定站長帳號，沒有人能用";
     else if (next && !hostRunning) text += "。這台電腦的 Ollama 目前沒在執行";
+    showToast(text, "bi-check-circle-fill text-success");
+    loadDockerOwner();
+    window.checkDockerStatus();
+  } catch (e) {
+    showToast(`設定失敗：${e.message}`, "bi-exclamation-triangle-fill text-warning");
+  }
+};
+
+// 從 DOCKER_OLLAMA_BASE_URL 取出埠號（沒設就是預設 11434）
+function dockerOllamaPort(url) {
+  try { return Number(new URL(url || "http://host.docker.internal:11434").port) || 11434; } catch (_) { return 11434; }
+}
+
+// Docker 選單「Ollama 埠號」：Ollama 不是跑在 11434 時在這裡改，後端改 .env 並重建 8095
+window.setDockerOllamaPort = async function () {
+  if ((await loadDockerOwner()) === null || !dockerEnvInfo || !dockerEnvInfo.ollama) {
+    showToast("只有在本機直接開 http://localhost:8090（或站長登入）時才能設定", "bi-shield-lock text-warning");
+    return;
+  }
+  const current = dockerOllamaPort(dockerEnvInfo.ollama.url);
+  const input = prompt(
+    `Ollama 的埠號（預設 11434）\n你的 Ollama 改跑在別的埠（例如 OLLAMA_HOST=0.0.0.0:11500）就填那個數字。\n容器會自動重建套用（約數秒）。\n\n目前：${current}`,
+    String(current),
+  );
+  if (input === null) return;
+  const port = Number(input.trim());
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    showToast("埠號要是 1～65535 的整數", "bi-exclamation-triangle-fill text-warning");
+    return;
+  }
+  if (port === current) return;
+  showToast("正在儲存並重建容器…", "bi-hourglass-split text-info");
+  try {
+    const res = await fetch("/api/docker/ollama", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ port }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      showToast(`設定失敗：${data.message || data.error || `HTTP ${res.status}`}`, "bi-exclamation-triangle-fill text-warning");
+      return;
+    }
+    let text = `Ollama 埠號已改成 ${port}`;
+    text += data.applied ? "，8095 已重建套用" : `（${data.output}）`;
+    if (data.ollama && !data.ollama.hostRunning) text += `。這台電腦的 ${port} 埠目前沒偵測到 Ollama`;
     showToast(text, "bi-check-circle-fill text-success");
     loadDockerOwner();
     window.checkDockerStatus();

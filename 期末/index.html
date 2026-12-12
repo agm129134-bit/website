@@ -579,6 +579,25 @@
                     </div>
                   </a>
                 </li>
+                <!-- 8095 的 Ollama 埠號（改 .env 的 DOCKER_OLLAMA_BASE_URL 並重建；js/app.js 的 setDockerOllamaPort） -->
+                <li>
+                  <a
+                    class="dropdown-item d-flex align-items-center gap-2"
+                    href="#"
+                    onclick="
+                      setDockerOllamaPort();
+                      return false;
+                    "
+                  >
+                    <i class="bi bi-ethernet text-success"></i>
+                    <div>
+                      <div class="fw-semibold">Ollama 埠號</div>
+                      <div class="text-muted" style="font-size: 0.72rem" id="dockerOllamaPortSub">
+                        預設 11434
+                      </div>
+                    </div>
+                  </a>
+                </li>
                 <li><hr class="dropdown-divider" /></li>
                 <!-- 自主發想 UX 強化：運行中一鍵跳轉 Docker 服務 -->
                 <li>
@@ -5584,7 +5603,7 @@ node server.js</pre>
     <script src="js/site-info.js?v=20261211_p6_32_35"></script>
     <!-- 階段 6 第 34 項：展示站（Render / EPHEMERAL_DATA）資料清空提醒條 -->
     <script src="js/ephemeral-notice.js?v=20261212_notice"></script>
-    <script src="js/app.js?v=20261212_gridbook"></script>
+    <script src="js/app.js?v=20261212_ollamaport"></script>
     <script src="js/appearance.js?v=20261210_p3c"></script>
     <!-- 階段 1：Ctrl+K 全站搜尋 -->
     <script src="js/command-palette.js?v=20261211_s6b"></script>
