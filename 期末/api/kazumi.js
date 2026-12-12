@@ -819,9 +819,14 @@ async function handleKazumiRoute(req, res) {
             }
 
             try {
-                const bangumiUrl = `https://api.bgm.tv/search/subject/${encodeURIComponent(q)}?type=2&responseGroup=medium`;
-                const response = await fetchWithTimeout(bangumiUrl, {
-                    headers: { 'User-Agent': 'WebLibrary-Kazumi/1.0.0 (Windows NT 10.0; Win64; x64)' }
+                // 2026-12-12：舊版 GET /search/subject/{q} 不再回應，改用 v0 搜尋（POST JSON）；nsfw:false 排除限制級
+                const response = await fetchWithTimeout('https://api.bgm.tv/v0/search/subjects?limit=25', {
+                    method: 'POST',
+                    headers: {
+                        'User-Agent': 'WebLibrary-Kazumi/1.0.0 (Windows NT 10.0; Win64; x64)',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ keyword: q, filter: { type: [2], nsfw: false } })
                 });
 
                 if (!response.ok) {
@@ -829,7 +834,7 @@ async function handleKazumiRoute(req, res) {
                 }
 
                 const data = await response.json();
-                const list = Array.isArray(data.list) ? data.list : [];
+                const list = Array.isArray(data.data) ? data.data : [];
                 
                 // 把 Bangumi 原始資料挑出前端需要的欄位並補預設值（沒簡介就顯示「暫無簡介」，評分取到小數第 1 位）。
                 const results = list.map(item => ({
@@ -839,7 +844,7 @@ async function handleKazumiRoute(req, res) {
                     title_cn: decodeEntities(item.name_cn || item.name),
                     cover: (item.images && (item.images.common || item.images.medium || item.images.large)) || '',
                     rating: (item.rating && item.rating.score) ? Number(item.rating.score.toFixed(1)) : 0,
-                    eps: item.eps || 0,
+                    eps: item.eps || item.total_episodes || 0,
                     summary: decodeEntities(item.summary) || '暫無簡介。'
                 }));
 

@@ -193,7 +193,7 @@
 | `GET /api/bangumi/status`、`/calendar` | Bangumi 連線狀態探測（免登入，5 秒逾時，記憶體快取 60 秒）與每週放送時間表伺服器快取（6 小時新鮮；Bangumi 失效時回最後一份快取並標 `stale:true`，從未成功過回 503） |
 | `GET /api/bangumi/search`、`/me`、`/collection`、`/episodes` | Bangumi 代理與雙向同步 |
 | `GET /api/bangumi/wish` | 階段 3C（登入限定，已加入 `AUTH_PREFIXES`）：用請求標頭 `Authorization: Bearer <Bangumi Token>` 讀取 Bangumi「想看」動畫（上限 200 筆），依播出年份分組（≥2010 `bd`、<2010 或無年份 `dvd`），依帳號記憶體快取 1 小時（`?refresh=1` 重抓）；斷線有快取回 `stale:true`，無快取回 503 |
-| `GET /api/kazumi/search`、`/resolve`、`/rules`、`/rule-search`、`/rule-episodes`、`/rule-play`、`/stream-proxy`、`/danmaku`、`/bilibili-playurl`、`/api/kazumi/custom-*` | 動畫 |
+| `GET /api/kazumi/search`、`/resolve`、`/rules`、`/rule-search`、`/rule-episodes`、`/rule-play`、`/stream-proxy`、`/danmaku`、`/bilibili-playurl`、`/api/kazumi/custom-*` | 動畫；`/search` 打 Bangumi v0 `POST /v0/search/subjects`（`type:[2]`、`nsfw:false`、最多 25 筆），舊版 `GET /search/subject/{q}` 2026-12-12 起不回應 |
 | `GET /api/manga/search`、`/chapters`、`/pages`、`/proxy`、`/api/manga/custom-*` | 漫畫 |
 | `GET /api/novel/search`、`/chapters`、`/content`、`/api/novel/custom-*` | 小說 |
 | `GET /api/docker/status`、`POST /api/docker/action` | Docker 狀態/啟動/關閉/更新/移除（只限 OWNER_USER；未設定時停用） |
