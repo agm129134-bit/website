@@ -63,7 +63,7 @@
   }
   function toast(msg, iconClass) {
     if (typeof window.showIslandToast === "function") window.showIslandToast(msg, iconClass || "bi-bell text-info");
-    else if (typeof window.showToast === "function") window.showToast(msg);
+    else if (typeof window.showToast === "function") window.showToast(msg, iconClass || "bi-bell text-info");
   }
   function b64urlToUint8(b64) {
     const s = String(b64).replace(/-/g, "+").replace(/_/g, "/");
@@ -136,7 +136,7 @@
     unsupported: "這個瀏覽器不支援 Web Push；iPhone／iPad 請更新到 iOS 16.4 以上。",
     guest: "登入帳號後才能開啟推播。",
     disabled: "此站台未開啟推播。",
-    denied: "通知權限已被封鎖：請點網址列左邊的圖示，把「通知」改回「允許」後重新整理頁面。",
+    denied: "通知權限已被封鎖：請點網址列左邊的圖示，把「通知」改回「允許」後重新整理頁面。無痕視窗會自動拒絕通知，不能開啟推播，請改用一般視窗。",
     off: "這台裝置尚未開啟推播。開啟後，背景檢查到新書到館時會跳出系統通知。",
     on: "這台裝置已開啟推播。",
   };
@@ -150,7 +150,7 @@
       if (!cfg || !cfg.enabled || !cfg.publicKey) throw new Error("此站台未開啟推播");
       // 這裡是使用者按下按鈕後才執行，瀏覽器才會跳出權限詢問
       const perm = await Notification.requestPermission();
-      if (perm !== "granted") throw new Error(perm === "denied" ? "已拒絕通知權限" : "尚未允許通知權限");
+      if (perm !== "granted") throw new Error(perm === "denied" ? "通知權限被拒絕（無痕視窗會自動拒絕，請改用一般視窗）" : "尚未允許通知權限");
       const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
       await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
@@ -316,11 +316,13 @@
         testBtn.disabled = true;
         const r = await api("/api/push/test", { method: "POST", body: {} });
         if (r.res.ok && r.data.ok) {
-          const msg = r.data.failed ? `已送出 ${r.data.sent} 台，${r.data.failed} 台失敗${r.data.removed ? `（已移除 ${r.data.removed} 台失效裝置）` : ""}` : `已送出到 ${r.data.sent} 台裝置`;
+          let msg = r.data.failed ? `已送出 ${r.data.sent} 台，${r.data.failed} 台失敗${r.data.removed ? `（已移除 ${r.data.removed} 台失效裝置）` : ""}` : `已送出到 ${r.data.sent} 台裝置`;
+          // 測試推播是送給這個帳號所有已登記的裝置；這台沒開推播時通知會跳在別台（或同一台的一般視窗）
+          if (status !== "on" && r.data.sent) msg += "（這台沒開推播，通知會出現在其他已登記的裝置）";
           toast(msg, "bi-send-check text-success");
           if (r.data.removed) renderSettings(section);
         } else {
-          toast(r.data.error || "測試推播失敗", "bi-exclamation-triangle text-warning");
+          toast(r.data.error || "測試推播失敗", r.res.status === 429 ? "bi-hourglass-split text-warning" : "bi-exclamation-triangle text-warning");
         }
         setTimeout(() => { testBtn.disabled = false; }, 3000);
       });

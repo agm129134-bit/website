@@ -185,7 +185,7 @@
     if (typeof window.showIslandToast === "function") {
       window.showIslandToast(msg, iconClass || "bi-bell text-info");
     } else if (typeof window.showToast === "function") {
-      window.showToast(msg);
+      window.showToast(msg, iconClass || "bi-bell text-info");
     }
   }
 
