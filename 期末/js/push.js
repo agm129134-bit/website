@@ -450,10 +450,24 @@
   // 伺服器沒有這台（例如 Render 重新部署清空資料、或資料庫還原）但仍是同一個帳號時，自動重新登記，不用使用者重開推播。
   async function reconcileOwnership() {
     const sub = await getBrowserSubscription().catch(() => null);
-    if (!sub || !isLoggedIn()) return;
+    if (!isLoggedIn()) return;
     const cfg = await getConfig();
     if (!cfg || !cfg.enabled) return;
     const user = (readUser() || {}).username || "";
+    if (!sub) {
+      // 瀏覽器自己把推播訂閱弄丟了（Chrome 更新、推播服務換 token 等），但通知權限還在、
+      // 這台裝置之前是這個帳號開的、使用者也沒按過「關閉」：靜默重新訂閱。權限已允許時不需要使用者手勢。
+      if (getPushOwner() !== user || Notification.permission !== "granted" || !cfg.publicKey) return;
+      const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+      await navigator.serviceWorker.ready;
+      const fresh = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToUint8(cfg.publicKey) });
+      const r = await api("/api/push/subscribe", {
+        method: "POST",
+        body: Object.assign(fresh.toJSON(), { label: deviceLabel() }),
+      }).catch(() => ({ res: {}, data: {} }));
+      if (!r.res.ok || !r.data.ok) await fresh.unsubscribe().catch(() => {});
+      return;
+    }
     const { res, data } = await api("/api/push/devices", { headers: { "X-Push-Endpoint": sub.endpoint } }).catch(() => ({ res: {}, data: {} }));
     if (!res.ok || !data.ok) return; // 查詢失敗（離線、伺服器重啟中）就什麼都不做
     if ((data.devices || []).some((d) => d.current)) {
