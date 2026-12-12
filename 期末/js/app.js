@@ -5018,9 +5018,39 @@ async function loadEpisodesForSource(sourceId, rIdx, item, epContainer, btn) {
   }
 }
 
-// 把集數陣列畫成一排按鈕放進 container；點按鈕就呼叫 playRuleEpisode 播放該集。
-// 做兩件事：1) 依集數名稱去重（多條播放線路會出現重複集數）
-//           2) 超過 48 集時預設只顯示前 48 個，並出現「展開/收起」按鈕（狀態存在 container 的 data-expanded 屬性）。
+// 「[線路2] 第05集」→ 線路「線路2」、顯示名稱「第05集」；沒有線路前綴的整份算同一條
+function splitEpisodeLine(ep) {
+  const raw = String(ep.title || ep.name || "").trim();
+  const m = /^\[([^\]]+)\]\s*(.*)$/.exec(raw);
+  return { line: m ? m[1] : String(ep.line || ""), name: m ? m[2] || raw : raw };
+}
+
+// 依線路分組：回傳 [{ line, episodes:[...] }]，每集的 title 已去掉線路前綴（line 欄位保留）
+function groupEpisodesByLine(episodes) {
+  const groups = new Map();
+  (episodes || []).forEach((ep) => {
+    const { line, name } = splitEpisodeLine(ep);
+    const key = line || "1";
+    if (!groups.has(key)) groups.set(key, { line: key, episodes: [], seen: new Set() });
+    const g = groups.get(key);
+    const dedupKey = name || ep.playUrl || "";
+    if (g.seen.has(dedupKey)) return; // 同一線路內依集數名稱去重
+    g.seen.add(dedupKey);
+    g.episodes.push({ ...ep, title: name || ep.title, line: key });
+  });
+  return [...groups.values()].map(({ line, episodes: eps }) => ({ line, episodes: eps }));
+}
+
+// 從集數名稱抓出集數（第05集 → 5、18.5 → 18.5），抓不到回傳 null
+function episodeNumberOf(ep) {
+  const name = splitEpisodeLine(ep || {}).name;
+  const m = name.match(/第\s*(\d+(?:\.\d+)?)\s*[話话集]/) || name.match(/(\d+(?:\.\d+)?)/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+// 把集數畫成按鈕放進 container；點按鈕就呼叫 playRuleEpisode 播放該集。
+// 原網站有多條播放線路時，上方先出一排「線路」切換鈕，下面只列目前這條線路的集數（不再一長串全部混在一起）。
+// 超過 48 集時預設只顯示前 48 個，並出現「展開/收起」按鈕（狀態存在 container 的 data-expanded 屬性）。
 function renderEpisodeButtons(sourceId, animeItem, episodes, container) {
   container.innerHTML = "";
 
@@ -5030,19 +5060,32 @@ function renderEpisodeButtons(sourceId, animeItem, episodes, container) {
     return;
   }
 
-  // 前端防護：依集數名稱去重，避免多線路重複顯示
-  const seenTitles = new Set();
-  const uniqueEpisodes = [];
+  const groups = groupEpisodesByLine(episodes);
+  let current = groups.find((g) => g.line === container.getAttribute("data-line")) || groups[0];
 
-  episodes.forEach((ep) => {
-    const key = (ep.title || ep.name || ep.playUrl || "").trim();
+  if (groups.length > 1) {
+    const bar = document.createElement("div");
+    bar.className = "d-flex flex-wrap align-items-center gap-1 w-100 mb-1";
+    bar.innerHTML = `<small class="text-white-50 me-1"><i class="bi bi-signpost-split"></i> 線路</small>`;
+    groups.forEach((g) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      const active = g === current;
+      b.className = `btn btn-xs ${active ? "btn-info text-dark fw-semibold" : "btn-outline-secondary text-light"}`;
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+      b.textContent = `${g.line}（${g.episodes.length}）`;
+      b.onclick = (e) => {
+        e.stopPropagation();
+        container.setAttribute("data-line", g.line);
+        container.setAttribute("data-expanded", "false");
+        renderEpisodeButtons(sourceId, animeItem, episodes, container);
+      };
+      bar.appendChild(b);
+    });
+    container.appendChild(bar);
+  }
 
-    if (!seenTitles.has(key)) {
-      seenTitles.add(key);
-
-      uniqueEpisodes.push(ep);
-    }
-  });
+  const uniqueEpisodes = current.episodes;
   const isExpanded = container.getAttribute("data-expanded") === "true";
 
   const displayEps =
@@ -5053,9 +5096,9 @@ function renderEpisodeButtons(sourceId, animeItem, episodes, container) {
   displayEps.forEach((ep, idx) => {
     const epBtn = document.createElement("button");
     epBtn.className = "btn btn-xs btn-outline-light text-truncate";
-    epBtn.style.minWidth = "68px";
+    epBtn.style.minWidth = "56px";
     epBtn.textContent = ep.title || `第${idx + 1}話`;
-    epBtn.title = ep.title;
+    epBtn.title = groups.length > 1 ? `[${current.line}] ${ep.title}` : ep.title;
 
     epBtn.onclick = () =>
       playRuleEpisode(sourceId, animeItem, ep, uniqueEpisodes);
@@ -5064,42 +5107,18 @@ function renderEpisodeButtons(sourceId, animeItem, episodes, container) {
   });
 
   if (uniqueEpisodes.length > 48) {
-    if (!isExpanded) {
-      const moreBtn = document.createElement("button");
-      moreBtn.type = "button";
-
-      moreBtn.className =
-        "btn btn-xs btn-outline-info align-self-center text-truncate";
-      moreBtn.innerHTML = `<i class="bi bi-chevron-double-down"></i> + 尚有 ${uniqueEpisodes.length - 48} 集 (點擊展開)`;
-      moreBtn.title = "點擊展開全部集數清單";
-
-      moreBtn.onclick = (e) => {
-        e.stopPropagation();
-
-        container.setAttribute("data-expanded", "true");
-
-        renderEpisodeButtons(sourceId, animeItem, episodes, container);
-      };
-
-      container.appendChild(moreBtn);
-    } else {
-      const collapseBtn = document.createElement("button");
-      collapseBtn.type = "button";
-
-      collapseBtn.className =
-        "btn btn-xs btn-outline-secondary align-self-center text-truncate";
-      collapseBtn.innerHTML = `<i class="bi bi-chevron-double-up"></i> 收起多餘集數`;
-
-      collapseBtn.onclick = (e) => {
-        e.stopPropagation();
-
-        container.setAttribute("data-expanded", "false");
-
-        renderEpisodeButtons(sourceId, animeItem, episodes, container);
-      };
-
-      container.appendChild(collapseBtn);
-    }
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = `btn btn-xs ${isExpanded ? "btn-outline-secondary" : "btn-outline-info"} align-self-center text-truncate`;
+    toggleBtn.innerHTML = isExpanded
+      ? `<i class="bi bi-chevron-double-up"></i> 收起多餘集數`
+      : `<i class="bi bi-chevron-double-down"></i> + 尚有 ${uniqueEpisodes.length - 48} 集 (點擊展開)`;
+    toggleBtn.onclick = (e) => {
+      e.stopPropagation();
+      container.setAttribute("data-expanded", isExpanded ? "false" : "true");
+      renderEpisodeButtons(sourceId, animeItem, episodes, container);
+    };
+    container.appendChild(toggleBtn);
   }
 }
 
@@ -5268,6 +5287,7 @@ function openTheaterWithUrl(
   window.currentKazumiPlayingUrl = playerUrl;
   window.currentKazumiAnimeTitle = animeTitle;
   window.currentKazumiEpTitle = epTitle;
+  window.currentKazumiEpData = currentEp; // 「切換來源」要用來對到同一集
 
   if (animeCover) kazumiState.cover = animeCover;
 
@@ -5373,6 +5393,7 @@ function openTheaterWithUrl(
       if (openBtn) openBtn.href = playerUrl;
       if (titleEl)
         titleEl.textContent = isCustomSource ? "無法在站內播放這個自訂來源" : "此播放來源設有防內嵌保護";
+      renderKazumiSwitchButtons(currentEp && currentEp.customSourceId);
       if (msgEl)
         msgEl.textContent = isCustomSource
           ? `自訂規則來源（${customHost || "未知網站"}）的播放頁沒有解析出可直接播放的影片網址，可能是網站用 JavaScript 產生播放器，或影片本身已失效。可以在新分頁開啟原網站試試，或切換其他來源。`
@@ -6190,11 +6211,32 @@ window.closeAnimePlayer = function () {
   }
 };
 
-// 防內嵌優雅降級：快速切換至其他免跳轉來源
-// 當某來源禁止內嵌時，使用者可一鍵換來源：targetSource 為 "bilibili" 就用新分頁搜尋該片名，
-// 其他則關閉播放器、等彈窗關完後重新開啟來源檢索清單。
-window.quickSwitchKazumiSource = function (targetSource) {
+// 防內嵌提示卡上的「切換為 ○○」按鈕：列出目前播放來源以外的其他來源（最多 3 個）＋ Bilibili 搜尋
+function renderKazumiSwitchButtons(currentSourceId) {
+  const box = document.querySelector("#kazumiBlockedFallback .d-flex.flex-wrap");
+  if (!box) return;
+  box.querySelectorAll("[data-switch-source]").forEach((b) => b.remove());
+  const biliBtn = box.querySelector('[onclick*="bilibili"]');
+  box.querySelectorAll('[onclick*="quickSwitchKazumiSource"]').forEach((b) => { if (b !== biliBtn) b.remove(); });
+  getKazumiSources()
+    .filter((s) => s.id !== currentSourceId)
+    .slice(0, 3)
+    .forEach((s) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.switchSource = s.id;
+      b.className = "btn btn-outline-info fw-semibold px-3 py-2 rounded-pill shadow-sm";
+      b.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i> 切換為 ${escapeHtml(s.name)}`;
+      b.onclick = () => window.quickSwitchKazumiSource(s.id);
+      box.insertBefore(b, biliBtn || null);
+    });
+}
+
+// 一鍵切換來源：直接在目標來源搜尋同一部作品、找到同一集就開播（不再關掉播放器重新搜尋一輪）。
+// targetSource 可以是來源 id，也可以是名稱／網域片段（例如 "agedm"）；"bilibili" 則開新分頁搜尋 B 站。
+window.quickSwitchKazumiSource = async function (targetSource) {
   const title =
+    window.currentKazumiAnimeTitle ||
     kazumiState.title ||
     (document.getElementById("animePlayerTitle")
       ? document
@@ -6221,26 +6263,72 @@ window.quickSwitchKazumiSource = function (targetSource) {
     return;
   }
 
-  // 關閉播放器並重新打開來源選單 (切換至 AGE動漫 等免跳轉源)
-  window.closeAnimePlayer();
-  const theaterModalEl = document.getElementById("animePlayerModal");
+  const want = String(targetSource || "").toLowerCase();
+  const source =
+    getKazumiSources().find((s) => s.id === targetSource) ||
+    getKazumiSources().find((s) => `${s.name} ${s.desc}`.toLowerCase().includes(want));
 
-  const theaterModal = theaterModalEl
-    ? bootstrap.Modal.getInstance(theaterModalEl)
-    : null;
+  if (!source) {
+    showToast("找不到這個來源，請到「自訂規則」確認已匯入", "bi-exclamation-triangle text-warning");
+    return;
+  }
 
-  if (theaterModal) {
-    const onHidden = () => {
-      theaterModalEl.removeEventListener("hidden.bs.modal", onHidden);
+  const curEp = window.currentKazumiEpData || null;
+  const wantNum = episodeNumberOf(curEp || { title: window.currentKazumiEpTitle || "" });
+  showToast(`正在切換到 ${source.name}${wantNum ? `（第 ${wantNum} 集）` : ""}…`, "bi-arrow-repeat text-info");
 
-      openKazumiSourceModal(title, kazumiState.cover || "");
-    };
+  try {
+    // 1) 目標來源的搜尋結果：同一部作品已搜過就沿用，否則現在搜
+    if (kazumiState.title !== title || !kazumiState.sources.has(source.id)) {
+      if (kazumiState.title !== title) {
+        kazumiState.title = title;
+        kazumiState.sources = new Map();
+      }
+      kazumiState.sources.set(source.id, { status: "loading", results: [], expanded: false, episodes: {} });
+    }
+    let st = kazumiState.sources.get(source.id);
+    if (st.status !== "done") {
+      await fetchRuleSearch(source.id, title);
+      st = kazumiState.sources.get(source.id);
+    }
+    if (!st || st.status !== "done" || !st.results.length) throw new Error(`${source.name} 找不到「${title}」`);
 
-    theaterModalEl.addEventListener("hidden.bs.modal", onHidden);
+    // 2) 第一筆結果的集數（有快取就用快取）
+    const item = st.results[0];
+    let eps = st.episodes && st.episodes[0];
+    if (!eps) {
+      let data;
+      if (window.CustomRules && window.CustomRules.isCustomSource(source.id)) {
+        data = await window.CustomRules.animeEpisodes(source.id, item.detailUrl);
+      } else {
+        const res = await fetch(`/api/kazumi/rule-episodes?detailUrl=${encodeURIComponent(item.detailUrl)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+      }
+      eps = Array.isArray(data.episodes) ? data.episodes : [];
+      if (!st.episodes) st.episodes = {};
+      st.episodes[0] = eps;
+    }
+    const groups = groupEpisodesByLine(eps);
+    if (!groups.length) throw new Error(`${source.name} 沒有可用的集數`);
 
-    theaterModal.hide();
-  } else {
-    openKazumiSourceModal(title, kazumiState.cover || "");
+    // 3) 找同一集：依線路順序找集數相同的那一集；找不到就從第一集開始
+    let pick = null;
+    if (wantNum !== null) {
+      for (const g of groups) {
+        const hit = g.episodes.find((e) => episodeNumberOf(e) === wantNum);
+        if (hit) { pick = { ep: hit, list: g.episodes }; break; }
+      }
+    }
+    if (!pick) {
+      pick = { ep: groups[0].episodes[0], list: groups[0].episodes };
+      if (wantNum !== null) showToast(`${source.name} 沒有第 ${wantNum} 集，改從第一集播放`, "bi-info-circle text-warning");
+    }
+
+    await playRuleEpisode(source.id, { title, cover: kazumiState.cover || "" }, pick.ep, pick.list);
+  } catch (err) {
+    console.error("切換來源失敗：", err);
+    showToast(`切換失敗：${err.message}`, "bi-exclamation-octagon text-danger");
   }
 };
 

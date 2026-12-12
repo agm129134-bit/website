@@ -5,7 +5,7 @@
 //   - 登入者：帳號的 tourSeen 小於目前導覽版本 TOUR_VERSION（3）時，第一次進主頁自動開始。
 //   - 訪客：每個分頁第一次進主頁時，右下角出現一張小卡問「要不要看導覽？」，不直接跳出整套。
 //   - 隨時可從個人選單「新手導覽」、Ctrl+K，或在 ACG 頁點擊導覽按鈕重看（依目前頁面自動切換主頁／ACG 專屬教學）。
-// 看完或略過都會記下來：登入者寫回帳號（POST /api/user/profile { tourSeen }），訪客寫 sessionStorage。
+// 看完或略過都會記下來：登入者寫回帳號（POST /api/user/profile { tourSeen }），訪客寫 localStorage（重開分頁不再問）。
 // driver.js 只在真的要跑導覽時才載入（平常不多下載任何東西）。
 // 對外介面：window.WebLibraryTour = { start(force), startAcgTour(), version }
 // ================================================================
@@ -22,7 +22,17 @@
   function seenVersion() {
     const u = readUser();
     if (u && u.token) return Number(u.tourSeen) || 0;
-    try { return Number(sessionStorage.getItem(GUEST_SEEN_KEY)) || 0; } catch (e) { return 0; }
+    try { return Number(localStorage.getItem(GUEST_SEEN_KEY)) || 0; } catch (e) { return 0; }
+  }
+  // 「記住我」的副本也要一起改，不然重開分頁還原的是舊的 tourSeen，導覽又會跳出來
+  function patchRemembered(username, tourSeen) {
+    try {
+      const r = JSON.parse(localStorage.getItem("rememberedUser") || "null");
+      if (r && r.user && r.user.username === username) {
+        r.user.tourSeen = tourSeen;
+        localStorage.setItem("rememberedUser", JSON.stringify(r));
+      }
+    } catch (e) { }
   }
   function markSeen() {
     const u = readUser();
@@ -30,13 +40,14 @@
       if (u && u.token) {
         u.tourSeen = TOUR_VERSION;
         sessionStorage.setItem("currentUser", JSON.stringify(u));
+        patchRemembered(u.username, TOUR_VERSION);
         fetch("/api/user/profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ tourSeen: TOUR_VERSION }),
         }).catch(() => { });
       } else {
-        sessionStorage.setItem(GUEST_SEEN_KEY, String(TOUR_VERSION));
+        localStorage.setItem(GUEST_SEEN_KEY, String(TOUR_VERSION));
       }
     } catch (e) { }
   }
@@ -425,7 +436,24 @@
     if (asked || seenVersion() >= TOUR_VERSION) return;
     try { sessionStorage.setItem(ASKED_KEY, "1"); } catch (e) { }
     const u = readUser();
-    setTimeout(() => (u && u.token ? start(false) : showAskCard()), 1500);
+    if (!(u && u.token)) { setTimeout(showAskCard, 1500); return; }
+    // 登入者：先跟伺服器確認真正的 tourSeen（本機那份可能是「記住我」還原的舊資料）
+    fetch("/api/user/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const seen = d && d.success && d.profile ? Number(d.profile.tourSeen) || 0 : null;
+        if (seen !== null) {
+          const cur = readUser();
+          if (cur && cur.username === u.username) {
+            cur.tourSeen = seen;
+            try { sessionStorage.setItem("currentUser", JSON.stringify(cur)); } catch (e) { }
+          }
+          patchRemembered(u.username, seen);
+          if (seen >= TOUR_VERSION) return;
+        }
+        setTimeout(() => start(false), 1500);
+      })
+      .catch(() => setTimeout(() => start(false), 1500));
   }
 
   window.WebLibraryTour = { start, startAcgTour, version: TOUR_VERSION };

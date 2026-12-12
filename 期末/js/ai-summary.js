@@ -412,6 +412,13 @@
             el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "關閉" })),
           el("div", { class: "modal-body", id: "aiExplainBody" }))));
     document.body.append(explainModal);
+    // 從播放來源視窗（z-index 1065）裡開時，遮罩也要蓋過它，不然解說會跑到後面
+    explainModal.addEventListener("show.bs.modal", () => {
+      setTimeout(() => {
+        const bds = document.querySelectorAll(".modal-backdrop");
+        if (bds.length) bds[bds.length - 1].style.zIndex = "1072";
+      }, 0);
+    });
     return explainModal;
   }
 

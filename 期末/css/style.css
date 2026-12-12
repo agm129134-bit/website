@@ -1607,6 +1607,11 @@ body {
   z-index: 1065 !important;
 }
 
+/* AI 解說常從播放來源視窗裡開，要疊在它上面（遮罩由 ai-summary.js 調到 1072） */
+#aiExplainModal {
+  z-index: 1075 !important;
+}
+
 /* 深色卡片邊框與分隔線清晰化 */
 
 .modal-content.bg-dark .border-secondary,

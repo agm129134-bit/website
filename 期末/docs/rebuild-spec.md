@@ -245,7 +245,10 @@
 - 本日新番輪播圖（GSAP；深色模式下左右箭頭要看得到）＋每週放送時間表。Bangumi 載入鏈（階段 1 改）：記憶體 → 24h sessionStorage 快取 → 官方 API 直連 → 本站 `/api/bangumi/calendar`（伺服器快取，可能 `stale`）→ 本分頁過期快取 → 完全失效。**不用第三方 CORS 代理、不放寫死的精選清單**。狀態記在 `window.bangumiCalendarState`（`ok`／`cached`／`down`），由 `renderBangumiBanner()` 畫在所有 `[data-bgm-banner]` 容器（ACG 頁輪播上方、主頁時刻表視窗）：舊資料顯示「Bangumi 暫時連不上，以下是 ○月○日 ○○:○○ 的資料」，失效顯示「Bangumi 目前無法連線，所以這裡暫時顯示不了內容」，都附「重試」（`retryBangumiCalendar()`）；輪播與時間表改成空狀態。Bangumi 同步視窗打開時先查 `/api/bangumi/status`，`down` 就顯示提示並停用兩顆同步按鈕（查詢失敗不擋）。從主頁 SPA 切進來不用 F5 就要出現。
 - 右上角選單在窄螢幕變漢堡（或小圓球）。
 - **Kazumi 動漫劇院**
-  - 來源（階段 6 起）：**不再內建動畫規則**（`/api/kazumi/rules` 回空陣列），使用者從 KazumiRules 倉庫匯入（`/api/rules/catalog`），例如 AGE（agedm.io）、7sefun、Girigirilove；另有 Bilibili 與自訂規則。Girigirilove 在倉庫是新版 **API 模式**規則（`searchApiConfig`／`chapterApiConfig`，`$$$` 分線路、`#` 分集、`名稱$網址`），由 `api/custom-rules.js` 支援；AGE／7sefun 播放時 `/api/kazumi/custom-play` 先用 `api/kazumi.js` 原本的專屬解析（AGE 取 wuzhoupai 播放器 `Vurl`、7sefun 解 `player_aaaa` 並經 dp.no3acg.com 解密）拿直連，三站都能站內播放。
+  - 來源（階段 6 起）：**不再內建動畫規則**（`/api/kazumi/rules` 回空陣列），使用者從 KazumiRules 倉庫匯入（`/api/rules/catalog`），例如 AGE（agedm.io）、7sefun、Girigirilove；另有 Bilibili 與自訂規則。Girigirilove 在倉庫是新版 **API 模式**規則（`searchApiConfig`／`chapterApiConfig`，`$$$` 分線路、`#` 分集、`名稱$網址`），由 `api/custom-rules.js` 支援；AGE／7sefun 播放時 `/api/kazumi/custom-play` 先用 `api/kazumi.js` 原本的專屬解析（AGE 取 wuzhoupai 播放器 `Vurl`、7sefun 解 `player_aaaa` 並經 dp.no3acg.com 解密）拿直連，三站都能站內播放；7sefun 某條線路（常是線路 1／lmm）解不出直連時，自動改試同一集的其他線路（2→1→3→4），都沒有才用可內嵌的 dp.no3acg 播放頁。
+  - 播放來源視窗的集數：原網站有多條線路時，上方一排「線路N（集數）」切換鈕，下面只列該線路的集數（標題去掉 `[線路N]` 前綴，超過 48 集可展開）；送進劇院右側選集的也只有該線路。
+  - 防內嵌提示卡的「切換為 ○○」按鈕依目前已匯入的來源動態產生（排除正在播的來源，最多 3 個＋Bilibili 搜尋）；按下直接在目標來源搜同一部作品、對到同一集數就開播（`quickSwitchKazumiSource`），找不到該集才從第 1 集播。
+  - 「AI 解說」視窗（`#aiExplainModal`）z-index 1075、遮罩 1072，從播放來源視窗（1065）裡開也會在最上層。
   - 待命狀態：中間搜尋框可以點、可以打字；不要一打開就寫入歷史，只有真的播放（動畫、YouTube、Bilibili）才記錄；歷史紀錄用小按鈕開懸浮視窗，記錄「動畫完整名稱」而不是搜尋字，存伺服器、重開還在。
   - 播放器：視窗夠大（注意 RWD），非全螢幕時下方控制列要能自動隱藏不擋畫面；暫停後點畫面可繼續；進度條不能消失；保留上下黑邊但不要過大；第三方 iframe 盡量只留影片本體。
   - 彈幕：彈彈play（`DANDANPLAY_APP_ID/SECRET`）＋ Bilibili（`order=dm`、**無上限**）；`clearAllDanmakuState()` 關閉時徹底清除；暫停/繼續（空白鍵）、時間軸滑桿、0/25/50/75% 跳轉、±10 秒、方向鍵 ±5 秒、點側欄時間戳跳轉；第 1 集也要比對標題避免配錯；搜尋去掉「第二季」等季數。
@@ -328,7 +331,7 @@
 - 白噪音：Web Audio 即時產生白／粉紅（Paul Kellet 濾波）／棕（隨機漫步）噪音，4 秒循環、淡入淡出，不下載音檔。與音樂庫互斥：開白噪音會暫停音樂（圖示變回播放）；`islandAudio` 開始播放時白噪音停（`islandAudio` 不在 DOM 裡，事件要直接掛在它上面）。書架色系有檯燈光暈，減少動態時不做呼吸動畫。
 
 ### 6.14 新手導覽（階段 1，`js/tour.js`）
-- driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 3`（第一步不框元素、說明網站用途；書架沒有書籤時略過依賴書籤的步驟、改框「立即新增收藏」）：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，訪客 sessionStorage）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
+- driver.js 1.14.0（`js/vendor/driver.js.iife.js`、`css/vendor/driver.css`）只在要跑導覽時才動態載入。`TOUR_VERSION = 3`（第一步不框元素、說明網站用途；書架沒有書籤時略過依賴書籤的步驟、改框「立即新增收藏」）：登入者 `tourSeen` 較小時第一次進主頁自動開始；訪客每個分頁第一次進主頁在右下角問「要不要看導覽？」。看完或略過都記下（登入者 `POST /api/user/profile { tourSeen }`，同時改 localStorage 的「記住我」副本；訪客寫 localStorage，重開分頁不再問）。登入者自動開始前先 `GET /api/user/profile` 以伺服器的 `tourSeen` 為準（「記住我」還原的可能是舊值）。個人選單與 `Ctrl+K` 可重看（在 ACG 頁叫出會先回主頁）。
 - 11 步：搜尋、分類與工具、檢視切換、閱覽檯（書架色系）、新增書籤、繼續閱讀、全站搜尋、個人選單、ACG 特藏室、音樂庫、結尾（提到自習室）。看不到的元素（被版面隱藏、收在漢堡選單、沒有紀錄的繼續閱讀）自動跳過。氣泡 `.wl-tour` 吃主題變數；減少動態時不做動畫。
 
 ### 6.15 規則一鍵匯入（階段 1）

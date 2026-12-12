@@ -1604,6 +1604,22 @@ async function handleKazumiRoute(req, res) {
                             if (special && special.isDirectStream && special.playerUrl) {
                                 return sendJson(res, 200, { success: true, playerUrl: special.playerUrl, isDirectStream: true, resolvedBy: isAge ? 'AGE' : '7sefun' });
                             }
+                            // 7sefun 線路 1（lmm）常解不出直連，但同一集在其他線路（尤其線路 2）通常是 mp4 直連：逐條換線路再試
+                            if (is7sefun) {
+                                const pm = playUrl.match(/\/vodplay\/(\d+)-(\d+)-(\d+)\.html/);
+                                if (pm) {
+                                    for (const line of ['2', '1', '3', '4'].filter(l => l !== pm[2])) {
+                                        const alt = await crawl7sefunPlayer(`https://${host}/vodplay/${pm[1]}-${line}-${pm[3]}.html`).catch(() => null);
+                                        if (alt && alt.isDirectStream && alt.playerUrl) {
+                                            return sendJson(res, 200, { success: true, playerUrl: alt.playerUrl, isDirectStream: true, resolvedBy: `7sefun-line${line}` });
+                                        }
+                                    }
+                                }
+                                // 都沒有直連：官方解析器頁（dp.no3acg）可以內嵌，就用 iframe 播
+                                if (special && special.playerUrl && !special.isBlockedIframe && !/(^|\.)lmm\d*\.com$/i.test((() => { try { return new URL(special.playerUrl).hostname; } catch (_) { return ''; } })())) {
+                                    return sendJson(res, 200, { success: true, playerUrl: special.playerUrl, isDirectStream: false, isBlockedIframe: false, resolvedBy: '7sefun-iframe' });
+                                }
+                            }
                         } catch (e) {
                             console.warn('[custom-play 專屬解析失敗，改用通用引擎]:', e.message);
                         }
