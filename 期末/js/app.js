@@ -5324,15 +5324,18 @@ function openTheaterWithUrl(
       !playerUrl.includes("dp.no3acg.com"));
 
   if (modalTitle) {
+    // 片名放進可截斷的 span（滑過顯示全名），狀態徽章固定在後面不跟著被截掉
+    const fullTitle = epTitle ? `${animeTitle} - ${epTitle}` : animeTitle;
+    modalTitle.title = fullTitle;
     modalTitle.innerHTML =
-      `${escapeHtml(animeTitle)} - ${escapeHtml(epTitle)} ` +
+      `<span class="text-truncate">${escapeHtml(fullTitle)}</span>` +
       (isBlocked
         ? currentEp && currentEp.customSourceId
-          ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2" style="font-size: 0.72rem;" title="自訂來源沒有解析出影片網址，請於新分頁觀看"><i class="bi bi-exclamation-triangle-fill"></i> 無法站內播放</span>`
-          : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2" style="font-size: 0.72rem;" title="此來源設有防內嵌保護，請於新分頁觀看"><i class="bi bi-shield-lock-fill"></i> 防內嵌保護</span>`
+          ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="自訂來源沒有解析出影片網址，請於新分頁觀看"><i class="bi bi-exclamation-triangle-fill"></i> 無法站內播放</span>`
+          : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="此來源設有防內嵌保護，請於新分頁觀看"><i class="bi bi-shield-lock-fill"></i> 防內嵌保護</span>`
         : isDirectVideo
-          ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 0.72rem;" title="原生播放器：支援畫面直接點擊暫停/播放與進度條雙向同步"><i class="bi bi-play-circle-fill"></i> 原生同步</span>`
-          : `<span class="badge bg-secondary-subtle text-secondary border ms-2" style="font-size: 0.72rem;" title="內嵌播放器：受跨域安全限制，請用【空白鍵 Space】或下方控制條進行同步"><i class="bi bi-window"></i> 內嵌模式</span>`);
+          ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="原生播放器：支援畫面直接點擊暫停/播放與進度條雙向同步"><i class="bi bi-play-circle-fill"></i> 原生同步</span>`
+          : `<span class="badge bg-secondary-subtle text-secondary border ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="內嵌播放器：受跨域安全限制，請用【空白鍵 Space】或下方控制條進行同步"><i class="bi bi-window"></i> 內嵌模式</span>`);
   }
 
   const video = document.getElementById("kazumiVideoPlayer");
