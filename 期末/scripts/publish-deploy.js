@@ -96,7 +96,8 @@ fs.writeFileSync(path.join(TARGET, "README.md"), `# Web Library 個人網頁收�
 
 - 學習站的預設包後台
 - 本地 AI（Ollama，只給站長）
-- 網頁上的 Docker 管理
+- 網頁上的 Docker 管理（在本機開 8090 時，右上角「Docker」選單可啟動／重建容器、設定站長、開關本地 AI、改 Ollama 埠號）
+- 「本站接收官方公告」開關（在「訂閱資料夾與追更管理」視窗裡）
 
 不設也能正常使用，只是沒有站長功能（網頁使用者選單會顯示一行提示）。設好之後到網站註冊同名帳號即可。
 
@@ -122,6 +123,7 @@ node server.js
 Ollama 注意事項：
 
 - Ollama 要允許容器連線：啟動 Ollama 前設環境變數 \`OLLAMA_HOST=0.0.0.0\`（Windows 在「系統環境變數」加上後重開 Ollama）。
+- Ollama 不是跑在 11434 時：把 \`DOCKER_OLLAMA_BASE_URL\` 的埠號改掉後重建，或在 8090 的「Docker」選單用「Ollama 埠號」直接改。
 - 資料存在 Docker volume \`web-library-data\`，刪容器不會不見；**不要執行 \`docker compose down -v\`**（會連資料一起刪）。
 - Render 版不能用本地 AI（雲端連不到你的電腦）。
 
@@ -134,9 +136,13 @@ Ollama 注意事項：
 
 注意：免費方案每次部署或重啟都會清空 \`data/\`，帳號與書籤需要用網站的「完整帳號備份」手動還原。
 
+## 官方公告
+
+自己架的站會每小時讀一次這個倉庫的 \`announcements.json\`，顯示在通知鈴鐺「站務」（新功能、修正、需要更新等），新的一則會推播給站上有開推播的人；第一次啟動時的舊公告不會推播。不想收：站長在「訂閱資料夾與追更管理」視窗關掉「本站接收官方公告」，或在 \`.env\` 填 \`UPSTREAM_ANNOUNCEMENTS_URL=off\`。這個功能只會讀公告文字，不會把你站上的任何資料傳出去。
+
 ## 環境變數
 
-完整說明見 \`.env.example\`。常用：\`PORT\`、\`OWNER_USER\`／\`DOCKER_OWNER_USER\`（站長帳號）、\`ENABLE_SCHEDULER\`（訂閱背景排程）、\`AI_KEY_SECRET\`／\`AI_PROVIDERS\`／\`DOCKER_OLLAMA_BASE_URL\`（AI 摘要）、\`VAPID_*\`（Web Push）、\`PUBLIC_BASE_URL\`（分享連結用的公開網址）。
+完整說明見 \`.env.example\`。常用：\`PORT\`、\`OWNER_USER\`／\`DOCKER_OWNER_USER\`（站長帳號）、\`ENABLE_SCHEDULER\`（訂閱背景排程）、\`AI_KEY_SECRET\`／\`AI_PROVIDERS\`／\`DOCKER_OLLAMA_BASE_URL\`（AI 摘要）、\`VAPID_*\`（Web Push）、\`PUBLIC_BASE_URL\`（分享連結用的公開網址）、\`UPSTREAM_ANNOUNCEMENTS_URL\`（官方公告，填 off 關閉）。
 
 ## 健康檢查
 
