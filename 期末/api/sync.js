@@ -661,12 +661,16 @@ async function forwardToBangumi(apiPath, method, token, bodyData = null) {
 
 // ==========================================
 // Bangumi 狀態探測與每週時間表快取（階段 1：A5）
-//  - GET /api/bangumi/status   ：探測 https://api.bgm.tv/calendar（逾時 5 秒），結果記憶體快取 60 秒
-//  - GET /api/bangumi/calendar ：與 status 共用同一次探測，成功時將時間表快取 6 小時；
+//  - GET /api/bangumi/status   ：探測 https://api.bgm.tv/v0/subjects/12（逾時 5 秒），結果記憶體快取 60 秒
+//  - GET /api/bangumi/calendar ：另外抓 /calendar（逾時 25 秒），成功時將時間表快取 6 小時；
 //                                Bangumi 掛掉時回傳最後一份成功資料並標 stale:true，從未成功過回 503
 // ==========================================
 const BGM_CALENDAR_API_URL = 'https://api.bgm.tv/calendar';
-const BGM_PROBE_TIMEOUT_MS = 5000;              // 探測逾時 5 秒
+// 2026-12-12：/calendar 現在固定要 10～15 秒，用它當連線探測會一直逾時（狀態永遠「異常」、時間表永遠 503）。
+// 改成：狀態用很輕的 v0 條目查詢探測（5 秒），時間表另外抓、等久一點（25 秒），兩者分開快取。
+const BGM_PROBE_URL = 'https://api.bgm.tv/v0/subjects/12';
+const BGM_PROBE_TIMEOUT_MS = 5000;              // 狀態探測逾時 5 秒
+const BGM_CALENDAR_TIMEOUT_MS = 25000;          // 時間表逾時 25 秒
 const BGM_SLOW_THRESHOLD_MS = 3000;             // 超過 3 秒判定為 slow
 const BGM_STATUS_CACHE_TTL_MS = 60 * 1000;      // 狀態快取 60 秒（防濫打 Bangumi）
 const BGM_CALENDAR_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 時間表快取 6 小時
@@ -674,10 +678,33 @@ const BGM_CALENDAR_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 時間表快取 6 小�
 let bgmStatusCache = null;    // { result: { ok, state, httpStatus, latencyMs, checkedAt }, expiresAt }
 let bgmCalendarCache = null;  // { data: Array, cachedAt: ISOString, cachedTs: number }
 let bgmProbeInFlight = null;  // 併發合併 Promise，避免同時多個請求重複打 Bangumi
+let bgmCalendarInFlight = null;
+const BGM_UA_HEADERS = {
+    'User-Agent': 'WebLibrary-ACG-Client/2.0 (https://github.com/web-library)',
+    'Accept': 'application/json'
+};
+const bgmCalendarFresh = () => !!bgmCalendarCache && (Date.now() - bgmCalendarCache.cachedTs < BGM_CALENDAR_CACHE_TTL_MS);
+
+/** refreshBangumiCalendar()：抓 /calendar 更新時間表快取（同時只抓一次）；成功回 true。 */
+function refreshBangumiCalendar() {
+    if (bgmCalendarInFlight) return bgmCalendarInFlight;
+    bgmCalendarInFlight = (async () => {
+        try {
+            const res = await safeFetchText(BGM_CALENDAR_API_URL, { method: 'GET', headers: BGM_UA_HEADERS, timeoutMs: BGM_CALENDAR_TIMEOUT_MS });
+            if (!(res.status >= 200 && res.status < 300)) return false;
+            const parsed = JSON.parse(res.text);
+            if (!Array.isArray(parsed) || !parsed.length) return false;
+            bgmCalendarCache = { data: parsed, cachedAt: new Date().toISOString(), cachedTs: Date.now() };
+            return true;
+        } catch (_) {
+            return false;
+        }
+    })().finally(() => { bgmCalendarInFlight = null; });
+    return bgmCalendarInFlight;
+}
 
 /**
- * probeBangumiCalendar()：透過 safeFetchText 探測 Bangumi /calendar，
- * 同時更新狀態快取（60 秒）與時間表快取（6 小時，且保留最後一份成功資料供斷線降級使用）。
+ * probeBangumiCalendar()：探測 Bangumi API 狀態（60 秒快取）；連得上且時間表過期時，順便在背景更新時間表。
  */
 async function probeBangumiCalendar() {
     if (bgmProbeInFlight) return bgmProbeInFlight;
@@ -686,47 +713,17 @@ async function probeBangumiCalendar() {
         const startedAt = Date.now();
         let state = 'down';
         let httpStatus = 0;
-
         try {
-            const res = await safeFetchText(BGM_CALENDAR_API_URL, {
-                method: 'GET',
-                headers: {
-                    'User-Agent': 'WebLibrary-ACG-Client/2.0 (https://github.com/web-library)',
-                    'Accept': 'application/json'
-                },
-                timeoutMs: BGM_PROBE_TIMEOUT_MS
-            });
-            const latencyMs = Date.now() - startedAt;
-            const checkedAt = new Date().toISOString();
+            const res = await safeFetchText(BGM_PROBE_URL, { method: 'GET', headers: BGM_UA_HEADERS, timeoutMs: BGM_PROBE_TIMEOUT_MS });
             httpStatus = res.status || 0;
-
-            if (httpStatus >= 200 && httpStatus < 300) {
-                try {
-                    const parsed = JSON.parse(res.text);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        bgmCalendarCache = { data: parsed, cachedAt: checkedAt, cachedTs: Date.now() };
-                        state = latencyMs > BGM_SLOW_THRESHOLD_MS ? 'slow' : 'up';
-                    } else {
-                        state = 'down';
-                    }
-                } catch (_) {
-                    state = 'down';
-                }
-            } else {
-                // 5xx 或其他非成功狀態皆視為異常無法提供時間表
-                state = 'down';
-            }
-
-            const result = { ok: true, state, httpStatus, latencyMs, checkedAt };
-            bgmStatusCache = { result, expiresAt: Date.now() + BGM_STATUS_CACHE_TTL_MS };
-            return result;
+            if (httpStatus >= 200 && httpStatus < 300) state = (Date.now() - startedAt) > BGM_SLOW_THRESHOLD_MS ? 'slow' : 'up';
         } catch (_) {
-            const latencyMs = Date.now() - startedAt;
-            const checkedAt = new Date().toISOString();
-            const result = { ok: true, state: 'down', httpStatus: 0, latencyMs, checkedAt };
-            bgmStatusCache = { result, expiresAt: Date.now() + BGM_STATUS_CACHE_TTL_MS };
-            return result;
+            state = 'down';
         }
+        const result = { ok: true, state, httpStatus, latencyMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
+        bgmStatusCache = { result, expiresAt: Date.now() + BGM_STATUS_CACHE_TTL_MS };
+        if (state !== 'down' && !bgmCalendarFresh()) refreshBangumiCalendar().catch(() => {});
+        return result;
     })().finally(() => {
         bgmProbeInFlight = null;
     });
@@ -1919,8 +1916,8 @@ async function handleSyncRoute(req, res) {
                 });
             }
 
-            const probeRes = await probeBangumiCalendar();
-            if ((probeRes.state === 'up' || probeRes.state === 'slow') && bgmCalendarCache) {
+            const refreshed = await refreshBangumiCalendar();
+            if (refreshed && bgmCalendarCache) {
                 return sendJson(res, 200, {
                     ok: true,
                     data: bgmCalendarCache.data,
@@ -2054,11 +2051,18 @@ async function handleSyncRoute(req, res) {
             const type = query.type || '2';
             if (!q) return sendJson(res, 400, { success: false, error: '缺少關鍵字 q' });
 
-            const searchPath = `/search/subject/${encodeURIComponent(q)}?type=${encodeURIComponent(type)}&responseGroup=small`;
-            const result = await forwardToBangumi(searchPath, 'GET', token || null);
+            // 2026-12-12：舊版 GET /search/subject/{q} 不再回應（每次等 10 秒逾時，選集視窗每筆結果都查一次，
+            // 把瀏覽器同站 6 條連線佔滿，連來源搜尋與規則庫都卡住），改用 v0 搜尋（POST JSON），欄位 id／name／name_cn／type／images 相同
+            const typeNum = parseInt(type, 10);
+            const result = await forwardToBangumi('/v0/search/subjects?limit=10', 'POST', token || null, {
+                keyword: String(q).slice(0, 200),
+                filter: Number.isInteger(typeNum) && typeNum > 0 ? { type: [typeNum] } : {}
+            });
 
             let list = [];
-            if (result.data && Array.isArray(result.data.list)) {
+            if (result.data && Array.isArray(result.data.data)) {
+                list = result.data.data;
+            } else if (result.data && Array.isArray(result.data.list)) {
                 list = result.data.list;
             } else if (Array.isArray(result.data)) {
                 list = result.data;
