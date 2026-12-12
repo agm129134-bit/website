@@ -1,6 +1,6 @@
 # Web Library 完整重建規格書（給本地 AI 一次完成用）
 
-> 版本：**2026-12-11 最終版**（階段 0～6 全部完成，Render 已於 2026-12-11 部署：https://web-library-qufr.onrender.com）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
+> 版本：**2026-12-12 更新**（階段 0～6 全部完成，Render 已於 2026-12-11 部署：https://web-library-qufr.onrender.com；12-12 的修正與新增見文末「2026-12-12 修正與新增」）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
 >
 > **怎麼用**：把第 0 節的「一次性總指令」整段貼給本地 AI（Qwen／DeepSeek／Antigravity 等），並把這份檔案當成附件或 context file 一起給它。第 1–10 節是規格本體，第 11 節是驗收清單，附錄是你下過的指令跟 AI 協作紀錄，供 AI 了解「為什麼這樣設計」。
 
@@ -561,11 +561,31 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - 鈴鐺（`js/notifications.js`）新類型「站務」（`bi-megaphone`），浮層有「全部／站務」分頁；訪客也看得到；已讀一律存 localStorage `wl_announcements_read_v1`（最多 200 筆）。「新書到館」每則通知右側都有 ×：一般通知 `DELETE /api/notifications/:id` 刪伺服器紀錄；站務公告只在這台瀏覽器隱藏（localStorage `wl_announcements_hidden_v1`，最多 200 筆），刪掉的不再計入未讀數。網址帶 `?push=announcements` 時自動開浮層並切到站務。
 - 推播：伺服器啟動 4 秒後找出沒推過的公告，用 `api/push.js` 的 `sendAnnouncementPush` 推給沒關「站務公告」開關（`announcements`，預設 true）的裝置；已推 id 記在 `data/announcements-pushed.json`（gitignore），檔案不存在（第一次啟動、Render 重新部署後）只記錄不推。
 
-## 卡片／清單檢視的書頁
+## 2026-12-12 修正與新增
 
-- 卡片版面（含「極簡」classic 色系，沒有書架）每張卡片按鈕列多一顆書本按鈕 `openBookmarkBook(id, el)`：打開跟書架同一套的 3D／2D 書頁（`ThreeBook.open`），裡面有內容摘要與 AI 摘要／解說；書架檢視時改走 `openShelfBook`。書頁與閱覽檯裡的按鈕列不顯示這顆（`buildBookmarkActionsHtml(item, { inBook: true })`）。卡片重畫時若書頁開著，用 `state.gridBookId` 同步 `ThreeBook.refresh`。
-- Docker 選單的「這台電腦的 Ollama 有沒有在跑」提示，埠號跟 `.env` 的 `DOCKER_OLLAMA_BASE_URL` 一致（沒設才看 11434）。
-- Docker 選單（只在本機 8090 出現）多一項「Ollama 埠號」（`setDockerOllamaPort`）：輸入 1～65535，`POST /api/docker/ollama { port }` 只改 `DOCKER_OLLAMA_BASE_URL` 的埠（主機沿用），容器已建立就 `up -d` 重建套用；副標顯示目前埠號與該埠是否偵測到 Ollama。
-- 登入守衛與 Chrome 預先載入（index.html／acg.html 的 authGuard）：網址列打字時 Chrome 可能先 prerender 頁面，期間用暫時的 sessionStorage，正式打開時換回分頁原本那份（新分頁是空的），從「記住我」還原的 `currentUser` 會消失；守衛在 `document.prerendering` 時掛 `prerenderingchange`，換回當下若 `currentUser` 不見就補回剛還原的值。
+> 這一天使用者回報的問題與新需求，依區塊整理；細節以這一節為準（前面各節有相關的也已同步改）。
+
+### 登入、導覽與推播
+- 新手導覽：登入者自動開始前先 `GET /api/user/profile`，以伺服器的 `tourSeen` 為準，並同步改 localStorage「記住我」副本（`rememberedUser.user.tourSeen`）；看完／略過時也一起改。訪客的「看過」改存 localStorage `web_library_tour_seen`（重開分頁不再問）。原因：「記住我」還原的是舊資料，重開網頁就重跳導覽。
+- 登入守衛與 Chrome 預先載入（index.html／acg.html 的 authGuard）：網址列打字時 Chrome 可能先 prerender 頁面，期間用暫時的 sessionStorage，正式打開時換回分頁原本那份（新分頁是空的），從「記住我」還原的 `currentUser` 會消失（鈴鐺要求登入、舊版推播被取消）。守衛在 `document.prerendering` 時掛 `prerenderingchange`，換回當下若 `currentUser` 不見就補回剛還原的值。用 Claude in Chrome 等接管的分頁不會 prerender，無法自動化重現，以使用者實測為準。
+- 推播訂閱的保留（`js/push.js` 的 `reconcileOwnership`）：載入時沒讀到登入資料就不動訂閱（正常登出由 `wrapLogout` 取消）；伺服器沒有這台裝置時，看 localStorage `web_library_push_owner`（只存帳號名稱）——同一個帳號（或沒記錄）、通知權限仍允許、VAPID 公鑰相同，就自動 `POST /api/push/subscribe` 重新登記（例如 Render 重新部署清空 push.db）；記錄的是別的帳號才取消訂閱。查詢失敗（離線、伺服器重啟中）什麼都不做。
+- 推播／通知的提示訊息：`js/push.js` 與 `js/notifications.js` 的 `toast()` 沒有動態島時改傳圖示給 `showToast`（以前一律綠勾，連失敗都像成功）；測試推播被冷卻（429）顯示沙漏。無痕視窗會自動拒絕通知：開啟失敗與 `denied` 狀態說明都提示改用一般視窗；這台沒開推播時按「傳送測試推播」，提示通知會出現在其他已登記的裝置（測試推播送給帳號所有裝置）。
 - 兩個公告開關的文字（避免混淆）：推播區塊的個人開關叫「站務公告推播（只影響你自己的裝置…關掉後鈴鐺裡仍看得到）」；站長區塊叫「本站接收官方公告（影響全站所有人）」。
-- 視窗層級補充：Ctrl+K 指令面板 `.command-palette-modal` z-index 1085（遮罩由 `js/command-palette.js` 調到 1082），在漫畫閱覽器、播放器等視窗上叫出也在最上層；深色視窗（漫畫／小說／播放來源、劇院）裡的 `btn-outline-primary` 改亮藍 `#7cc0ff`，避免深藍字在黑底看不到。
+
+### 站務公告：自架站也收得到官方公告
+- 上游公告（`api/announcements.js`）：`UPSTREAM_ANNOUNCEMENTS_URL`（留空＝官方部署倉庫 `web-library` 的 raw `announcements.json`，只收 https，填 `off` 強制關閉）。啟動後先讀一次上游再跑推播（首次啟動連上游舊公告一起記為已推，不洗版），之後每小時讀一次（`safeFetchText`，8 秒、256KB），與本機依 id 合併（本機優先）、依日期排序；讀到新的就推播；失敗沿用上次結果；內容只以 textContent 顯示。
+- 站長網頁開關：`GET／POST /api/announcements/upstream`。GET 一律 200 `{ isOwner, enabled, envForcedOff, url }`（url 只給站長）；POST `{ enabled }` 只限 OWNER_USER，否則 403（不回 401，以免前端被當成登入失效登出）；`.env` 填 off 時 409。設定存 `data/site-settings.json` 的 `upstreamAnnouncements`（沒有檔案＝開啟）；重新開啟時先讀上游並把現有公告全部記為已推（不補推舊公告）。前端在「訂閱資料夾與追更管理」視窗推播區塊下方（`js/notifications.js` 的 `mountUpstreamSetting`，非站長不顯示）。
+- 站長的 8095 也是同一份程式碼：上游讀到的與本機相同，依 id 去重，不會重複顯示或推播；開或關都可以。
+- 訂閱資料夾不再限 20 個（`api/subscriptions.js` 的 `MAX_FOLDERS = 1000` 只是保護上限）；畫面顯示「上限：資料夾不限、100 筆訂閱、100 則站內通知」。
+
+### ACG 動畫與漫畫
+- 播放來源視窗的集數依線路分頁（`renderEpisodeButtons`／`groupEpisodesByLine`）：上方「線路N（集數）」切換鈕，只列該線路、標題去掉 `[線路N]` 前綴；送進劇院右側選集的也只有該線路。
+- 「切換為 ○○」改成真的切換（`quickSwitchKazumiSource`）：防內嵌提示卡的按鈕依已匯入的來源動態產生（排除正在播的、最多 3 個＋Bilibili 搜尋），在目標來源搜同一部作品、對到同一集數（`episodeNumberOf`）就開播，找不到該集才從第 1 集。
+- 7sefun：`/api/kazumi/custom-play` 的專屬解析沒拿到直連時，改試同一集的其他線路（2→1→3→4），都沒有才用可內嵌的 dp.no3acg 播放頁。
+- 劇院標題（`#animePlayerTitle`）不限寬度、片名可截斷、狀態徽章固定在後；劇院的 AI 解說只送片名（`window.currentKazumiAnimeTitle`），不帶集數與「原生同步」徽章文字。
+- 視窗層級：AI 解說 `#aiExplainModal` 1075（遮罩 1072）、Ctrl+K 指令面板 `.command-palette-modal` 1085（遮罩 1082），都疊在播放來源／漫畫閱覽器（1065）上面。
+- 深色視窗（漫畫／小說／播放來源、劇院）裡的 `btn-outline-primary` 改亮藍 `#7cc0ff`；漫畫閱覽器的「選集」與搜尋按鈕改 `btn-outline-info`。
+
+### 主頁與 Docker 選單
+- 卡片／清單檢視（含「極簡」classic 色系，沒有書架）每張卡片按鈕列多一顆書本按鈕 `openBookmarkBook(id, el)`：打開跟書架同一套的 3D／2D 書頁（`ThreeBook.open`），有內容摘要與 AI 摘要；書架檢視時改走 `openShelfBook`。書頁與閱覽檯裡的按鈕列不顯示這顆（`buildBookmarkActionsHtml(item, { inBook: true })`）。卡片重畫時若書頁開著，用 `state.gridBookId` 同步 `ThreeBook.refresh`。
+- Docker 選單（只在本機 8090 出現）多一項「Ollama 埠號」（`setDockerOllamaPort`）：輸入 1～65535，`POST /api/docker/ollama { port }` 只改 `DOCKER_OLLAMA_BASE_URL` 的埠（主機沿用），容器已建立就 `up -d` 重建套用；副標顯示目前埠號與該埠是否偵測到 Ollama。「這台電腦的 Ollama 有沒有在跑」的偵測也改用同一個埠號。

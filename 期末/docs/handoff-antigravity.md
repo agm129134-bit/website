@@ -6,6 +6,14 @@
 
 ## 0. 最新交接（2026-12-10 晚，Claude 用量到 10% 停手）
 
+**2026-12-12 最新狀態（Claude）**：main `3dcc529` 之後的 docs commit；8095 已重建；部署倉庫與 Render 已同步到 `3dcc529`（Render 每次同步都會重新部署並清空資料，**同步前要先問使用者**）。這天修的內容細節見 `docs/rebuild-spec.md` 文末「2026-12-12 修正與新增」，重點：
+- 登入／推播：重開網頁重跳導覽（改以伺服器 `tourSeen` 為準）、Chrome 預先載入造成登入資料消失（authGuard 的 `prerenderingchange`）、推播不再因一次沒讀到登入或伺服器資料清空就被取消（同帳號自動重新登記）、推播提示圖示與無痕視窗說明。
+- 站務公告：自架站每小時讀官方部署倉庫的 `announcements.json`（`UPSTREAM_ANNOUNCEMENTS_URL`，填 off 關閉），站長也能在「訂閱資料夾與追更管理」視窗用「本站接收官方公告」開關（`/api/announcements/upstream`、`data/site-settings.json`）。**發公告的方式不變**：在 `announcements.json` 加一筆 → commit／push → 同步部署倉庫；別人的站最多一小時內收到（他的程式要是 12-12 之後的版本）。
+- ACG：集數依線路分頁、「切換來源」真的切換到同一集、7sefun 換線路取直連、劇院標題不截斷、AI 解說只送片名且疊在最上層、Ctrl+K 疊在漫畫／播放視窗上、深色視窗按鈕顏色。
+- 主頁：卡片（極簡）版面的書本按鈕可開書頁看摘要與 AI 摘要；訂閱資料夾不限 20 個。
+- Docker 選單（只在 8090）：「Ollama 埠號」可直接改，自動改 `.env` 並重建 8095。
+- 8090（`node server.js`）目前沒有在跑；要用時自己在終端機啟動。
+
 main 目前 `684b9f5` 之後的 docs commit，8095 已從**主資料夾**重建（之後一律從主資料夾 `期末` 執行 `docker compose up -d --build`；Claude 的 worktree 已移除）。
 
 **2026-12-11 專案搬到 D 槽**：工作位置改成 `D:\網頁圖書館`（F 槽隨身碟那份是舊的，之後由使用者自己刪）。
