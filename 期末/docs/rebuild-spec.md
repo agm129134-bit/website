@@ -568,3 +568,4 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 - Docker 選單（只在本機 8090 出現）多一項「Ollama 埠號」（`setDockerOllamaPort`）：輸入 1～65535，`POST /api/docker/ollama { port }` 只改 `DOCKER_OLLAMA_BASE_URL` 的埠（主機沿用），容器已建立就 `up -d` 重建套用；副標顯示目前埠號與該埠是否偵測到 Ollama。
 - 登入守衛與 Chrome 預先載入（index.html／acg.html 的 authGuard）：網址列打字時 Chrome 可能先 prerender 頁面，期間用暫時的 sessionStorage，正式打開時換回分頁原本那份（新分頁是空的），從「記住我」還原的 `currentUser` 會消失；守衛在 `document.prerendering` 時掛 `prerenderingchange`，換回當下若 `currentUser` 不見就補回剛還原的值。
 - 兩個公告開關的文字（避免混淆）：推播區塊的個人開關叫「站務公告推播（只影響你自己的裝置…關掉後鈴鐺裡仍看得到）」；站長區塊叫「本站接收官方公告（影響全站所有人）」。
+- 視窗層級補充：Ctrl+K 指令面板 `.command-palette-modal` z-index 1085（遮罩由 `js/command-palette.js` 調到 1082），在漫畫閱覽器、播放器等視窗上叫出也在最上層；深色視窗（漫畫／小說／播放來源、劇院）裡的 `btn-outline-primary` 改亮藍 `#7cc0ff`，避免深藍字在黑底看不到。

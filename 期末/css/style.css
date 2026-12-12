@@ -1612,6 +1612,29 @@ body {
   z-index: 1075 !important;
 }
 
+/* Ctrl+K 指令面板可能在任何視窗（漫畫閱覽器、播放器、來源視窗）上叫出來，要在最上層（遮罩由 command-palette.js 調到 1082） */
+.command-palette-modal {
+  z-index: 1085 !important;
+}
+
+/* 深色視窗裡的 btn-outline-primary（漫畫「選集」等）：Bootstrap 預設深藍在黑底上看不到，改亮藍 */
+#mangaSourceModal .btn-outline-primary,
+#mangaReaderModal .btn-outline-primary,
+#novelSourceModal .btn-outline-primary,
+#kazumiSourceModal .btn-outline-primary,
+#animePlayerModal .btn-outline-primary {
+  --bs-btn-color: #7cc0ff;
+  --bs-btn-border-color: #4a9eff;
+  --bs-btn-hover-color: #0b1220;
+  --bs-btn-hover-bg: #7cc0ff;
+  --bs-btn-hover-border-color: #7cc0ff;
+  --bs-btn-active-color: #0b1220;
+  --bs-btn-active-bg: #7cc0ff;
+  --bs-btn-active-border-color: #7cc0ff;
+  --bs-btn-disabled-color: #7cc0ff;
+  --bs-btn-disabled-border-color: #4a9eff;
+}
+
 /* 深色卡片邊框與分隔線清晰化 */
 
 .modal-content.bg-dark .border-secondary,

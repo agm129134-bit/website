@@ -313,6 +313,11 @@
     input.value = "";
     render("");
     bootstrap.Modal.getOrCreateInstance(modal).show();
+    // 疊在其他視窗（例如漫畫閱覽器 z-index 1065）上面時，遮罩也要跟著蓋過去
+    setTimeout(() => {
+      const bds = document.querySelectorAll(".modal-backdrop");
+      if (bds.length) bds[bds.length - 1].style.zIndex = "1082";
+    }, 0);
   }
 
   function close() {
