@@ -977,7 +977,7 @@
     content.appendChild(body);
 
     const footer = el("div", "modal-footer justify-content-between");
-    const leftInfo = el("small", "text-muted", "上限：20 個資料夾、100 筆訂閱、100 則站內通知");
+    const leftInfo = el("small", "text-muted", "上限：資料夾不限、100 筆訂閱、100 則站內通知");
     const rightBtns = el("div", "d-flex gap-2");
     const checkAllBtn = el("button", "btn btn-sm btn-outline-primary");
     checkAllBtn.id = "subModalCheckAllBtn";
@@ -1031,7 +1031,7 @@
     // 左欄：資料夾清單
     const sidebar = el("div", "subscriptions-sidebar");
     const sbHead = el("div", "d-flex align-items-center justify-content-between mb-2");
-    sbHead.appendChild(el("span", "fw-semibold small", `資料夾（${state.folders.length}/20）`));
+    sbHead.appendChild(el("span", "fw-semibold small", `資料夾（${state.folders.length}）`));
     const addFldBtn = el("button", "btn btn-sm arrivals-btn");
     addFldBtn.type = "button";
     addFldBtn.appendChild(el("i", "bi bi-folder-plus me-1"));

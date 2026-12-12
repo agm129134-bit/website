@@ -146,7 +146,7 @@
 | `bookshelf.db` | 書架 | `user`、`manga[]`、`novel[]`、`mangaHistory[]`（最多 20 筆）、`animeHistory[]` |
 | `music.db` | 音樂庫 | `user`、`tracks[]`（`id`、`title`、`artist`、`cover`、`src`、`duration` 秒） |
 | `games.db` | 遊戲專區 | `type: 'default' | 'user'`、`user`、卡片欄位（`title`、`url`、`badge`、`tags`、`desc`、`openInNewTab`） |
-| `subscriptions.db` | 訂閱資料夾 | `user`（唯一）、`folders[]`（上限 20）、`items[]`（上限 100；支援 `website`／`anime`／`manga`／`novel`、檢查週期 60–10080 分鐘與最新基線）、`lastManualCheckAt`、`updatedAt` |
+| `subscriptions.db` | 訂閱資料夾 | `user`（唯一）、`folders[]`（不限數量，保護上限 1000）、`items[]`（上限 100；支援 `website`／`anime`／`manga`／`novel`、檢查週期 60–10080 分鐘與最新基線）、`lastManualCheckAt`、`updatedAt` |
 | `notifications.db` | 站內通知 | `user`（唯一）、`items[]`（上限 100 筆，超過自動淘汰最舊，依 `subId+itemKey` 去重）、`updatedAt` |
 | `push.db` | Web Push 裝置訂閱（階段 4） | `user`（唯一）、`hideContent`（鎖定畫面隱藏內容）、`devices[]`（上限 10 台，超過移除最久沒送達的：`id`（`pd_…`）、`endpoint`（必須在白名單）、`keys{p256dh,auth}`、`label`、`createdAt`、`lastSuccessAt`、`failCount`）、`updatedAt`；同一 endpoint 換帳號登記時從舊帳號移除；綁定裝置所以**不進完整帳號備份**；刪帳號一併刪除。VAPID 金鑰另存 `data/vapid.json`（環境變數優先） |
 | `packs.db` | 內容包（階段 3A） | `type: 'pack'`：`id`（`pk_…`；系統包 `sys_…`）、`owner`（帳號或 `system`）、`name` 1–60、`description` 0–300、`visibility`（`private`｜`public`）、`system`、`items[]`（上限 200；`kind: link｜anime｜manga｜novel`、`title`、`url`、`source`、`sourceId`、`cover`）、`shareCode`（只有公開時存在，24 字元）、`origin`（匯入時記 `{ name, importedAt }`，不記對方帳號）、`version`（每次儲存 +1）；`type: 'prefs'`：`owner`、`enabledSystem[]`（使用者開啟的預設包，預設全關）。每帳號最多 50 個包；索引 `id` 唯一、`owner`、`shareCode` 唯一＋sparse |
@@ -341,7 +341,7 @@
 ### 6.16 訂閱資料夾、通知鈴鐺與「新書到館」時間軸（階段 2，`js/notifications.js`）
 - **通知鈴鐺**（主頁與 ACG 頁導覽列共用，`#notifBellBtn`、`#notifUnreadBadge`）：登入者於載入、SPA 換頁與前景每 5 分鐘輪詢 `/api/notifications/unread-count`（切回前景超過 60 秒補查）；點開顯示最新 10 筆、快速「全部已讀」、「立即檢查」、以及「管理訂閱資料夾」與「新書到館時間軸」入口；訪客顯示登入提示且不呼叫 API。
 - **首頁「新書到館」時間軸**（`data-section-id="arrivals"`，納入 `appearance.js` 可拖曳排序與隱藏，預設在繼續閱讀後、書籤清單前；≥1200px 書架版面放右邊兩欄）：混合顯示網站更新、動畫新一集、漫畫／小說新章節，附來源圖示、依類型篩選（全部／網站／動畫／漫畫／小說）、單筆／全部標為已讀與移除；訪客隱藏空殼。
-- **訂閱資料夾管理視窗**（Bootstrap Modal，可從鈴鐺、時間軸、個人選單或 `Ctrl+K` 開啟）：管理資料夾（上限 20）與 4 種類型訂閱（上限 100，漫畫／小說支援從現有書架快速帶入）；完整帳號備份／還原一併納入訂閱資料夾（舊備份沒有此欄不報錯）。
+- **訂閱資料夾管理視窗**（Bootstrap Modal，可從鈴鐺、時間軸、個人選單或 `Ctrl+K` 開啟）：管理資料夾（不限數量，保護上限 1000）與 4 種類型訂閱（上限 100，漫畫／小說支援從現有書架快速帶入）；完整帳號備份／還原一併納入訂閱資料夾（舊備份沒有此欄不報錯）。
 - **檢查引擎細節**（`api/subscriptions-checker.js`）：第一次檢查只建基線不發通知，之後單次最多 5 筆；同網域間隔 ≥1.5 秒；漫畫作品 ID 沿用 `api/manga.js` 慣例（包子 `baozi_<代號>`、拷貝 `copy_<path_word>`，存檔時去掉前綴、檢查時依來源補回）；Bangumi 超過 100 集的長篇會再抓最後一頁取最新集；編輯訂閱換了追蹤目標（類型、網址、來源、作品 ID）時清空基線與 Feed 網址重新建立。
 - **存檔不互相覆蓋**：手動「全部檢查」與背景排程可能跑很久，存檔時重新讀最新文件，只把檢查結果欄位寫回「檢查期間沒被改過（`updatedAt` 相同）」的項目；全部檢查會先存冷卻時間再開始，避免連按兩次同時通過冷卻。
 - **前端登入 token**：`js/app.js` 的 `AUTH_PREFIXES` 包含 `/api/subscriptions`、`/api/notifications`（階段 3A 起另加 `/api/packs`、階段 3B 另加 `/api/ai`），完整備份／還原用一般 `fetch` 也會自動帶 `X-WL-Token`。

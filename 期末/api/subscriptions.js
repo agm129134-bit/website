@@ -25,7 +25,8 @@ const { assertUrlShape, readJsonBody, UnsafeUrlError } = require('./safe-fetch')
 const { checkSubscription, cleanText } = require('./subscriptions-checker');
 const { sendArrivalPush } = require('./push');
 
-const MAX_FOLDERS = 20;
+// 資料夾不限數量（2026-12-12 使用者要求）；1000 只是防止異常請求塞爆資料庫的保護上限
+const MAX_FOLDERS = 1000;
 const MAX_SUBSCRIPTIONS = 100;
 const MAX_NOTIFICATIONS = 100;
 const MIN_INTERVAL_MIN = 60;
