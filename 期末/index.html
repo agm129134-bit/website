@@ -49,6 +49,15 @@
         if (!user) {
           window.location.replace("login.html");
         }
+        // Chrome 在網址列打字時可能先在背景「預先載入」(prerender) 這頁，那時用的是暫時的分頁資料；
+        // 真正打開時會換回這個分頁原本的那份（新分頁是空的），登入者就不見了 → 鈴鐺說要登入、推播被取消。
+        // 換回的當下把剛剛還原的登入者補回去。
+        if (user && document.prerendering) {
+          const keep = user;
+          document.addEventListener("prerenderingchange", function () {
+            try { if (!sessionStorage.getItem("currentUser")) sessionStorage.setItem("currentUser", keep); } catch (e) {}
+          }, { once: true });
+        }
       })();
     </script>
     <!-- 【外觀初始化】渲染前就設好色系(data-palette)與深淺色(data-bs-theme)，避免先閃一下預設樣式。
