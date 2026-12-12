@@ -1181,6 +1181,92 @@
     if (window.WebPush && typeof window.WebPush.mountSettings === "function") {
       window.WebPush.mountSettings(body);
     }
+    mountUpstreamSetting(body);
+  }
+
+  // ---------- 站長設定：接收官方公告（GET／POST /api/announcements/upstream，只有站長看得到） ----------
+  // 自架站預設每小時讀官方公告；站長不想收可以直接在這裡關，不用去改 .env。視窗重畫時區塊搬回去、不重抓。
+  let upstreamSection = null;
+  let upstreamLoadedAt = 0;
+  async function mountUpstreamSetting(container) {
+    if (!container || !isLoggedIn()) return;
+    if (upstreamSection) container.appendChild(upstreamSection);
+    if (Date.now() - upstreamLoadedAt < 15000) return;
+    upstreamLoadedAt = Date.now();
+    let data = null;
+    try {
+      const res = await fetch("/api/announcements/upstream", { headers: authHeaders() });
+      data = await res.json();
+    } catch (e) {
+      return;
+    }
+    if (!data || !data.ok || !data.isOwner) {
+      if (upstreamSection) upstreamSection.remove();
+      upstreamSection = null;
+      return;
+    }
+    if (!upstreamSection) {
+      upstreamSection = el("section", "push-settings mt-3");
+      upstreamSection.setAttribute("aria-labelledby", "upstreamNoticeTitle");
+    }
+    renderUpstreamSetting(upstreamSection, data);
+    if (!upstreamSection.isConnected) container.appendChild(upstreamSection);
+  }
+
+  function renderUpstreamSetting(section, data) {
+    section.textContent = "";
+    const head = el("div", "push-settings-head");
+    const h = el("h6", "fw-semibold mb-0");
+    h.id = "upstreamNoticeTitle";
+    h.appendChild(el("i", "bi bi-megaphone me-2"));
+    h.appendChild(document.createTextNode("站長設定：官方公告"));
+    head.appendChild(h);
+    head.appendChild(el("span", "badge rounded-pill text-bg-secondary", "只有站長看得到"));
+    section.appendChild(head);
+    section.appendChild(el("p", "small text-muted mb-2",
+      "開啟時，本站每小時讀一次官方公告（新功能、修正、需要更新等），顯示在通知鈴鐺「站務」，新的一則會推播給本站有開推播的人。"));
+    const sw = el("div", "form-check form-switch push-hide-switch");
+    const input = el("input", "form-check-input");
+    input.type = "checkbox";
+    input.id = "upstreamNoticeSwitch";
+    input.setAttribute("role", "switch");
+    input.checked = !!data.enabled;
+    input.disabled = !!data.envForcedOff;
+    const label = el("label", "form-check-label small", "接收官方公告");
+    label.htmlFor = input.id;
+    sw.appendChild(input);
+    sw.appendChild(label);
+    section.appendChild(sw);
+    if (data.envForcedOff) {
+      section.appendChild(el("p", "small text-warning mb-0 mt-1", "已在 .env 用 UPSTREAM_ANNOUNCEMENTS_URL=off 關閉；要在這裡控制，請移除那一行並重啟伺服器。"));
+      return;
+    }
+    input.addEventListener("change", async () => {
+      input.disabled = true;
+      const want = input.checked;
+      let ok = false;
+      let msg = "";
+      try {
+        const res = await fetch("/api/announcements/upstream", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ enabled: want }),
+        });
+        const d = await res.json().catch(() => ({}));
+        ok = res.ok && d.ok;
+        msg = d.error || "";
+      } catch (e) {
+        msg = e.message;
+      }
+      input.disabled = false;
+      if (!ok) {
+        input.checked = !want;
+        toast(`儲存失敗：${msg || "請稍後再試"}`, "bi-exclamation-triangle text-warning");
+        return;
+      }
+      toast(want ? "已開啟官方公告（舊公告不會補推播）" : "已關閉官方公告", "bi-check-circle-fill text-success");
+      loadAnnouncements().catch(() => {}); // 公告清單跟著變：重新讀一次
+    });
   }
 
   function buildSubForm() {

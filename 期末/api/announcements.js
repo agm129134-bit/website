@@ -8,11 +8,15 @@
 //  4. 上游公告：別人自架的站也收得到原作者的公告。每小時讀一次上游 announcements.json（預設是官方部署倉庫，
 //     環境變數 UPSTREAM_ANNOUNCEMENTS_URL 可改成別的 https 網址，填 off 關閉），與本機檔案依 id 合併（本機優先），
 //     讀到新的一則就照第 3 點推播。上游內容只當純文字顯示，讀取失敗就沿用上次的結果。
+//  5. 站長在網頁上也能開關上游公告（GET／POST /api/announcements/upstream，只限 OWNER_USER），
+//     設定存在 data/site-settings.json；.env 填 off 時一律關閉，網頁上只顯示「已由 .env 關閉」。
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { sendAnnouncementPush } = require('./push');
-const { safeFetchText } = require('./safe-fetch');
+const { safeFetchText, readJsonBody } = require('./safe-fetch');
+const { getSessionUser } = require('./auth');
+const { getOwnerUser } = require('./owner');
 
 const ANNOUNCEMENTS_FILE = path.join(__dirname, '..', 'announcements.json');
 const PUSHED_FILE = path.join(__dirname, '..', 'data', 'announcements-pushed.json');
@@ -35,6 +39,23 @@ if (process.env.UPSTREAM_ANNOUNCEMENTS_URL && !UPSTREAM_URL && !/^(off|0|false|n
     console.warn('⚠️  [站務公告] UPSTREAM_ANNOUNCEMENTS_URL 必須是 https 網址，已停用上游公告。');
 }
 let upstreamItems = [];
+
+// 站長在網頁上的開關（data/site-settings.json 的 upstreamAnnouncements；沒有檔案＝開啟）
+const SETTINGS_FILE = path.join(__dirname, '..', 'data', 'site-settings.json');
+function readSiteSettings() {
+    try { const o = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; }
+}
+function writeSiteSettings(patch) {
+    const next = { ...readSiteSettings(), ...patch, updatedAt: new Date().toISOString() };
+    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+    const tmp = SETTINGS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
+    fs.renameSync(tmp, SETTINGS_FILE);
+}
+const ENV_FORCED_OFF = !UPSTREAM_URL;
+function upstreamEnabled() {
+    return !!UPSTREAM_URL && readSiteSettings().upstreamAnnouncements !== false;
+}
 
 function todayDateStr() {
     const d = new Date();
@@ -105,7 +126,7 @@ function normalizeList(parsed) {
 
 // 讀上游公告；失敗就保留上次的結果（不會因為 GitHub 一時連不上就把公告清掉）
 async function refreshUpstream() {
-    if (!UPSTREAM_URL) return false;
+    if (!upstreamEnabled()) return false;
     try {
         const res = await safeFetchText(UPSTREAM_URL, { timeoutMs: 8000, maxBytes: UPSTREAM_MAX_BYTES, maxRedirects: 2, headers: { Accept: 'application/json' } });
         if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
@@ -125,7 +146,8 @@ function getAnnouncements() {
     const noticeEntry = buildSiteNoticeEntry();
     // 本機檔案與上游依 id 合併（同 id 以本機為準），再依日期新到舊
     const seen = new Set(cachedFileAnnouncements.map((a) => a.id));
-    const merged = cachedFileAnnouncements.concat(upstreamItems.filter((a) => !seen.has(a.id)))
+    const extra = upstreamEnabled() ? upstreamItems.filter((a) => !seen.has(a.id)) : [];
+    const merged = cachedFileAnnouncements.concat(extra)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const list = noticeEntry ? [noticeEntry, ...merged] : merged;
     return list.slice(0, MAX_ITEMS);
@@ -134,8 +156,47 @@ function getAnnouncements() {
 // ==========================================
 // HTTP 路由：GET /api/announcements（公開、免登入）
 // ==========================================
-function handleAnnouncementsRoute(req, res) {
+function sendJson(res, status, obj) {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+}
+
+// 把目前所有公告記成「已推」但不送出（站長重新開啟上游時用，避免一開就收到一堆舊公告）
+function markAllPushedSilently() {
+    try {
+        let ids = [];
+        try { const p = JSON.parse(fs.readFileSync(PUSHED_FILE, 'utf8')); if (Array.isArray(p)) ids = p; } catch (_) {}
+        savePushedIds(ids.concat(getAnnouncements().map((x) => x.id)));
+    } catch (e) {
+        console.warn('⚠️  [站務公告] 寫入 data/announcements-pushed.json 失敗：', e.message);
+    }
+}
+
+// GET／POST /api/announcements/upstream：站長開關上游公告。
+// 不回 401（前端帶了 token 卻收到 401 會被當成登入失效踢回登入頁）：沒登入或非站長 GET 回 isOwner:false、POST 回 403。
+async function handleUpstreamSettings(req, res) {
+    const owner = getOwnerUser();
+    const user = owner ? String(await getSessionUser(req) || '').toLowerCase() : '';
+    const isOwner = !!owner && user === owner;
+    const info = () => ({ ok: true, isOwner, enabled: upstreamEnabled(), envForcedOff: ENV_FORCED_OFF, url: isOwner ? UPSTREAM_URL : '' });
+    if (req.method === 'GET') return sendJson(res, 200, info());
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: '僅支援 GET 與 POST' });
+    if (!isOwner) return sendJson(res, 403, { ok: false, error: '只有站長可以變更這個設定' });
+    if (ENV_FORCED_OFF) return sendJson(res, 409, { ok: false, error: '已在 .env 用 UPSTREAM_ANNOUNCEMENTS_URL=off 關閉，請先移除那一行並重啟' });
+    let body;
+    try { body = await readJsonBody(req, 1024); } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+    const enabled = body && body.enabled === true;
+    try { writeSiteSettings({ upstreamAnnouncements: enabled }); } catch (e) { return sendJson(res, 500, { ok: false, error: `儲存失敗：${e.message}` }); }
+    if (enabled) {
+        await refreshUpstream();
+        markAllPushedSilently();
+    }
+    return sendJson(res, 200, info());
+}
+
+async function handleAnnouncementsRoute(req, res) {
     const pathname = req.url.split('?')[0];
+    if (pathname === '/api/announcements/upstream') return handleUpstreamSettings(req, res);
     if (pathname !== '/api/announcements') {
         res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ ok: false, error: '找不到該 API 端點' }));
@@ -215,6 +276,7 @@ function scheduleAnnouncementPush() {
     // 先讀一次上游再推播：首次啟動時上游的舊公告也會一起記成「已推」，不會一裝好就收到一堆舊推播
     setTimeout(() => { refreshUpstream().finally(run); }, PUSH_DELAY_MS);
     if (UPSTREAM_URL) {
+        // 每小時讀一次（站長在網頁關掉時 refreshUpstream 直接跳過）
         const timer = setInterval(() => { refreshUpstream().then((ok) => { if (ok) run(); }); }, UPSTREAM_INTERVAL_MS);
         if (timer.unref) timer.unref();
     }
