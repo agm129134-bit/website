@@ -1505,6 +1505,8 @@ function getFilteredAndSortedBookmarks() {
   // 中文標題排序用 localeCompare("zh-Hant") 才會依注音/筆畫習慣排。
   switch (state.sortMode) {
     case "pinned":
+      // 置頂優先：先依建立時間新到舊，再把置頂移到最前面（穩定排序，兩組內都維持新到舊）
+      result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       result.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
       break;
 
@@ -1529,8 +1531,7 @@ function getFilteredAndSortedBookmarks() {
       result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       break;
   }
-  // 置頂的卡片在任何排序下都排最前面（Array.sort 是穩定排序，置頂群組內仍維持上面的排序）
-  result.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+  // 只有「置頂優先」才把置頂排最前面；其他排序（含最新收藏）照排序條件走，置頂不插隊
 
   return result;
 }
@@ -1850,7 +1851,7 @@ function renderShelf(container, items, skipAnimation) {
     html += `<div class="shelf-group" role="group" aria-label="${escapeHtml(meta.label)}，${list.length} 冊"><div class="shelf-lead"><div class="shelf-divider" data-cat="${cat}" aria-hidden="true"><span class="shelf-divider-code">${SHELF_CALL_NUMBERS[cat]}</span><span class="shelf-divider-name">${escapeHtml(meta.label)}</span><span class="shelf-divider-count">${list.length}</span></div>${renderShelfBook(list[0], rovingId)}</div>`;
     list.slice(1).forEach((it, i) => {
       // 第 27 項：置頂的書排最前面，和一般的書之間放一個書擋，看得出是兩組
-      if (list[i].pinned && !it.pinned) html += '<span class="shelf-pin-sep" role="separator" aria-label="以上為置頂" title="以上為置頂"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i></span>';
+      if (state.sortMode === "pinned" && list[i].pinned && !it.pinned) html += '<span class="shelf-pin-sep" role="separator" aria-label="以上為置頂" title="以上為置頂"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i></span>';
       html += renderShelfBook(it, rovingId);
     });
     html += "</div>";
@@ -2311,8 +2312,8 @@ function renderBookmarks(skipAnimation = false) {
     : "col-12 col-md-6 col-xl-4 bookmark-col";
 
   items.forEach((item, idx) => {
-    // 第 27 項：置頂和一般書籤之間加一條分隔（置頂在任何排序下都排最前面）
-    if (idx > 0 && items[idx - 1].pinned && !item.pinned) {
+    // 第 27 項：置頂和一般書籤之間加一條分隔（只在「置頂優先」排序時置頂才排最前面）
+    if (state.sortMode === "pinned" && idx > 0 && items[idx - 1].pinned && !item.pinned) {
       const sep = document.createElement("div");
       sep.className = "col-12 bookmark-pin-sep";
       sep.setAttribute("role", "separator");
