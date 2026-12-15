@@ -4,7 +4,7 @@
 
 // @namespace    http://tampermonkey.net/
 
-// @version      1.13.0
+// @version      1.14.0
 
 // @description  完美相容 YouTube、Bangumi、動漫劇院全域影片/彈幕雙向秒級同步橋樑 (解決跨域 iframe 暫停/跳轉割裂)、自由拖曳移動位置、開關懸浮球與 Alt + B 快捷鍵收藏！Alt + N 開啟快捷記事本 (可附畫面截圖) 一鍵存進圖書館。
 
@@ -445,6 +445,29 @@
         const targets = wlTargets();
         const last = GM_getValue("wl_last_target", "");
         return targets.includes(last) ? last : (targets[0] || "");
+    }
+
+    // 把「存到」下拉選單重新填一次（開視窗、移除某一台之後都會呼叫）
+    function wlFillTargetSelect(sel) {
+        if (!sel) return;
+        const targets = wlTargets();
+        sel.replaceChildren();
+        if (!targets.length) {
+            const o = document.createElement("option");
+            o.value = "";
+            o.textContent = "（還沒有登入過任何 Web Library 網站）";
+            sel.appendChild(o);
+        } else {
+            targets.forEach((u) => {
+                const o = document.createElement("option");
+                o.value = u;
+                o.textContent = wlTargetLabel(u);
+                sel.appendChild(o);
+            });
+            sel.value = wlPreferredTarget();
+        }
+        const rm = document.getElementById("wl-target-remove");
+        if (rm) rm.disabled = !targets.length;
     }
 
     // 在 Web Library 網站本身執行時：讀出目前登入者的 token 並記下來
@@ -1658,7 +1681,30 @@
         targetSelect.id = "wl-input-target";
         targetSelect.style.cssText = "width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; background: #ffffff !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; margin-bottom: 16px;";
         targetSelect.addEventListener("change", () => { if (targetSelect.value) GM_setValue("wl_last_target", targetSelect.value); });
-        body.appendChild(targetSelect);
+        // 1.14.0：選單旁的「移除」——把用不到的站（例如測試用的 8091）從清單拿掉，只是忘掉腳本記的登入憑證，
+        // 不會動到那台伺服器上的帳號；之後再到那個站登入一次又會自動出現
+        targetSelect.style.marginBottom = "0";
+        targetSelect.style.flex = "1";
+        targetSelect.style.minWidth = "0";
+        const targetRow = document.createElement("div");
+        targetRow.style.cssText = "display: flex; gap: 6px; align-items: center; margin-bottom: 16px;";
+        const targetRemove = document.createElement("button");
+        targetRemove.type = "button";
+        targetRemove.id = "wl-target-remove";
+        targetRemove.textContent = "移除";
+        targetRemove.title = "從清單移除這個位置（不會刪除那邊的帳號，再登入一次會回來）";
+        targetRemove.style.cssText = "flex: none; padding: 6px 10px; border: 1px solid #fca5a5; border-radius: 6px; font-size: 12px; background: #fff1f2 !important; color: #b91c1c !important; -webkit-text-fill-color: #b91c1c !important; cursor: pointer;";
+        targetRemove.addEventListener("click", () => {
+            const u = targetSelect.value;
+            if (!u) return;
+            if (!confirm(`從「存到」清單移除「${wlTargetLabel(u)}」？\n（不會刪除那邊的帳號，之後在那個網站登入一次就會再出現）`)) return;
+            wlForgetToken(u);
+            if (GM_getValue("wl_last_target", "") === u) GM_setValue("wl_last_target", "");
+            wlFillTargetSelect(targetSelect);
+        });
+        targetRow.appendChild(targetSelect);
+        targetRow.appendChild(targetRemove);
+        body.appendChild(targetRow);
 
         // 底部按鈕
 
@@ -1880,25 +1926,7 @@
             const meta = detectPageMetadata();
 
             // 1.12.0：填入「存到」選項（有登入過的站），預設上次選的
-            const sel = document.getElementById("wl-input-target");
-            if (sel) {
-                const targets = wlTargets();
-                sel.replaceChildren();
-                if (!targets.length) {
-                    const o = document.createElement("option");
-                    o.value = "";
-                    o.textContent = "（還沒有登入過任何 Web Library 網站）";
-                    sel.appendChild(o);
-                } else {
-                    targets.forEach((u) => {
-                        const o = document.createElement("option");
-                        o.value = u;
-                        o.textContent = wlTargetLabel(u);
-                        sel.appendChild(o);
-                    });
-                    sel.value = wlPreferredTarget();
-                }
-            }
+            wlFillTargetSelect(document.getElementById("wl-input-target"));
 
             document.getElementById("wl-input-title").value = meta.title;
 
