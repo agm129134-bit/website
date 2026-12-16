@@ -50,7 +50,7 @@ const itemCheckCooldown = new Map();
 function sendJson(res, statusCode, payload) {
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store'
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
     });
     res.end(JSON.stringify(payload));
 }

@@ -157,7 +157,7 @@ function getAnnouncements() {
 // HTTP 路由：GET /api/announcements（公開、免登入）
 // ==========================================
 function sendJson(res, status, obj) {
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate' });
     res.end(JSON.stringify(obj));
 }
 
@@ -205,7 +205,7 @@ async function handleAnnouncementsRoute(req, res) {
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
     }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate' });
     return res.end(JSON.stringify({ ok: true, items: getAnnouncements() }));
 }
 

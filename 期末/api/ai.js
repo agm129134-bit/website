@@ -570,7 +570,7 @@ async function buildInput(bookmark) {
 // ==========================================
 function sendJson(res, status, payload, extra = {}) {
     if (res.writableEnded) return;
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...extra });
     res.end(JSON.stringify(payload));
 }
 

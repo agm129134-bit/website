@@ -81,7 +81,7 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
     if (res.writableEnded) return;
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
         ...extraHeaders
     });
     res.end(JSON.stringify(payload));
@@ -884,7 +884,7 @@ async function handlePacksRoute(req, res) {
 
             res.writeHead(200, {
                 'Content-Type': 'text/plain; charset=utf-8',
-                'Cache-Control': 'no-store'
+                'Cache-Control': 'no-cache, no-store, must-revalidate'
             });
             return res.end(fileText);
         }

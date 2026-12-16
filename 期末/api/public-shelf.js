@@ -28,7 +28,7 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
     if (res.writableEnded) return;
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
         'X-Robots-Tag': 'noindex, nofollow',
         ...extraHeaders
     });

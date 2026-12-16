@@ -107,7 +107,7 @@ const SITE_NOTICE = String(process.env.SITE_NOTICE || '').trim().slice(0, 300);
 
 // GET /api/site-info：免登入，回傳前端需要的站台資訊（公開網址、有沒有站長、倉庫網址、展示站清空提醒、站務通知；不回站長帳號名稱）
 async function handlePublicUrlSetting(req, res) {
-    const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+    const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate' }); res.end(JSON.stringify(obj)); };
     const owner = require('./api/owner').getOwnerUser();
     const user = owner ? String(await require('./api/auth').getSessionUser(req) || '').toLowerCase() : '';
     const isOwner = !!owner && user === owner;
@@ -133,7 +133,7 @@ function handleSiteInfoRoute(req, res) {
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'GET' });
         return res.end(JSON.stringify({ ok: false, error: '僅支援 GET' }));
     }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate' });
     return res.end(JSON.stringify({
         ok: true,
         publicBaseUrl: currentPublicBaseUrl(),
@@ -157,14 +157,14 @@ function handleHealthRoute(req, res) {
         res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
             'Content-Length': Buffer.byteLength(payload),
-            'Cache-Control': 'no-store'
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
         });
         return res.end();
     }
     if (req.method === 'GET') {
         res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store'
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
         });
         return res.end(payload);
     }
