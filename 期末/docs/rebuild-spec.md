@@ -397,7 +397,7 @@
 4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js`、`rules-catalog.js` 與 `subscriptions-checker.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 與 `/api/subscriptions/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
 5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
 6. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
-7. 安全標頭與 CSP：`server.js` 統一設定，細節見 **7.1**；嚴格版 CSP 的程式寫法規則見 **7.2**；ZAP 掃描流程與結果見 **7.3**。
+7. 安全標頭與 CSP：`server.js` 統一設定，細節見 **7.1**；嚴格版 CSP 的程式寫法規則見 **7.2**；ZAP 掃描流程與結果見 **7.3**；各項警示的判斷方式（SQL 注入、CSP 萬用字元、資訊類）見 **7.4**。
 
 8. 404 頁面跳脫網址（防反射型 XSS）。
 9. 靜態檔白名單（見第 5 節）。
@@ -441,7 +441,7 @@ manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; fra
 | `object-src` | `'none'` | 禁止 `<object>`／`<embed>`（Flash 等外掛） |
 | `base-uri`／`form-action`／`frame-ancestors` | `'self'` | 防止被注入 `<base>` 改掉所有相對網址、表單被改送到外站、被別的網站嵌入 |
 
-`img/media/connect/frame-src` 的 `*` 會讓 ZAP 報「CSP: Wildcard Directive」（中）。這是功能取捨，要消除只能（a）封面圖全部改走伺服器代理（增加流量、要做 SSRF 防護）、（b）拿掉「站內嵌入任意網站」只留 YouTube／Bilibili。目前**刻意保留**。
+`img/media/connect/frame-src` 的 `*` 會讓 ZAP 報「CSP: Wildcard Directive」（中）。這是功能取捨，目前**刻意保留**；為什麼要用 `*`、實際風險、要消除的代價，見 **7.4 (2)**。
 
 ### 7.2 嚴格版 CSP 的寫法規則（2026-12-16 起，規格 `docs/csp-strict-spec.md`）
 
@@ -494,7 +494,7 @@ CSP 拿掉 `unsafe-inline`、`unsafe-eval` 之後，以下寫法**全部不能�
 
 | 警示 | 風險 | 一開始 | 最終 | 處理 |
 |---|---|---|---|---|
-| SQL 注入（`POST /api/bookmarks`） | 高 | 有（主動掃描） | 消失 | **誤報**：NeDB 沒有 SQL；回應裡每次不同的 `savedAt` 讓 ZAP 的布林比對誤判。已從儲存收藏／書櫃／音樂的回應拿掉 `savedAt` |
+| SQL 注入（`POST /api/bookmarks`） | 高 | 有（主動掃描） | 消失 | **誤報**：NeDB 沒有 SQL；回應裡每次不同的 `savedAt` 讓 ZAP 的布林比對誤判。已從儲存收藏／書櫃／音樂的回應拿掉 `savedAt`（詳見 7.4 (1)） |
 | 沒設 CSP | 中 | 有 | 消失 | 先上寬鬆版，再改嚴格版（7.1、7.2） |
 | CSP: script-src unsafe-inline／unsafe-eval、style-src unsafe-inline | 中 | （寬鬆版時出現） | 消失 | 嚴格版 CSP |
 | 跨網域設定（CORS `*`） | 中 | 有 | 消失 | 拿掉所有 CORS 標頭 |
@@ -510,6 +510,68 @@ CSP 拿掉 `unsafe-inline`、`unsafe-eval` 之後，以下寫法**全部不能�
 - ZAP 桌面版會把同一個 Session 的結果**累積**起來。改版後重掃前先「檔案 → New Session」，否則報告會混進改版前的舊警示（看報告裡回應的 `Date` 標頭就能分辨）。
 - AJAX Spider 預設用 Firefox，這台電腦沒裝 Firefox，要選 **Chrome Headless**。
 - 好幾個 ZAP 同時跑（每個都開無頭瀏覽器）會把記憶體吃光，容器被系統砍掉（OOMKilled）；一次只跑一個。AJAX Spider 設了上限仍可能超時（8095 抓到 1,786 個網址、跑了 51 分鐘）。
+
+### 7.4 ZAP 警示怎麼看（判斷方式與本站的結論）
+
+#### (1) SQL 注入：ZAP 怎麼判斷、為什麼本站是誤報
+
+ZAP 的「SQL Injection」規則（主動掃描）會把每個參數換成攻擊字串，看回應有沒有「被 SQL 影響」的跡象。常見的四種偵測方式：
+
+| 方式 | 送出的值（例） | 怎麼判斷有漏洞 |
+|---|---|---|
+| 錯誤訊息式 | `'`、`"`、`)` 等會讓 SQL 語法壞掉的字元 | 回應出現資料庫錯誤訊息（如 `SQL syntax`、`ORA-`、`SQLite error`） |
+| **布林式**（本站觸發的） | 原值 `n` → `n AND 1=1 -- ` → `n AND 1=2 -- ` | 「條件成立」的回應和原本一樣、「條件不成立」的回應和原本不一樣 → 推論這個值被拼進 SQL，而且條件真的影響了查詢結果。結尾的 `--` 是 SQL 註解，用來註解掉原本 SQL 的後半段 |
+| UNION 式 | `UNION SELECT ...` | 回應裡出現了別的資料表的內容 |
+| 時間式 | `SLEEP(5)`、`pg_sleep(5)` | 回應剛好慢了設定的秒數 |
+
+2026-12-16 本機測試站的主動掃描，只有**布林式**在 `POST /api/bookmarks` 的 `id`、`note`、`tags[0]` 三個參數報警（高風險、中可信度），其他方式都沒有。判定為**誤報**，理由：
+
+- **本站沒有 SQL**：資料庫是 NeDB（嵌入式 NoSQL），查詢寫成 JavaScript 物件（例如 `bookmarksDb.findOne({ user: safeUser })`），不會把使用者輸入拼成查詢字串，`AND 1=2 --` 沒有任何特殊意義。
+- **輸入只會被當成資料存起來**：整批儲存時每筆收藏先經 `sanitizeBookmarkItem()`（`api/bookmarks-import.js`），每個欄位都用 `String(...)` 轉成字串並截斷長度；`id` 還會刪掉英數字、底線、`-` 以外的字元；`note` 根本不是會儲存的欄位（直接丟掉）。
+- **讓 ZAP 誤判的是回應內容**：用 curl 重現，送 `n`、`n AND 1=1 -- `、`n AND 1=2 -- `、`n' AND '1'='2`、`n OR 1=1 -- ` 五種值，回應唯一的差別是 `savedAt`（儲存當下的時間，精確到毫秒，每次請求都不同）。回應「有變化」被 ZAP 當成「條件影響了結果」。ZAP 內部的比對細節（例如是否先去掉回應裡的注入字串、怎樣才算「一樣」）沒有逐行查證，但根因確定是「回應含每次都變的值」。
+- **處理**：儲存收藏、書櫃、音樂的 API 回應拿掉 `savedAt`（前端與篡改猴都沒用到），重掃後這項警示消失。**原則：寫入型 API 的回應不要放每次都會變的值**（時間戳、亂數），否則掃描器的比對類規則容易誤報。
+
+本站真正要防的是 **NoSQL 注入**：攻擊者送的不是字串而是物件，例如 `{"username": {"$ne": null}}`，想讓查詢條件變成「任何值都符合」。本站的防法：
+
+- 查詢條件裡的帳號一律來自 token 解出來的登入者（`requireUser()` → `getSessionUser(req)`），不直接拿請求裡的值當查詢條件。
+- 寫入前用 `String(...)`、`parseInt`、白名單（例如 `publicOverride` 只收固定幾個值）把欄位整理成固定型別，物件會變成字串 `"[object Object]"`，不會被 NeDB 當成查詢運算子。
+- 新增 API 時照同樣做法：**查詢條件不要直接放 `req.body` 的值；要放就先轉成字串或檢查型別**。
+
+#### (2) CSP: Wildcard Directive：為什麼要用 `*`
+
+CSP 是伺服器在網頁載入前送出的**固定白名單**，事先就要列出允許的網域。但下面四類資源的來源是**使用者自己決定的**，事先不知道會是哪些網域：
+
+| 指令 | 管什麼 | 為什麼來源不固定 |
+|---|---|---|
+| `img-src` | 圖片 | 書籤封面可以是任何網站的圖（使用者貼網址、匯入書籤）；另有 Google favicon、Bangumi 動畫封面、Unsplash 預設圖 |
+| `media-src` | 影片／音訊 | 動畫來源是使用者從 KazumiRules 匯入的規則，影片放在哪個 CDN 由規則決定，規則更新網域就會變 |
+| `connect-src` | `fetch`、hls.js 的連線 | hls.js 直接向片源抓 m3u8 與影片片段，網域同樣跟著規則走；另有 Bangumi API |
+| `frame-src` | iframe | 閱覽檯「站內開啟」會把允許被嵌入的網站直接放進 iframe，收藏可以是任何網站 |
+
+如果改成寫死的網域清單，使用者加了清單外的網站，封面就破圖、影片播不出來、站內開啟一片空白。
+
+**實際風險很小**：真正危險的是能「執行程式」的來源，也就是 `script-src` 與 `style-src`，這兩個已經是 `'self'`。`img`／`media`／`connect`／`frame` 的 `*` 只是允許「載入」外部內容：圖片、影片不會執行程式；iframe 裡的外部網站跑在它自己的網域，讀不到本站的登入資料（token 在本站的 sessionStorage／localStorage）。ZAP 擔心的是「萬一已經被注入程式，可以把資料偷送到任何網域」，但注入的程式本來就會被 `script-src 'self'` 擋下。
+
+**要消除這項的選項與代價**（目前都沒做）：
+
+| 選項 | 做法 | 代價 | 建議 |
+|---|---|---|---|
+| 1 | 封面圖全部經伺服器代理（`/api/image-proxy?url=`），`img-src` 改 `'self' data: blob:` | 所有圖片流量經過 Render（免費方案頻寬與速度吃緊）；代理要套 `safe-fetch.js` 防 SSRF、限制大小與類型 | 可評估 |
+| 2 | 站內嵌入只留 YouTube／Bilibili，`frame-src` 寫死這幾個網域，其他網站改閱讀模式或開新分頁 | 失去「在閱覽檯直接看任意網站」的功能 | 最實際，若要降分先做這個 |
+| 3 | 影片片段也全部經伺服器代理，`media-src`／`connect-src` 改 `'self'` | 影片流量極大，Render 免費方案撐不住；延遲變高 | 不建議 |
+
+#### (3) 資訊類與低風險警示
+
+這些都**不是漏洞**，是 ZAP 的提醒或誤報：
+
+| 警示 | 風險 | ZAP 為什麼報 | 本站的情況與決定 |
+|---|---|---|---|
+| Information Disclosure - Suspicious Comments（可疑註解） | 資訊 | 在 HTML／JS 的註解裡搜尋 `USER`、`ADMIN`、`TODO`、`FIXME`、`DB`、`SELECT`、`FROM`、`WHERE`、`QUERY`、`DEBUG` 等字，認為可能洩漏內部資訊 | 最終報告觸發的是首頁 HTML 開頭的註解「驗證資料都是用 fetch 呼叫後端 API（`/api/user/login`、…）」，因為含 `user`。這些 API 路徑在前端 JS 與瀏覽器 Network 本來就看得到，註解描述的「密碼加鹽雜湊」也是安全做法，沒有金鑰、帳號或伺服器設定。Docker 版掃描另抓到 15～18 處 JS 程式註解，性質相同。**決定保留**：註解是這個專案的程式說明。**原則：註解裡永遠不要寫密碼、金鑰、內網位址、真實帳號** |
+| 現代網頁應用程式（Modern Web Application） | 資訊 | 頁面有很多 script 但幾乎沒有 `<a href>` 連結，判斷畫面由 JS 動態產生，提醒改用 AJAX Spider 才爬得完整 | 描述網站類型，不是缺陷，無法也不需要消除。掃描時已使用 AJAX Spider |
+| Authentication Request Identified（偵測到登入請求） | 資訊 | 認出 `POST /api/user/login` 是登入表單 | 只是告知，方便設定登入後掃描 |
+| User Agent Fuzzer | 資訊 | 換成舊瀏覽器、搜尋引擎爬蟲等 User-Agent 送請求，回應有差異就列出 | 沒有安全問題 |
+| Timestamp Disclosure - Unix（時間戳洩漏） | 低 | 找到看起來像 Unix 時間（10 位數、落在近年範圍）的數字 | **誤報**：`app.js` 的 Unsplash 圖片編號（`photo-1544716278…`）與 `hls.min.js` 的影片格式代碼（`avc1` 的數值 1635148593），不是時間 |
+| Private IP Disclosure（內網 IP） | 低 | 回應裡出現 `10.x`、`172.16-31.x`、`192.168.x` 這類位址 | 公開網址輸入框的範例已改成 `192.168.x.x`；8095 的 `/api/site-info` 回傳站長自己設定的分享網址（區網 IP），是給分享連結用的，能讀到的人本來就是用這個位址連進來的，刻意保留。把分享網址設成網域就不會報 |
 
 ---
 
