@@ -78,5 +78,5 @@
 1. ~~HSTS~~：已上（第五節）。
 2. ~~CSP~~：寬鬆版已上（第四節）；**嚴格版尚未排程**（約 400 個內嵌事件改 addEventListener、內嵌 script 抽檔、Vue 改預先編譯）。
 3. ~~刪除測試站~~：測試容器與 `zapnet` 網路都已刪除。要重掃時照第三節重建（同映像、新資料卷、只綁 127.0.0.1）。
-4. ZAP Docker 映像 `ghcr.io/zaproxy/zaproxy:stable` 暫留，確認沒問題後刪除。
+4. ~~ZAP Docker 映像~~：已刪除。要重掃時從官方下載頁列的 `ghcr.io/zaproxy/zaproxy:stable` 重新抓。
 5. ZAP 的 AJAX Spider 對 8095 掃到 1,786 個網址，雖設 5 分鐘上限仍跑了 51 分鐘；三個 ZAP 同時跑會記憶體不足（OOM），之後一次只跑一個。
