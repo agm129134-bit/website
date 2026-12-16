@@ -5510,16 +5510,8 @@ function openTheaterWithUrl(
 
       if (playerUrl && playerUrl.includes("bilibili")) {
         iframeWrapper.classList.add("is-bilibili");
-
-        iframeWrapper.classList.remove("is-pure-anime");
-      } else if (playerUrl && !playerUrl.includes("youtube")) {
-        iframeWrapper.classList.remove("is-bilibili");
-
-        iframeWrapper.classList.add("is-pure-anime");
       } else {
         iframeWrapper.classList.remove("is-bilibili");
-
-        iframeWrapper.classList.remove("is-pure-anime");
       }
     }
 
@@ -13009,16 +13001,8 @@ async function playKazumiRuleEpisode(playUrl, epTitle, source) {
 
           if (data.playerUrl && data.playerUrl.includes("bilibili")) {
             iframeWrapper.classList.add("is-bilibili");
-
-            iframeWrapper.classList.remove("is-pure-anime");
-          } else if (data.playerUrl && !data.playerUrl.includes("youtube")) {
-            iframeWrapper.classList.remove("is-bilibili");
-
-            iframeWrapper.classList.add("is-pure-anime");
           } else {
             iframeWrapper.classList.remove("is-bilibili");
-
-            iframeWrapper.classList.remove("is-pure-anime");
           }
         }
 
@@ -14909,7 +14893,7 @@ function ensureVueLoaded() {
           await loadScriptOnce("js/vendor/vue.runtime.global.prod.js");
         }
         if (!window.WL_VUE_RENDER) {
-          await loadScriptOnce("js/vue-templates.js?v=20261217_csp");
+          await loadScriptOnce("js/vue-templates.js?v=20261217_player");
         }
         return window.Vue;
       } catch (err) {

@@ -751,46 +751,21 @@ body {
   border: none !important;
 }
 
-/* 動漫外嵌播放器專屬純淨化：精準裁切頂部標題與底部第三方原生控制欄，只保留純淨影片本體 */
+/* 其他內嵌播放器 (YouTube / 動畫來源)：滿版不裁切。各家播放器的標題列／控制列高度不同（很多根本沒有），
+   統一裁切會切到影片本體，所以只有版面固定的 Bilibili 才裁。 */
 
-#kazumiIframeWrapper.is-pure-anime #kazumiIframePlayer {
-  width: 100% !important;
-  height: calc(100% + 108px) !important;
-  margin-top: -48px !important;
-  margin-bottom: -60px !important;
-  border: none !important;
-}
-
-#kazumiScreenContainer:fullscreen #kazumiIframeWrapper.is-pure-anime #kazumiIframePlayer,
-
-#kazumiScreenContainer:-webkit-full-screen #kazumiIframeWrapper.is-pure-anime #kazumiIframePlayer,
-
-#kazumiScreenContainer.is-fullscreen #kazumiIframeWrapper.is-pure-anime #kazumiIframePlayer {
-  width: 100vw !important;
-  height: calc(100vh + 108px) !important;
-  max-height: none !important;
-  margin-top: -48px !important;
-  margin-bottom: -60px !important;
-  position: absolute !important;
-  left: 0 !important;
-  right: 0 !important;
-  border: none !important;
-}
-
-/* 非純淨模式內嵌播放器 (YouTube / 通用源)：自適應滿版，不額外裁切畫面 */
-
-#kazumiIframeWrapper:not(.is-bilibili):not(.is-pure-anime) #kazumiIframePlayer {
+#kazumiIframeWrapper:not(.is-bilibili) #kazumiIframePlayer {
   width: 100% !important;
   height: 100% !important;
   margin: 0 !important;
   border: none !important;
 }
 
-#kazumiScreenContainer:fullscreen #kazumiIframeWrapper:not(.is-bilibili):not(.is-pure-anime) #kazumiIframePlayer,
+#kazumiScreenContainer:fullscreen #kazumiIframeWrapper:not(.is-bilibili) #kazumiIframePlayer,
 
-#kazumiScreenContainer:-webkit-full-screen #kazumiIframeWrapper:not(.is-bilibili):not(.is-pure-anime) #kazumiIframePlayer,
+#kazumiScreenContainer:-webkit-full-screen #kazumiIframeWrapper:not(.is-bilibili) #kazumiIframePlayer,
 
-#kazumiScreenContainer.is-fullscreen #kazumiIframeWrapper:not(.is-bilibili):not(.is-pure-anime) #kazumiIframePlayer {
+#kazumiScreenContainer.is-fullscreen #kazumiIframeWrapper:not(.is-bilibili) #kazumiIframePlayer {
   width: 100vw !important;
   height: 100vh !important;
   max-height: 100vh !important;
@@ -2031,8 +2006,12 @@ body.has-multi-modal .modal-backdrop:last-of-type {
 /* 劇院播放容器影廳黑邊比例微調：保留電影級黑邊氛圍，消除過度留白空隙 */
 
 #kazumiIframeWrapper {
-  height: 480px !important;
-  max-height: 500px !important;
+  /* 鋪滿整個播放區（桌機 640~820px、手機 16:9），讓第三方播放器自己等比縮放影片；
+     固定 480px 會讓影片在大播放區裡縮成一小塊 */
+  position: absolute !important;
+  inset: 0 !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 /* 小說閱讀器待命狀態：本機電子書拖曳上傳區 */

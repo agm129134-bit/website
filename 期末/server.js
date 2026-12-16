@@ -336,7 +336,7 @@ const server = http.createServer((req, res) => {
                 <head>
                     <meta charset="UTF-8">
                     <title>404 找不到檔案</title>
-                    <link rel="stylesheet" href="/css/error-page.css?v=20261217_csp">
+                    <link rel="stylesheet" href="/css/error-page.css?v=20261217_player">
                 </head>
                 <body class="wl-error-page">
                     <h2>404 找不到該頁面或資源</h2>

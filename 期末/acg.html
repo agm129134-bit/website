@@ -18,11 +18,11 @@
     <link rel="alternate icon" href="favicon.ico" />
     <link rel="shortcut icon" href="favicon.ico" />
     <!-- 嚴格版 CSP 共用事件分派器（必須為 <head> 第一支同步腳本） -->
-    <script src="js/csp-actions.js?v=20261217_csp"></script>
+    <script src="js/csp-actions.js?v=20261217_player"></script>
     <!-- 身分認證守衛：未登入者強制導向登入頁 -->
-    <script src="js/auth-guard.js?v=20261217_csp"></script>
+    <script src="js/auth-guard.js?v=20261217_player"></script>
     <!-- 【外觀初始化】渲染前就設好色系(data-palette)與深淺色(data-bs-theme) -->
-    <script src="js/appearance-init.js?v=20261217_csp"></script>
+    <script src="js/appearance-init.js?v=20261217_player"></script>
     <!-- 第三方資源：Bootstrap（版面與元件）、Bootstrap Icons（圖示）皆放在本地 css/vendor、js/vendor；字型用系統字型 -->
     <!-- Bootstrap 5.3 CSS -->
     <link href="css/vendor/bootstrap.min.css" rel="stylesheet">
@@ -30,15 +30,15 @@
     <link href="css/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <!-- 專案自己的全站樣式與 ACG 專屬樣式 -->
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="css/style.css?v=20261217_csp">
-    <link rel="stylesheet" href="css/three-3d.css?v=20261217_csp">
+    <link rel="stylesheet" href="css/style.css?v=20261217_player">
+    <link rel="stylesheet" href="css/three-3d.css?v=20261217_player">
     <!-- 階段 4：Web Push 通知權限介面樣式 -->
-    <link rel="stylesheet" href="css/push.css?v=20261217_csp" />
-    <link rel="stylesheet" href="css/phase3d.css?v=20261217_csp">
-    <link rel="stylesheet" href="css/reading-desk.css?v=20261217_csp">
-    <link rel="stylesheet" href="css/csp-migrated.css?v=20261217_csp">
+    <link rel="stylesheet" href="css/push.css?v=20261217_player" />
+    <link rel="stylesheet" href="css/phase3d.css?v=20261217_player">
+    <link rel="stylesheet" href="css/reading-desk.css?v=20261217_player">
+    <link rel="stylesheet" href="css/csp-migrated.css?v=20261217_player">
     <!-- 本頁專用樣式（由無縫換頁依 data-page-style 同步載入／卸載） -->
-    <link rel="stylesheet" href="css/acg-page.css?v=20261217_csp" data-page-style>
+    <link rel="stylesheet" href="css/acg-page.css?v=20261217_player" data-page-style>
     <!-- JSZip：用來解析使用者上傳的 EPUB 電子書（EPUB 本質上是壓縮檔） -->
     <!-- JSZip for EPUB Ebook Parsing -->
     <script src="js/vendor/jszip.min.js"></script>
@@ -1531,49 +1531,49 @@
     <script src="js/vendor/gsap.min.js"></script>
     <script src="js/vendor/ScrollTrigger.min.js"></script>
     <!-- 雙向捲動進場共用模組（index.html 也用），要在 acg.js 之前載入 -->
-    <script src="js/scroll-reveal.js?v=20261217_csp"></script>
+    <script src="js/scroll-reveal.js?v=20261217_player"></script>
     <!-- 尊重系統「減少動態效果」：GSAP 動畫幾乎瞬間完成 -->
-    <script src="js/gsap-reduced-motion.js?v=20261217_csp"></script>
+    <script src="js/gsap-reduced-motion.js?v=20261217_player"></script>
     <!-- Bootstrap 5 Bundle JS -->
     <script src="js/vendor/bootstrap.bundle.min.js"></script>
     <!-- app.js 先載入，提供共用函式（escapeHtml、各種開啟播放器的函式等）；acg.js 會呼叫它們，所以順序不能反 -->
     <!-- App Logic JS -->
     <!-- 共用站台資訊（/api/site-info 只打一次），要在 app.js／shelves.js／learn.js／feedback.js／ephemeral-notice.js 之前 -->
-    <script src="js/site-info.js?v=20261217_csp"></script>
+    <script src="js/site-info.js?v=20261217_player"></script>
     <!-- 階段 6 第 34 項：展示站（Render / EPHEMERAL_DATA）資料清空提醒條 -->
-    <script src="js/ephemeral-notice.js?v=20261217_csp"></script>
-    <script src="js/app.js?v=20261217_csp"></script>
-    <script src="js/appearance.js?v=20261217_csp"></script>
+    <script src="js/ephemeral-notice.js?v=20261217_player"></script>
+    <script src="js/app.js?v=20261217_player"></script>
+    <script src="js/appearance.js?v=20261217_player"></script>
     <!-- 階段 1：繼續閱讀資料（getRecentReading，ACG 頁的 Ctrl+K 也用）與 Ctrl+K 全站搜尋 -->
-    <script src="js/continue-reading.js?v=20261217_csp"></script>
-    <script src="js/reading-desk.js?v=20261217_csp"></script>
-    <script src="js/ai-summary.js?v=20261217_csp"></script>
-    <script src="js/three-stage.js?v=20261217_csp"></script>
-    <script src="js/three-book.js?v=20261217_csp"></script>
-    <script src="js/three-tower.js?v=20261217_csp"></script>
-    <script src="js/three-anime-box.js?v=20261217_csp"></script>
-    <script src="js/shelves.js?v=20261217_csp"></script>
-    <script src="js/command-palette.js?v=20261217_csp"></script>
+    <script src="js/continue-reading.js?v=20261217_player"></script>
+    <script src="js/reading-desk.js?v=20261217_player"></script>
+    <script src="js/ai-summary.js?v=20261217_player"></script>
+    <script src="js/three-stage.js?v=20261217_player"></script>
+    <script src="js/three-book.js?v=20261217_player"></script>
+    <script src="js/three-tower.js?v=20261217_player"></script>
+    <script src="js/three-anime-box.js?v=20261217_player"></script>
+    <script src="js/shelves.js?v=20261217_player"></script>
+    <script src="js/command-palette.js?v=20261217_player"></script>
     <!-- 回報問題與 GitHub 倉庫連結（js/feedback.js；倉庫網址來自 /api/site-info） -->
-    <script src="js/feedback.js?v=20261217_csp"></script>
+    <script src="js/feedback.js?v=20261217_player"></script>
     <!-- 階段 2＋6：通知鈴鐺、站務公告、新書到館時間軸與訂閱資料夾管理 -->
-    <script src="js/notifications.js?v=20261217_csp"></script>
+    <script src="js/notifications.js?v=20261217_player"></script>
     <!-- 階段 4＋6：Web Push（通知權限、站務公告推播開關、裝置管理；Service Worker 是根目錄的 sw.js） -->
-    <script src="js/push.js?v=20261217_csp"></script>
+    <script src="js/push.js?v=20261217_player"></script>
     <!-- 音樂動態島避開導覽列按鈕（實際量測重疊才移到導覽列下方） -->
-    <script src="js/island-dodge.js?v=20261217_csp"></script>
+    <script src="js/island-dodge.js?v=20261217_player"></script>
     <!-- 階段 1：自習室（番茄鐘＋白噪音，縮小後計時膠囊在動態島旁） -->
-    <script src="js/study-room.js?v=20261217_csp"></script>
+    <script src="js/study-room.js?v=20261217_player"></script>
     <!-- 階段 1＋6：新手導覽（driver.js 只在要跑導覽時才動態載入） -->
-    <script src="js/tour.js?v=20261217_csp"></script>
+    <script src="js/tour.js?v=20261217_player"></script>
     <!-- 階段 1：匯入書籤（ACG 頁也要載入：從這頁 SPA 換到主頁時不會再執行新頁面的 script） -->
-    <script src="js/bookmark-import.js?v=20261217_csp"></script>
+    <script src="js/bookmark-import.js?v=20261217_player"></script>
     <!-- 階段 1：站內開啟網頁面板（iframe 內嵌／閱讀模式） -->
-    <script src="js/site-viewer.js?v=20261217_csp"></script>
+    <script src="js/site-viewer.js?v=20261217_player"></script>
     <!-- ACG Dedicated Module JS -->
-    <script src="js/acg.js?v=20261217_csp"></script>
+    <script src="js/acg.js?v=20261217_player"></script>
     <!-- 使用者自訂來源規則 (動畫 Kazumi 規則 / 漫畫 XPath 規則 / 搜尋跳轉) -->
-    <script src="js/custom-rules.js?v=20261217_csp"></script>
+    <script src="js/custom-rules.js?v=20261217_player"></script>
 
     <!-- 全螢幕固定的垃圾桶：把書架上的書拖曳到這裡放開就會刪除，顯示／隱藏由 acg.js 與 app.js 控制 -->
     <!-- 全螢幕固定懸浮垃圾桶 (條漫與沉浸小說立體書房 拖曳刪除) -->
