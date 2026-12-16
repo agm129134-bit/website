@@ -73,10 +73,24 @@
 
 **結論**：能修的都修了；剩下的中風險只有「CSP 太寬」（要做嚴格版才會消失），低風險與資訊類都是誤報或刻意設計。
 
-## 七、待辦
+## 七、嚴格版 CSP（同日，`7813f5d`）
+
+- 規格 `docs/csp-strict-spec.md`，Antigravity 實作，回報 `docs/csp-strict-agy-report.md`。
+- `CSP_HEADER` 改為 `script-src 'self'; style-src 'self'`（拿掉 unsafe-inline、unsafe-eval）；其餘同前。
+- 內嵌事件改 `data-on-*`＋`js/csp-actions.js`（只呼叫 `WLActions.register` 登記過的函式）；內嵌 script／style／`<style>` 全部移到檔案；Vue 改 runtime 版＋預先編譯模板。
+- **Claude 審查時修正**：`data-style` 第一次套用改成「只補 JS 還沒設過的屬性」，避免 MutationObserver 稍後執行時蓋掉 JS 剛設的值（例如剛產生就被改成顯示的區塊又被藏起來）。
+- **驗收**：
+  - 自我檢查（內嵌事件、無 src 的 script、style 屬性、`<style>`、`javascript:`、動態 `<style>`）全部 0；167 個動作名稱全部有登記。
+  - 測試容器與 main 版並排比對：首頁／ACG 的可點元素一對一對應、頁面文字相同；學習站、遊戲專區（18 張卡）、觀看紀錄的 Vue 畫面與 main 完全相同；四頁截圖逐像素比對只差測試帳號名稱。
+  - 實際操作：登入頁三張表單切換、行事曆星期切換、換色系、新手導覽、無縫換頁（首頁→ACG）後按鈕可用、卡片底部動作列不會誤開書，全程 0 個 CSP 違規、0 個 JS 錯誤。
+  - 已部署 8095 與 Render，訪客瀏覽首頁、ACG、學習站、公開書架 0 違規、0 錯誤。
+- **ZAP 預期**：`script-src unsafe-inline`、`script-src unsafe-eval`、`style-src unsafe-inline` 三項消失；`Wildcard Directive` 仍在（`img/media/connect/frame-src *`，見規格第 1 節）。**ZAP 重掃待做**。
+- agy 順帶發現（未修）：`index.html` 書籤表單 Modal 標題附近有一個多餘的 `</h6>`。
+
+## 八、待辦
 
 1. ~~HSTS~~：已上（第五節）。
-2. ~~CSP~~：寬鬆版已上（第四節）；**嚴格版尚未排程**（約 400 個內嵌事件改 addEventListener、內嵌 script 抽檔、Vue 改預先編譯）。
+2. ~~CSP~~：嚴格版已上（第七節）；只剩 `Wildcard Directive`，要消除需收窄圖片／iframe 來源（功能取捨，未決議）。
 3. ~~刪除測試站~~：測試容器與 `zapnet` 網路都已刪除。要重掃時照第三節重建（同映像、新資料卷、只綁 127.0.0.1）。
 4. ~~ZAP Docker 映像~~：已刪除。要重掃時從官方下載頁列的 `ghcr.io/zaproxy/zaproxy:stable` 重新抓。
 5. ZAP 的 AJAX Spider 對 8095 掃到 1,786 個網址，雖設 5 分鐘上限仍跑了 51 分鐘；三個 ZAP 同時跑會記憶體不足（OOM），之後一次只跑一個。
