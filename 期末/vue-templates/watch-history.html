@@ -1,0 +1,31 @@
+<!-- Vue 模板原始檔（觀看紀錄網格 watchHistoryGridComponent）：修改後請執行 npm run build:vue（node scripts/build-vue-templates.js）重新編譯 js/vue-templates.js -->
+    <div v-if="items.length === 0" class="col-12 py-5 text-center text-muted">
+      <i class="bi bi-clock-history fs-1 d-block mb-3 text-secondary opacity-50"></i>
+      <h6 class="fw-bold">目前尚無任何播放紀錄</h6>
+      <p class="small text-muted mb-0">當你在圖書館觀看動漫劇院、Bilibili 或 YouTube 影片時，系統會自動為你記錄集數與進度，隨時一鍵接續開播！</p>
+    </div>
+    <div v-for="r in items" :key="r.item.id" class="col-6 col-md-4 col-lg-3 col-xl-2">
+      <div class="card watch-history-card watch-history-card-compact h-100 shadow-sm border-0 position-relative">
+        <div class="watch-history-cover-wrap">
+          <span class="badge watch-history-badge" :class="r.platform.cls" :style="r.platform.style"><i class="bi me-1" :class="r.platform.icon"></i>{{ r.platform.label }}</span>
+          <button type="button" class="watch-history-del-btn" @click="remove(r.item.id, $event)" title="刪除此紀錄">
+            <i class="bi bi-x-lg"></i>
+          </button>
+          <img :src="r.item.cover || r.fallback" class="watch-history-cover" :alt="r.item.title" loading="lazy" @error="useFallback($event, r.fallback)">
+          <div class="watch-history-progress-bar">
+            <div class="watch-history-progress-fill" :style="{ width: r.pct + '%' }"></div>
+          </div>
+        </div>
+        <div class="card-body p-2 d-flex flex-column">
+          <h6 class="fw-bold mb-1 text-truncate wl-fs-082" :title="r.item.title">{{ r.item.title }}</h6>
+          <div class="history-ep-title-badge text-truncate mb-1">{{ r.item.epTitle || "" }}</div>
+          <div class="d-flex align-items-center justify-content-between text-muted small mt-auto mb-2 wl-fs-072">
+            <span><i class="bi bi-clock me-1"></i>{{ r.timeStr }}</span>
+            <span class="fw-bold text-secondary">{{ r.pct > 0 ? r.pct + "%" : "未看完" }}</span>
+          </div>
+          <button class="btn btn-danger btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1 shadow-sm" @click="resume(r.item.id)">
+            <i class="bi bi-play-fill fs-6"></i> 繼續播放
+          </button>
+        </div>
+      </div>
+    </div>

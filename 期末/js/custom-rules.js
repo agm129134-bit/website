@@ -732,7 +732,7 @@
         <div class="fw-semibold"><i class="bi bi-cloud-download"></i> 從 KazumiRules 規則庫匯入／更新動畫來源</div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <button type="button" class="btn btn-xs btn-outline-info btn-sm" data-act="catalog-refresh" title="重新向 KazumiRules 檢查最新版本"><i class="bi bi-arrow-clockwise"></i> 檢查更新</button>
-          <input type="search" class="form-control form-control-sm bg-black text-white border-secondary" id="customRulesCatalogFilter" placeholder="搜尋規則名稱…" style="max-width: 200px" aria-label="搜尋規則名稱">
+          <input type="search" class="form-control form-control-sm bg-black text-white border-secondary wl-max-w-200" id="customRulesCatalogFilter" placeholder="搜尋規則名稱…" aria-label="搜尋規則名稱">
         </div>
       </div>
       <p class="small text-white-50 mb-2">勾選想要的來源後按「匯入勾選的規則」；已匯入的規則若有新版會標示「有新版本」，可單條更新或一鍵全部更新。灰色的規則需要通過反爬蟲驗證，本站無法使用。</p>

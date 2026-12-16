@@ -70,7 +70,7 @@
     const coverSrc = item.cover && item.cover.trim() !== "" ? item.cover : FALLBACK_COVER;
     const isNote = !!h.isNote;
     const tagsHtml = (item.tags || []).map((t) => `<span class="tag-badge">#${esc(t)}</span>`).join("");
-    const jsArg = (v) => JSON.stringify(String(v == null ? "" : v)).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+    const previewAttrs = window.WLActions ? window.WLActions.attrs("click", "openImagePreview", [coverSrc, item.title || ""]) : "";
     const actionsHtml = typeof h.actionsHtml === "string" ? h.actionsHtml : "";
 
     return `
@@ -84,8 +84,8 @@
       </div>
       <div class="wl-book3d-spread">
         <div class="wl-book3d-page wl-book3d-page-left">
-          <button type="button" class="wl-book3d-cover-btn" onclick="openImagePreview(${jsArg(coverSrc)}, ${jsArg(item.title || "")})" aria-label="放大預覽封面">
-            <img src="${esc(coverSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='${FALLBACK_COVER}'">
+          <button type="button" class="wl-book3d-cover-btn" ${previewAttrs} aria-label="放大預覽封面">
+            <img src="${esc(coverSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="${esc(FALLBACK_COVER)}">
           </button>
           <div class="desk-badges">
             <span class="desk-cat ${esc(badgeClass)}"><i class="bi ${esc(catIcon)} me-1" aria-hidden="true"></i>${esc(catLabel)}</span>
@@ -93,7 +93,7 @@
             ${item.readLater ? '<span class="badge text-bg-info"><i class="bi bi-clock-fill me-1" aria-hidden="true"></i>稍後閱讀</span>' : ""}
           </div>
           <h3 class="wl-book3d-title" id="wlBook3dTitle" tabindex="-1">${esc(item.title || "（未命名）")}</h3>
-          ${hostname ? `<div class="wl-book3d-site">${faviconUrl ? `<img src="${esc(faviconUrl)}" alt="" onerror="this.style.display='none'">` : ""}<span>${esc(hostname)}</span></div>` : ""}
+          ${hostname ? `<div class="wl-book3d-site">${faviconUrl ? `<img src="${esc(faviconUrl)}" alt="" data-fallback-hide>` : ""}<span>${esc(hostname)}</span></div>` : ""}
           <dl class="wl-book3d-stats">
             <div><dt>點擊次數</dt><dd>${Number(item.clicks) || 0}</dd></div>
             <div><dt>入館日期</dt><dd>${esc(h.createdText || "—")}</dd></div>

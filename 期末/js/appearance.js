@@ -144,25 +144,23 @@
   }
 
   // ---------- 套用版面 ----------
-  function styleEl() {
-    let el = document.getElementById("wlLayoutStyle");
-    if (!el) {
-      el = document.createElement("style");
-      el.id = "wlLayoutStyle";
-      document.head.appendChild(el);
-    }
-    return el;
-  }
+  // 使用可建構樣式表（CSSStyleSheet + document.adoptedStyleSheets），取代動態 <style> 元素以符合嚴格版 CSP。
+  // adoptedStyleSheets 排在所有 <link> 樣式表之後，覆蓋優先順序與原本附加於 <head> 尾端一致。
+  let layoutSheet = window.__wlLayoutSheet || null;
 
   function applyLayout(layout) {
     const l = layout ? cleanLayout(layout) : getLayout();
     let css = "";
     l.order.forEach((id, i) => { css += `[data-section-id="${id}"]{order:${i}}`; });
     l.hidden.forEach((id) => { css += `[data-section-id="${id}"]{display:none!important}`; });
-    styleEl().textContent = css;
-    // 開機時 <head> 內嵌腳本先放的樣式，改由 wlLayoutStyle 接手
-    const boot = document.getElementById("wlLayoutBoot");
-    if (boot) boot.remove();
+    if (typeof CSSStyleSheet !== "undefined" && "adoptedStyleSheets" in document) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      const prev = layoutSheet || window.__wlLayoutSheet || null;
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter((s) => s !== prev), sheet];
+      layoutSheet = sheet;
+      window.__wlLayoutSheet = sheet;
+    }
     // 同步 hidden 屬性（給輔助科技看）；CSS 已經處理顯示
     document.querySelectorAll("[data-section-id]").forEach((el) => {
       el.hidden = l.hidden.includes(el.getAttribute("data-section-id"));
@@ -207,7 +205,7 @@
           <div class="appearance-palettes" role="radiogroup" aria-labelledby="appearancePaletteTitle">
             ${PALETTES.map((p) => `
               <button type="button" class="appearance-palette" role="radio" aria-checked="false" data-palette-id="${p.id}">
-                <span class="appearance-swatches" aria-hidden="true">${p.sw.map((c) => `<span style="background:${c}"></span>`).join("")}</span>
+                <span class="appearance-swatches" aria-hidden="true">${p.sw.map((c) => `<span data-style="background:${c}"></span>`).join("")}</span>
                 <span class="appearance-palette-name">${esc(p.name)}</span>
                 <span class="appearance-palette-desc">${esc(p.desc)}</span>
               </button>`).join("")}
@@ -485,6 +483,9 @@
 
   window.AppearanceSettings = { open, applyLayout, getLayout, cleanLayout, SECTIONS, PALETTE_IDS };
   window.openAppearanceDrawer = open;
+  if (window.WLActions) {
+    window.WLActions.register({ openAppearanceDrawer: open });
+  }
 
   function init() {
     applyLayout();

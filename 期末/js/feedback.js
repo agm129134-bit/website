@@ -21,6 +21,7 @@
     Object.entries(props || {}).forEach(([k, v]) => {
       if (k === "class") n.className = v;
       else if (k === "text") n.textContent = v;
+      else if (k === "style") n.style.cssText = v;
       else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
       else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? "" : v);
     });
@@ -184,6 +185,11 @@
     refresh,
     get available() { return !!repoUrl; },
   };
+  if (window.WLActions) {
+    window.WLActions.register({
+      openFeedbackModal: open
+    });
+  }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

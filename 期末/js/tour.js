@@ -457,6 +457,12 @@
   }
 
   window.WebLibraryTour = { start, startAcgTour, version: TOUR_VERSION };
+  if (window.WLActions) {
+    window.WLActions.register({
+      startWebLibraryTour: start,
+      startAcgTour
+    });
+  }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maybeAutoStart);
   else maybeAutoStart();

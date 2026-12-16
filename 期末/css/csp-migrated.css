@@ -1,0 +1,262 @@
+/* ==================== 嚴格版 CSP 遷移共用樣式 ==================== */
+/* 集中收納原本寫在各 HTML 頁面與 JS 模板字串中的靜態行內 style 屬性，
+   以符合嚴格版 CSP（style-src 'self'，無 'unsafe-inline'），行為與版面維持完全不變。 */
+
+/* --- 通用排版與工具類別 --- */
+.wl-cursor-pointer { cursor: pointer; }
+.wl-cursor-default { cursor: default; }
+.wl-cursor-default-muted { cursor: default; opacity: 0.85; }
+.wl-min-w-0 { min-width: 0; }
+.wl-min-h-0 { min-height: 0; }
+.wl-w-auto { width: auto; }
+.wl-w-0 { width: 0%; }
+.wl-border-none { border: none; }
+.wl-pre-wrap { white-space: pre-wrap; }
+.wl-word-break { word-break: break-word; }
+.wl-pre-wrap-break { white-space: pre-wrap; word-break: break-word; }
+.wl-grid-span-all { grid-column: 1 / -1; }
+.wl-flex-grow-min0 { min-width: 0; flex: 1 1 auto; }
+.wl-flex-1-min0 { min-width: 0; flex: 1; }
+.wl-max-w-1480 { max-width: 1480px; }
+.wl-max-w-1200 { max-width: 1200px; }
+.wl-max-w-760 { max-width: 760px; }
+.wl-max-w-600 { max-width: 600px; }
+.wl-max-w-450 { max-width: 450px; }
+.wl-max-w-440 { max-width: 440px; }
+.wl-max-w-320 { max-width: 320px; }
+.wl-max-w-280 { max-width: 280px; }
+.wl-max-w-260 { max-width: 260px; }
+.wl-max-w-200 { max-width: 200px; }
+.wl-max-w-170 { max-width: 170px; }
+.wl-max-w-140 { max-width: 140px; }
+.wl-max-w-130 { max-width: 130px; }
+.wl-max-w-120 { max-width: 120px; }
+.wl-max-w-52pct { max-width: 52%; }
+.wl-w-260 { width: 260px; }
+.wl-w-240 { width: 240px; }
+.wl-w-220 { width: 220px; }
+.wl-w-200 { width: 200px; }
+.wl-w-180 { width: 180px; }
+.wl-w-140 { width: 140px; }
+.wl-min-w-270 { min-width: 270px; }
+.wl-min-w-260 { min-width: 260px; }
+.wl-min-h-520 { min-height: 520px; }
+.wl-min-h-52 { min-height: 52px; }
+.wl-max-h-420 { max-height: 420px; }
+.wl-z-10 { z-index: 10; }
+.wl-z-1090 { z-index: 1090; }
+
+/* --- 常用字級與行高 --- */
+.wl-fs-065 { font-size: 0.65rem; }
+.wl-fs-068 { font-size: 0.68rem; }
+.wl-fs-070 { font-size: 0.7rem; }
+.wl-fs-072 { font-size: 0.72rem; }
+.wl-fs-075 { font-size: 0.75rem; }
+.wl-fs-078 { font-size: 0.78rem; }
+.wl-fs-080 { font-size: 0.8rem; }
+.wl-fs-082 { font-size: 0.82rem; }
+.wl-fs-092 { font-size: 0.92rem; }
+.wl-fs-078-lh14 { font-size: 0.78rem; line-height: 1.4; }
+.wl-lh-18 { line-height: 1.8; }
+.wl-lh-20 { line-height: 2; }
+.wl-text-slate-300 { color: #cbd5e1; }
+.wl-text-slate-300-fw500 { color: #cbd5e1; font-weight: 500; }
+.wl-text-slate-400-fs080 { font-size: 0.8rem; color: #94a3b8; }
+.wl-text-slate-400-max480 { max-width: 480px; color: #94a3b8; }
+
+/* --- 靈動島音樂控制器 --- */
+.wl-island-play-btn { width: 34px; height: 34px; }
+.wl-island-progress-bar { height: 4px; cursor: pointer; }
+.wl-honeycomb-sub { font-size: 0.68rem; max-width: 170px; }
+.wl-music-duration-badge { font-size: 0.72rem; white-space: nowrap; flex-shrink: 0; }
+
+/* --- 導覽列與個人資料頭像 --- */
+.wl-nav-avatar-wrap { width: 22px; height: 22px; vertical-align: middle; }
+.wl-nav-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.wl-nav-username { max-width: 85px; vertical-align: bottom; }
+.wl-theme-toggle-btn { width: 32px; height: 32px; border-radius: 8px; }
+.wl-profile-avatar-preview { width: 64px; height: 64px; font-size: 28px; overflow: hidden; }
+.wl-avatar-cover-circle { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.wl-pwd-strength-track { height: 4px; }
+
+/* --- 關於網頁浮動書本 Modal --- */
+.wl-floating-book-body {
+    height: 520px;
+    min-height: 520px;
+    max-height: 520px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+.wl-book-heading { letter-spacing: -0.5px; }
+.wl-book-intro { line-height: 1.85; font-size: 1rem; }
+.wl-book-logo-24 { width: 24px; height: 24px; border-radius: 4px; }
+.wl-book-logo-26 { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+.wl-book-dot { width: 9px; height: 9px; }
+
+/* --- 同密碼彩蛋 Modal（index.html 與 login.html 共用動畫與排版） --- */
+@keyframes pulseEasterEgg {
+    0% { transform: scale(0.92) rotate(-3deg); }
+    100% { transform: scale(1.08) rotate(3deg); }
+}
+.wl-easter-egg-content {
+    border-radius: 20px;
+    overflow: hidden;
+    background: linear-gradient(145deg, #ffffff, #f8fafc);
+}
+.wl-easter-egg-emoji {
+    font-size: 4.5rem;
+    line-height: 1;
+    filter: drop-shadow(0 8px 16px rgba(251, 191, 36, 0.4));
+    animation: pulseEasterEgg 1.5s infinite alternate;
+}
+.wl-easter-egg-title { font-size: 1.75rem; letter-spacing: -0.5px; }
+.wl-easter-egg-desc { line-height: 1.6; }
+
+/* --- 下拉選單與 Bangumi 狀態 --- */
+.wl-bgm-dropdown-1050 { font-size: 0.8rem; z-index: 1050; }
+.wl-bgm-dropdown-1060 { font-size: 0.8rem; z-index: 1060; }
+.wl-bgm-dropdown-header { color: #38bdf8 !important; }
+.wl-bgm-status-empty {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+.wl-spinner-xs { width: 0.75rem; height: 0.75rem; }
+.wl-spinner-lg { width: 2.5rem; height: 2.5rem; }
+.wl-acg-game-badge {
+    color: #b45309 !important;
+    background-color: #fef3c7 !important;
+}
+
+/* --- Kazumi 來源與動漫劇院播放器 --- */
+.wl-source-cover-thumb { width: 72px; height: 96px; object-fit: cover; }
+.wl-source-summary-badge {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+}
+.wl-anime-title-flex { min-width: 0; overflow: hidden; white-space: nowrap; }
+.wl-kazumi-fs-top { z-index: 80 !important; }
+.wl-kazumi-fs-drawer { width: 280px; z-index: 85 !important; overflow-y: auto; }
+.wl-kazumi-video {
+    width: 100%;
+    height: 100%;
+    max-height: 500px;
+    background: #000;
+    cursor: pointer;
+}
+.wl-kazumi-iframe-wrap { height: 490px; max-height: 500px; background: #000; }
+.wl-kazumi-volume-hud {
+    z-index: 80;
+    pointer-events: none;
+    font-size: 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.wl-kazumi-blocked-fallback {
+    background: rgba(15, 23, 42, 0.95);
+    backdrop-filter: blur(8px);
+    max-width: 520px;
+    width: 90%;
+    z-index: 92 !important;
+    pointer-events: auto !important;
+}
+.wl-kazumi-lock-icon { font-size: 2.8rem; }
+.wl-kazumi-placeholder {
+    max-width: 480px;
+    width: 100%;
+    color: #cbd5e1;
+    z-index: 90 !important;
+    pointer-events: auto !important;
+}
+.wl-kazumi-standby-icon {
+    font-size: 3.2rem;
+    filter: drop-shadow(0 0 16px rgba(239, 68, 68, 0.45));
+}
+.wl-danmaku-overlay { pointer-events: none; z-index: 50 !important; }
+.wl-danmaku-timeline-bar { min-height: 40px; z-index: 95 !important; pointer-events: auto; }
+.wl-danmaku-time-display { font-size: 0.8rem; min-width: 90px; }
+.wl-danmaku-volume-slider { width: 55px; height: 4px; cursor: pointer; }
+.wl-danmaku-volume-label { font-size: 0.72rem; min-width: 32px; }
+.wl-danmaku-fs-input { font-size: 0.75rem; height: 26px; }
+.wl-episode-list-scroll { min-height: 0; max-height: 440px; }
+.wl-danmaku-list-scroll { min-height: 0; max-height: 350px; }
+.wl-danmaku-time-badge { font-size: 0.75rem; cursor: pointer; }
+
+/* --- 觀看歷史（劇院懸浮清單與漫畫／小說歷史） --- */
+.wl-history-scroll-420 { max-height: 420px; min-height: 80px; }
+.wl-history-scroll-220 { max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
+.wl-history-bili-badge { font-size: 0.68rem; background-color: #00aeec !important; color: #fff; }
+.wl-history-anime-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.wl-history-book-thumb { width: 38px; height: 50px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+.wl-history-resume-btn { font-size: 0.72rem; height: 26px; }
+.wl-history-row-hover { transition: background 0.15s; }
+
+/* --- 條漫閱讀器與搜尋結果 --- */
+.wl-manga-scroll-dark { background: #111; }
+.wl-manga-scroll-deep { background: #0b0f19; }
+.wl-manga-page-wrapper-820 { max-width: 820px; width: 100%; transition: transform 0.2s ease; }
+.wl-manga-page-wrapper-960 { max-width: 960px; width: 100%; transition: transform 0.2s ease; }
+.wl-manga-results-scroll { max-height: 420px; overflow-y: auto; }
+.wl-manga-result-thumb { width: 54px; height: 72px; object-fit: cover; }
+.wl-source-tag-badge { font-size: 0.72rem; vertical-align: middle; }
+
+/* --- 小說閱讀器與搜尋結果 --- */
+.wl-novel-color-picker-20 { width: 20px; height: 20px; cursor: pointer; background: transparent; }
+.wl-novel-color-picker-22 { width: 22px; height: 22px; cursor: pointer; background: transparent; }
+.wl-novel-article-760 { max-width: 760px; line-height: 2.1; font-size: 18px; }
+.wl-novel-article-960 { max-width: 960px; line-height: 2.1; font-size: 18px; }
+.wl-novel-paragraph { text-indent: 2em; line-height: 2.2; }
+.wl-novel-results-scroll { max-height: 480px; overflow-y: auto; overflow-x: hidden !important; }
+.wl-novel-result-cover { max-height: 105px; object-fit: cover; }
+
+/* --- 圖片放大預覽、Docker 日誌與遊戲工具視窗 --- */
+.wl-image-preview-body {
+    min-height: 380px;
+    max-height: 80vh;
+    overflow: auto;
+    cursor: zoom-out;
+}
+.wl-image-preview-img {
+    max-height: 78vh;
+    object-fit: contain;
+    transition: transform 0.25s ease;
+}
+.wl-docker-output-pre {
+    max-height: 360px;
+    overflow-y: auto;
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+.wl-game-tool-body { background: #0f172a; }
+.wl-game-tool-iframe {
+    min-height: calc(100vh - 58px);
+    border: none;
+    z-index: 20;
+    background: #0f172a;
+}
+
+/* --- 公開書架與 3D 動畫盒 --- */
+.wl-shelf-search-box { min-width: 240px; flex: 0 1 320px; }
+.wl-animebox-placeholder {
+    width: 44px;
+    height: 60px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+}
+
+/* --- Vue 模板靜態樣式（避免編譯器靜態提升 stringifyStatic 輸出行內 style） --- */
+.wl-max-h-360-scroll { max-height: 360px; overflow-y: auto; }
+.wl-game-card-desc { font-size: 0.8rem; line-height: 1.45; color: #cbd5e1 !important; }
+.wl-game-btn-open { font-size: 0.8rem; padding: 0.32rem 0.5rem; }
+.wl-game-btn-jump { font-size: 0.8rem; padding: 0.32rem 0.55rem; }
+.wl-game-add-card {
+    background: rgba(30, 41, 59, 0.45);
+    border-style: dashed !important;
+    min-height: 180px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.wl-game-add-desc { font-size: 0.78rem; color: #94a3b8 !important; }

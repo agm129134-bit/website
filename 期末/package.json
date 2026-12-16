@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "build:vue": "node scripts/build-vue-templates.js"
   },
   "keywords": [
     "web-library",
@@ -19,5 +20,8 @@
     "@mozilla/readability": "0.6.0",
     "linkedom": "0.18.15",
     "nedb-promises": "^6.2.4"
+  },
+  "devDependencies": {
+    "vue": "3.5.13"
   }
 }

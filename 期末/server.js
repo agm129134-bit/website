@@ -235,14 +235,17 @@ function isRateLimited(req) {
     return hits.length > RATE_MAX;
 }
 
-// 內容安全政策（CSP，寬鬆版）：頁面有大量 onclick 等內嵌事件、學習頁的 Vue 需要 eval，
-// 所以 script 先允許 'unsafe-inline' 'unsafe-eval'。圖片／影片／iframe／連線要能開任意外部網址
-// （封面、hls 直連串流、站內嵌入別的網站），所以用 *。真正收緊的是：禁止 <object>/<embed>、
-// 禁止改 <base>、表單只能送回本站、只允許本站用 iframe 嵌入本站。
+// 內容安全政策（CSP，嚴格版）：
+// 所有內嵌事件已改由 js/csp-actions.js 白名單分派，內嵌 <script> 已抽成外部檔，
+// 三份 Vue 模板已預先編譯（只載入 runtime，不再需要 new Function），故 script-src 不再需要 'unsafe-inline' 與 'unsafe-eval'；
+// 所有 <style> 與靜態 style="" 已移至外部 CSS，動態樣式改走 CSSOM（data-style / CSSStyleSheet），
+// 故 style-src 亦不再需要 'unsafe-inline'。
+// 圖片／影片／iframe／連線因需支援任意外部網站封面、hls 直連串流與站內嵌入，保留 *。
+// 同時禁止 <object>/<embed>、禁止改 <base>、表單只能送回本站、只允許本站用 iframe 嵌入本站。
 const CSP_HEADER = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self'",
+    "style-src 'self'",
     "img-src * data: blob:",
     "media-src * data: blob:",
     "font-src 'self' data:",
@@ -330,11 +333,15 @@ const server = http.createServer((req, res) => {
             res.end(`
                 <!DOCTYPE html>
                 <html lang="zh-Hant">
-                <head><meta charset="UTF-8"><title>404 找不到檔案</title></head>
-                <body style="font-family: sans-serif; text-align: center; padding: 50px;">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>404 找不到檔案</title>
+                    <link rel="stylesheet" href="/css/error-page.css?v=20261217_csp">
+                </head>
+                <body class="wl-error-page">
                     <h2>404 找不到該頁面或資源</h2>
-                    <p style="color: #64748b;">請求路徑: <code>${escapeHtml(reqUrl)}</code></p>
-                    <a href="/" style="color: #2563eb; text-decoration: none;">← 回到圖書館首頁</a>
+                    <p class="wl-error-path">請求路徑: <code>${escapeHtml(reqUrl)}</code></p>
+                    <a href="/" class="wl-error-home-link">← 回到圖書館首頁</a>
                 </body>
                 </html>
             `);

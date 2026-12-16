@@ -261,7 +261,7 @@
       <h3 class="h6 fw-bold mb-0">${esc(item.title || "（未命名）")}</h3>
       ${host ? `<div class="small text-muted">${esc(host)}</div>` : ""}
       <div class="small text-muted">加入日期：${esc(addedStr)}</div>
-      ${item.desc ? `<p class="small mb-0" style="white-space:pre-wrap;word-break:break-word;">${esc(item.desc.slice(0, 260))}</p>` : ""}
+      ${item.desc ? `<p class="small mb-0 wl-pre-wrap-break">${esc(item.desc.slice(0, 260))}</p>` : ""}
       <div class="d-grid gap-2 mt-2">
         ${canUrl ? `<button type="button" class="btn btn-sm btn-primary" id="wlTowerActOpen"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>開啟連結</button>` : ""}
         ${canUrl && window.SiteViewer ? `<button type="button" class="btn btn-sm btn-outline-primary" id="wlTowerActSite"><i class="bi bi-window me-1" aria-hidden="true"></i>站內開啟</button>` : ""}

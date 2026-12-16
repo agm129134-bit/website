@@ -1846,6 +1846,12 @@
   };
   window.openSubscriptionsModal = openModal;
   window.subscribeBookmarkToArrivals = subscribeBookmarkToArrivals;
+  if (window.WLActions) {
+    window.WLActions.register({
+      openSubscriptionsModal: openModal,
+      subscribeBookmarkToArrivals
+    });
+  }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

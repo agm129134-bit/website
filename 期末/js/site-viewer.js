@@ -102,15 +102,19 @@
 
   /**
    * 把焦點還給打開面板的按鈕。開啟時 markBookmarkVisited() 會重畫書籤，原本那顆按鈕可能已被換掉，
-   * 這時用同樣的 onclick 內容在頁面上找「新的那顆」（閱覽檯優先）。
+   * 這時用同樣的 data-on-click + data-args 內容在頁面上找「新的那顆」（閱覽檯優先）。
    */
   function focusTrigger() {
     let t = lastTrigger;
     if (t && !document.contains(t)) {
-      const sig = t.getAttribute && t.getAttribute("onclick");
+      const action = t.getAttribute && t.getAttribute("data-on-click");
+      const args = t.getAttribute && t.getAttribute("data-args");
+      const sig = action ? action + "|" + (args || "") : "";
       t = null;
       if (sig) {
-        const same = [...document.querySelectorAll("[onclick]")].filter((n) => n.getAttribute("onclick") === sig);
+        const same = [...document.querySelectorAll("[data-on-click]")].filter(
+          (n) => (n.getAttribute("data-on-click") + "|" + (n.getAttribute("data-args") || "")) === sig
+        );
         t = same.find((n) => n.closest("#readingDesk") && n.offsetParent !== null) || same.find((n) => n.offsetParent !== null) || null;
       }
       // 找不到可見的按鈕（例如窄螢幕閱覽檯抽屜已收起）→ 回到書架上那本書／那張卡片
@@ -366,4 +370,9 @@
     lastBookmarkId = id;
     open({ url: item.url, title: item.title, favicon: item.favicon }, triggerEl);
   };
+  if (window.WLActions) {
+    window.WLActions.register({
+      openBookmarkInSite: window.openBookmarkInSite
+    });
+  }
 })();

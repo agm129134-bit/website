@@ -77,8 +77,8 @@
     if (filtered.length === 0) {
       // 第 38 項：整個書架是空的（擁有者沒勾任何公開分類）和「篩選後沒結果」分開說明
       grid.innerHTML = allItems.length === 0
-        ? `<div class="text-center py-5 text-muted" style="grid-column:1/-1;">這個書架目前沒有公開的書籤。<br><span class="small">書架擁有者可能還沒在「公開書架設定」勾選要公開的分類。</span></div>`
-        : `<div class="text-center py-5 text-muted" style="grid-column:1/-1;">沒有符合條件的公開項目。</div>`;
+        ? `<div class="text-center py-5 text-muted wl-grid-span-all">這個書架目前沒有公開的書籤。<br><span class="small">書架擁有者可能還沒在「公開書架設定」勾選要公開的分類。</span></div>`
+        : `<div class="text-center py-5 text-muted wl-grid-span-all">沒有符合條件的公開項目。</div>`;
       return;
     }
 
@@ -88,13 +88,13 @@
       const tagsHtml = (it.tags || []).slice(0, 6).map((t) => `<span class="badge wl-p3d-count-badge">#${esc(t)}</span>`).join(" ");
       return `
         <a class="wl-public-card" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
-          ${it.cover ? `<img class="wl-public-card-cover" src="${esc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ""}
+          ${it.cover ? `<img class="wl-public-card-cover" src="${esc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback-hide>` : ""}
           <div class="wl-public-card-body">
             <div class="d-flex justify-content-between align-items-center gap-2">
               <span class="badge text-bg-secondary">${esc(catLabel)}</span>
               <span class="small text-muted text-truncate">${esc(host)}</span>
             </div>
-            <h2 class="h6 fw-bold mb-0 mt-1" style="word-break:break-word;">${esc(it.title || "未命名網頁")}</h2>
+            <h2 class="h6 fw-bold mb-0 mt-1 wl-word-break">${esc(it.title || "未命名網頁")}</h2>
             ${tagsHtml ? `<div class="d-flex flex-wrap gap-1 mt-auto pt-2">${tagsHtml}</div>` : ""}
           </div>
         </a>`;
@@ -119,7 +119,7 @@
             <h1 class="h4 fw-bold mb-1">${esc(shelfMeta.name)}</h1>
             <div class="small text-muted">共 ${allItems.length} 筆公開收藏 · 更新時間：${esc(formatDate(shelfMeta.updatedAt))}</div>
           </div>
-          <div style="min-width:240px;flex:0 1 320px;">
+          <div class="wl-shelf-search-box">
             <input type="search" class="form-control form-control-sm" id="publicShelfSearch" placeholder="搜尋標題、網址或標籤…" />
           </div>
         </div>

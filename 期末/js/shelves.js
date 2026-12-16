@@ -158,7 +158,7 @@
     badge.innerHTML = `
       <i class="bi ${esc(found.icon)}" aria-hidden="true"></i>
       <span>主題書架：${esc(found.name)}</span>
-      <button type="button" class="btn-close btn-close-white btn-sm ms-1" style="font-size:0.65rem;" aria-label="清除主題書架篩選"></button>
+      <button type="button" class="btn-close btn-close-white btn-sm ms-1 wl-fs-065" aria-label="清除主題書架篩選"></button>
     `;
     const closeBtn = badge.querySelector("button");
     if (closeBtn) closeBtn.addEventListener("click", clearFilter);
@@ -617,4 +617,10 @@
     updateActiveBadge
   };
   window.openPublicShelfSettings = openPublicShelfSettings;
+  if (window.WLActions) {
+    window.WLActions.register({
+      openPublicShelfSettings,
+      openThemeShelvesDrawer: openDrawer
+    });
+  }
 })();

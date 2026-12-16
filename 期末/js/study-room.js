@@ -456,6 +456,11 @@
   }
 
   window.StudyRoom = { open, close: minimize, _noise: Noise };
+  if (window.WLActions) {
+    window.WLActions.register({
+      openStudyRoom: open
+    });
+  }
 
   // 重新整理後：倒數中的狀態接著跑（時間是用 endAt 算的，所以不會少算）
   if (timer && timer.running) {

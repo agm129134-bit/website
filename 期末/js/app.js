@@ -28,13 +28,6 @@ function decodeBgmText(s) {
 }
 window.decodeBgmText = decodeBgmText;
 
-// 產生可安全放進 onclick="fn(...)" 的 JS 字串參數。
-// 注意：onclick="f(${jsArg(x)})" 是錯的——瀏覽器解析屬性時會把 &#039; 還原成 '，字串就被截斷甚至執行注入的程式。
-// 正確做法：JSON.stringify 產生合法的 JS 字串字面值（含引號），再 escapeHtml 讓它能安全放在 HTML 屬性裡。
-function jsArg(value) {
-  return escapeHtml(JSON.stringify(String(value ?? "")));
-}
-
 // ==================== 登入憑證 (session token) ====================
 // 登入 / 註冊成功時伺服器會發一組 token，登入頁把它存在 currentUser（勾「記住我」時也在 rememberedUser）。
 // 伺服器只認 token 不認帳號名稱，所以所有帳號相關 API 都要在 X-WL-Token 標頭帶上它。
@@ -271,12 +264,14 @@ async function seamlessNavigateTo(url, isPopState = false) {
     // 保留頂部常駐的 dynamicIslandContainer 與全螢幕選歌模態框 watchMusicModal
     const preservedIds = new Set(["dynamicIslandContainer", "watchMusicModal"]);
 
-    // 0. 同步頁面專屬 <head><style> (如 acg.html 的輪播/書架樣式)，否則只換 body 會讓樣式全失
-    document.head.querySelectorAll("style[data-page-style]").forEach(s => s.remove());
-    newDoc.head.querySelectorAll("style").forEach(s => {
-      const style = document.importNode(s, true);
-      style.setAttribute("data-page-style", "");
-      document.head.appendChild(style);
+    // 0. 同步頁面專屬樣式（如 acg.html 的外部 css/acg-page.css），否則只換 body 會讓專屬版面樣式遺失
+    document.head.querySelectorAll("link[data-page-style], style[data-page-style]").forEach(s => s.remove());
+    newDoc.head.querySelectorAll("link[data-page-style]").forEach(l => {
+      const link = document.createElement("link");
+      link.rel = l.getAttribute("rel") || "stylesheet";
+      link.href = l.getAttribute("href") || "";
+      link.setAttribute("data-page-style", "");
+      document.head.appendChild(link);
     });
 
     // 1. 替換頂部導航列 (Navbar)
@@ -1586,19 +1581,19 @@ function revealBookmarkCols(cols) {
 // 卡片版與書架閱覽檯輸出同一段 HTML，功能完全一致。
 function buildBookmarkActionsHtml(item, { inBook = false } = {}) {
   return `<div class="d-flex align-items-center gap-1 flex-wrap">
-                            <button class="btn btn-dark btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="jumpToBookmark(${jsArg(item.id)})">
+                            <button class="btn btn-dark btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "jumpToBookmark", [item.id])}>
                                 <i class="bi bi-box-arrow-up-right"></i> 前往
                             </button>
-                            <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="openBookmarkInSite(${jsArg(item.id)}, this)" title="在本站裡開啟（可嵌入就直接顯示，不行就用閱讀模式）">
+                            <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "openBookmarkInSite", [item.id, "$el"])} title="在本站裡開啟（可嵌入就直接顯示，不行就用閱讀模式）">
                                 <i class="bi bi-window"></i> 站內開啟
                             </button>
-                            <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="window.subscribeBookmarkToArrivals && subscribeBookmarkToArrivals(${jsArg(item.id)}, this)" title="加入「新書到館」訂閱追蹤">
+                            <button class="btn btn-outline-secondary btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "subscribeBookmarkToArrivals", [item.id, "$el"])} title="加入「新書到館」訂閱追蹤">
                                 <i class="bi bi-bell-plus"></i> 追更
                             </button>
                             ${
                               isAnimeItem(item)
                                 ? `
-                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="playAnimeBookmark(${jsArg(item.id)})" title="透過 Kazumi 全網檢索並開播">
+                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "playAnimeBookmark", [item.id])} title="透過 Kazumi 全網檢索並開播">
                                 <i class="bi bi-play-circle-fill"></i> Kazumi 播放
                             </button>`
                                 : ""
@@ -1611,7 +1606,7 @@ function buildBookmarkActionsHtml(item, { inBook = false } = {}) {
                                     item.url.includes("youtu.be")))) &&
                               !isAnimeItem(item)
                                 ? `
-                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="playVideoBookmark(${jsArg(item.id)})">
+                            <button class="btn btn-outline-danger btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "playVideoBookmark", [item.id])}>
                                 <i class="bi bi-play-circle-fill"></i> 播放
                             </button>`
                                 : ""
@@ -1622,7 +1617,7 @@ function buildBookmarkActionsHtml(item, { inBook = false } = {}) {
                                 (t) => t.includes("漫畫") || t.includes("条漫"),
                               )
                                 ? `
-                            <button class="btn btn-outline-primary btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="readMangaBookmark(${jsArg(item.id)})">
+                            <button class="btn btn-outline-primary btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "readMangaBookmark", [item.id])}>
                                 <i class="bi bi-journal-richtext"></i> 漫畫
                             </button>`
                                 : ""
@@ -1633,7 +1628,7 @@ function buildBookmarkActionsHtml(item, { inBook = false } = {}) {
                                 (t) => t.includes("小說") || t.includes("文庫"),
                               )
                                 ? `
-                            <button class="btn btn-outline-success btn-sm action-jump-btn d-flex align-items-center gap-1" onclick="openLegadoWithTitle(${jsArg(item.title)})">
+                            <button class="btn btn-outline-success btn-sm action-jump-btn d-flex align-items-center gap-1" ${WLActions.attrs("click", "openLegadoWithTitle", [item.title])}>
                                 <i class="bi bi-book-half"></i> 小說
                             </button>`
                                 : ""
@@ -1653,30 +1648,30 @@ function buildBookmarkActionsHtml(item, { inBook = false } = {}) {
                                 <button class="btn btn-outline-info btn-sm action-jump-btn dropdown-toggle d-flex align-items-center gap-1 bookmark-watch-status-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="變更是否看/讀過並同步至 Bangumi">
                                     <i class="bi bi-bookmark-check"></i> <span id="bmWatchStatusText_${item.id}">${getBookmarkWatchStatusLabel(item)}</span>
                                 </button>
-                                <ul class="dropdown-menu dropdown-menu-dark shadow-sm" style="font-size: 0.8rem; z-index: 1050;">
-                                    <li><h6 class="dropdown-header small" style="color: #38bdf8 !important;">Bangumi 狀態同步</h6></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 3); return false;"><i class="bi bi-play-circle text-success me-1"></i> ${isMangaItem(item) ? "已在讀" : "已在看"}</a></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 1); return false;"><i class="bi bi-heart text-danger me-1"></i> ${isMangaItem(item) ? "想讀" : "想看"}</a></li>
-                                    <li><a class="dropdown-item" href="#" onclick="updateCardWatchStatus(${jsArg(item.id)}, 2); return false;"><i class="bi bi-check2-circle text-primary me-1"></i> ${isMangaItem(item) ? "已讀過" : "已看過"}</a></li>
+                                <ul class="dropdown-menu dropdown-menu-dark shadow-sm wl-bgm-dropdown-1050">
+                                    <li><h6 class="dropdown-header small wl-bgm-dropdown-header">Bangumi 狀態同步</h6></li>
+                                    <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "updateCardWatchStatus", [item.id, 3], { prevent: true })}><i class="bi bi-play-circle text-success me-1"></i> ${isMangaItem(item) ? "已在讀" : "已在看"}</a></li>
+                                    <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "updateCardWatchStatus", [item.id, 1], { prevent: true })}><i class="bi bi-heart text-danger me-1"></i> ${isMangaItem(item) ? "想讀" : "想看"}</a></li>
+                                    <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "updateCardWatchStatus", [item.id, 2], { prevent: true })}><i class="bi bi-check2-circle text-primary me-1"></i> ${isMangaItem(item) ? "已讀過" : "已看過"}</a></li>
                                 </ul>
                             </div>`
                                 : ""
                             }
                         </div>
                         <div class="btn-group btn-group-sm">
-                            ${inBook ? "" : `<button class="btn btn-outline-secondary" onclick="openBookmarkBook(${jsArg(item.id)}, this)" title="打開書頁：看摘要、用 AI 摘要／解說" aria-label="打開書頁看摘要">
+                            ${inBook ? "" : `<button class="btn btn-outline-secondary" ${WLActions.attrs("click", "openBookmarkBook", [item.id, "$el"])} title="打開書頁：看摘要、用 AI 摘要／解說" aria-label="打開書頁看摘要">
                                 <i class="bi bi-book"></i>
                             </button>`}
-                            <button class="btn btn-outline-secondary" onclick="toggleReadLaterBookmark(${jsArg(item.id)})" title="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-label="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-pressed="${item.readLater ? "true" : "false"}">
+                            <button class="btn btn-outline-secondary" ${WLActions.attrs("click", "toggleReadLaterBookmark", [item.id])} title="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-label="${item.readLater ? "讀完了（移出稍後閱讀）" : "稍後閱讀"}" aria-pressed="${item.readLater ? "true" : "false"}">
                                 <i class="bi bi-clock${item.readLater ? "-fill text-info" : "-history"}"></i>
                             </button>
-                            <button class="btn btn-outline-secondary" onclick="togglePinBookmark(${jsArg(item.id)})" title="${item.pinned ? "取消置頂" : "設為置頂"}">
+                            <button class="btn btn-outline-secondary" ${WLActions.attrs("click", "togglePinBookmark", [item.id])} title="${item.pinned ? "取消置頂" : "設為置頂"}">
                                 <i class="bi bi-pin-angle${item.pinned ? "-fill text-warning" : ""}"></i>
                             </button>
-                            <button class="btn btn-outline-secondary" onclick="editBookmark(${jsArg(item.id)})" title="編輯此收藏">
+                            <button class="btn btn-outline-secondary" ${WLActions.attrs("click", "editBookmark", [item.id])} title="編輯此收藏">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
-                            <button class="btn btn-outline-danger" onclick="deleteBookmark(${jsArg(item.id)})" title="刪除此收藏">
+                            <button class="btn btn-outline-danger" ${WLActions.attrs("click", "deleteBookmark", [item.id])} title="刪除此收藏">
                                 <i class="bi bi-trash3"></i>
                             </button>
                         </div>`;
@@ -1814,7 +1809,7 @@ function renderShelfBook(item, rovingId) {
   const stateAttr = state.isBatchMode
     ? `aria-pressed="${isSel ? "true" : "false"}"`
     : `aria-expanded="${isOpen ? "true" : "false"}" aria-controls="readingDesk"`;
-  return `<button type="button" class="shelf-book${isOpen ? " is-open" : ""}${isSel ? " is-selected" : ""}" data-id="${escapeHtml(item.id)}" data-cat="${cat}" data-tone="${tone}" style="--hr:${hr};--wr:${wr}" tabindex="${item.id === rovingId ? 0 : -1}" aria-label="${escapeHtml(label)}" ${stateAttr}>${
+  return `<button type="button" class="shelf-book${isOpen ? " is-open" : ""}${isSel ? " is-selected" : ""}" data-id="${escapeHtml(item.id)}" data-cat="${cat}" data-tone="${tone}" data-style="--hr:${hr};--wr:${wr}" tabindex="${item.id === rovingId ? 0 : -1}" aria-label="${escapeHtml(label)}" ${stateAttr}>${
     item.pinned ? '<span class="shelf-book-ribbon" aria-hidden="true"></span>' : ""
   }<span class="shelf-book-title" aria-hidden="true">${escapeHtml(title)}</span><span class="shelf-book-label" aria-hidden="true"><i class="bi ${meta.icon}"></i></span>${
     state.isBatchMode ? '<span class="shelf-book-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>' : ""
@@ -2087,7 +2082,15 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
   let focusKey = null;
   const active = document.activeElement;
   if (keepFocus && active && body.contains(active)) {
-    focusKey = active.id ? `#${CSS.escape(active.id)}` : active.getAttribute("onclick") ? `[onclick="${CSS.escape(active.getAttribute("onclick"))}"]` : null;
+    if (active.id) {
+      focusKey = `#${CSS.escape(active.id)}`;
+    } else if (active.hasAttribute("data-on-click")) {
+      const act = active.getAttribute("data-on-click");
+      const args = active.getAttribute("data-args");
+      focusKey = args != null
+        ? `[data-on-click="${CSS.escape(act)}"][data-args="${CSS.escape(args)}"]`
+        : `[data-on-click="${CSS.escape(act)}"]`;
+    }
   }
 
   if (!item) {
@@ -2127,10 +2130,10 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
   body.innerHTML = `
     <div class="desk-head">
       <span class="desk-kicker">閱覽檯 · 索書號 ${escapeHtml(shelfCallNumber(item))}</span>
-      <button type="button" class="btn-close desk-close" aria-label="收起閱覽檯，改回隨機推薦" title="收起，改回隨機推薦" onclick="closeReadingDesk()"></button>
+      <button type="button" class="btn-close desk-close" aria-label="收起閱覽檯，改回隨機推薦" title="收起，改回隨機推薦" data-on-click="closeReadingDesk"></button>
     </div>
-    <button type="button" class="desk-cover" onclick="openImagePreview(${jsArg(coverSrc)}, ${jsArg(item.title)})" aria-label="放大預覽封面">
-      <img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='${fallbackCover}'">
+    <button type="button" class="desk-cover" ${WLActions.attrs("click", "openImagePreview", [coverSrc, item.title])} aria-label="放大預覽封面">
+      <img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="${escapeHtml(fallbackCover)}">
     </button>
     <div class="desk-badges">
       <span class="desk-cat ${meta.badge}"><i class="bi ${meta.icon} me-1"></i>${escapeHtml(catLabel)}</span>
@@ -2138,7 +2141,7 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
     </div>
     <h3 class="desk-title" id="readingDeskTitle" tabindex="-1">${escapeHtml(item.title || "（未命名）")}</h3>
     <div class="desk-site">
-      <img src="${faviconUrl}" alt="" onerror="this.style.display='none'">
+      <img src="${faviconUrl}" alt="" data-fallback-hide>
       <span>${escapeHtml(hostname)}</span>
     </div>
     <p class="desk-desc${isNote ? " note-desc-text" : ""}">${escapeHtml(item.desc || (isNote ? "（空白筆記）" : "暫無備註資訊。"))}</p>
@@ -2371,31 +2374,31 @@ function renderBookmarks(skipAnimation = false) {
 
     const checkboxHtml = state.isBatchMode
       ? `
-            <div class="bookmark-batch-checkbox position-absolute top-0 start-0 m-2" onclick="event.stopPropagation()">
-                <input class="form-check-input shadow" type="checkbox" id="check_${item.id}" ${isSelected ? "checked" : ""} onchange="toggleSelectBookmark('${item.id}', this.checked)">
+            <div class="bookmark-batch-checkbox position-absolute top-0 start-0 m-2" data-on-click-stop>
+                <input class="form-check-input shadow" type="checkbox" id="check_${item.id}" ${isSelected ? "checked" : ""} ${WLActions.attrs("change", "toggleSelectBookmark", [item.id, "$checked"])}>
             </div>
         `
       : "";
 
     const cardClickAttr = state.isBatchMode
-      ? `onclick="toggleSelectBookmark(${jsArg(item.id)})"`
+      ? WLActions.attrs("click", "toggleSelectBookmark", [item.id])
       : "";
-    const cardCursorStyle = state.isBatchMode ? 'style="cursor: pointer;"' : "";
+    const cardCursorClass = state.isBatchMode ? "wl-cursor-pointer" : "";
 
     // 批量模式下封面不開大圖：不綁點擊，讓點擊冒泡到卡片 = 勾選這張
     const coverClickAttr = state.isBatchMode
       ? ""
-      : `onclick="event.stopPropagation(); openImagePreview(${jsArg(coverSrc)}, ${jsArg(item.title)})"`;
+      : WLActions.attrs("click", "openImagePreview", [coverSrc, item.title], { stop: true });
 
-    // 下面是一張卡片的完整 HTML 模板。按鈕用 onclick="函式('id')" 直接呼叫全域函式
+    // 下面是一張卡片的完整 HTML 模板。按鈕透過 data-on-click（由 js/csp-actions.js 統一派發）呼叫對應函式
     // （jumpToBookmark、editBookmark、deleteBookmark 等，定義在後面的「使用者互動事件」區塊）。
     // 「Kazumi 播放 / 播放 / 漫畫 / 小說 / 狀態同步」按鈕會依分類與標籤條件才顯示。
     col.innerHTML = `
-            <div class="card bookmark-card spotlight-card border-glow shadow-sm h-100 position-relative ${batchSelectedClass}" ${cardClickAttr} ${cardCursorStyle}>
+            <div class="card bookmark-card spotlight-card border-glow shadow-sm h-100 position-relative ${batchSelectedClass} ${cardCursorClass}" ${cardClickAttr}>
                 ${checkboxHtml}
                 <!-- 封面圖區域 (點擊放大查看大圖) -->
                 <div class="card-cover-wrapper" ${coverClickAttr}>
-                    <img src="${escapeHtml(coverSrc)}" class="card-cover-img" alt="${escapeHtml(item.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='${fallbackCover}'">
+                    <img src="${escapeHtml(coverSrc)}" class="card-cover-img" alt="${escapeHtml(item.title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="${escapeHtml(fallbackCover)}">
                     ${state.isBatchMode ? "" : `<div class="cover-zoom-badge" title="點擊放大預覽圖片"><i class="bi bi-arrows-fullscreen"></i></div>`}
                     ${item.pinned ? `<div class="pin-badge"><i class="bi bi-pin-angle-fill"></i> 置頂</div>` : ""}
                     <div class="category-floating-badge ${catBadgeClass}">
@@ -2406,7 +2409,7 @@ function renderBookmarks(skipAnimation = false) {
                 <div class="card-content-body">
                     <!-- 網站來源 Meta -->
                     <div class="card-site-meta">
-                        <img src="${faviconUrl}" class="site-favicon" alt="icon" onerror="this.style.display='none'">
+                        <img src="${faviconUrl}" class="site-favicon" alt="icon" data-fallback-hide>
                         <span>${escapeHtml(hostname)}</span>
                         <span class="ms-auto click-counter-badge" title="累計跳轉次數">
                             <i class="bi bi-cursor-fill text-primary"></i> ${Number(item.clicks) || 0} 次點擊
@@ -2423,7 +2426,7 @@ function renderBookmarks(skipAnimation = false) {
                         ${tagsHtml}
                     </div>
                     <!-- 底部操作列 -->
-                    <div class="card-actions-footer" onclick="event.stopPropagation()">
+                    <div class="card-actions-footer" data-on-click-stop>
                         ${buildBookmarkActionsHtml(item)}
                     </div>
                 </div>
@@ -3897,15 +3900,15 @@ function initDynamicIslandMusic() {
 
         bubble.innerHTML = `
           <div class="watch-bubble-circle">
-            <img src="${track.cover || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80'}" alt="${track.title}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80'" />
+            <img src="${track.cover || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80'}" alt="${track.title}" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&q=80" />
             <div class="watch-bubble-overlay">
               <i class="bi ${isCurrent && islandMusicState.isPlaying ? "bi-pause-fill" : "bi-play-fill"} text-white fs-4"></i>
             </div>
           </div>
           <!-- 懸停微膠囊 Tooltip (顯示曲名、歌手與精準時長，與搜尋結果完全對齊) -->
           <div class="watch-bubble-tooltip">
-            <div class="fw-bold text-truncate" style="max-width: 170px;">${track.title}</div>
-            <div class="text-white-50 text-truncate d-flex align-items-center gap-1 justify-content-center" style="font-size:0.68rem; max-width: 170px;">
+            <div class="fw-bold text-truncate wl-max-w-170">${track.title}</div>
+            <div class="text-white-50 text-truncate d-flex align-items-center gap-1 justify-content-center wl-honeycomb-sub">
               ${track.duration && track.duration > 0 ? `<span class="text-info font-monospace fw-semibold"><i class="bi bi-clock me-1"></i>${formatIslandTime(track.duration)}</span><span>·</span>` : ''}
               <span>${track.artist}</span>
             </div>
@@ -4265,11 +4268,11 @@ function initDynamicIslandMusic() {
         card.className = "watch-search-card";
         const durationText = item.duration && item.duration > 0 ? formatIslandTime(item.duration) : "--:--";
         card.innerHTML = `
-          <img src="${item.cover}" class="watch-search-thumb" alt="${item.title}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&q=80'" />
-          <div class="flex-grow-1" style="min-width: 0;">
+          <img src="${item.cover}" class="watch-search-thumb" alt="${item.title}" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=100&q=80" />
+          <div class="flex-grow-1 wl-min-w-0">
             <div class="fw-bold text-white small text-truncate mb-1" title="${item.title}">${item.title}</div>
             <div class="d-flex align-items-center gap-2 fs-xs">
-              <span class="badge bg-info-subtle text-info border border-info border-opacity-25 px-2 py-1 rounded-pill font-monospace" style="font-size: 0.72rem; white-space: nowrap; flex-shrink: 0;">
+              <span class="badge bg-info-subtle text-info border border-info border-opacity-25 px-2 py-1 rounded-pill font-monospace wl-music-duration-badge">
                 <i class="bi bi-clock me-1"></i>${durationText}
               </span>
               <span class="text-white-50 text-truncate" title="${item.artist} · ${item.album || '單曲'}">${item.artist} · ${item.album || '單曲'}</span>
@@ -4860,7 +4863,7 @@ function renderSourceList() {
     header.innerHTML = `
             <div class="d-flex align-items-center gap-2">
                 <span class="fw-bold text-light">${escapeHtml(source.name)}</span>
-                <small class="ms-1" style="color: #cbd5e1; font-weight: 500;">${escapeHtml(source.desc)}</small>
+                <small class="ms-1 wl-text-slate-300-fw500">${escapeHtml(source.desc)}</small>
             </div>
             <div class="d-flex align-items-center gap-2">
                 ${badgeHtml}
@@ -4898,23 +4901,23 @@ function renderSourceList() {
           "d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2";
 
         itemHeader.innerHTML = `
-                    <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 52%;">
+                    <div class="d-flex align-items-center gap-2 text-truncate wl-max-w-52pct">
                         <span class="badge bg-danger-subtle text-danger px-1">#${rIdx + 1}</span>
                         <span class="fw-semibold text-white small text-truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</span>
                     </div>
                     <div class="d-flex align-items-center gap-1 flex-wrap">
-                        <button class="btn btn-xs btn-outline-success text-truncate" onclick="addAnimeSearchResultToLibrary(${jsArg(item.title)}, ${jsArg(kazumiState.cover || "")}, ${jsArg(item.detailUrl || "")})" title="收藏作品至個人圖書館">
+                        <button class="btn btn-xs btn-outline-success text-truncate" ${WLActions.attrs("click", "addAnimeSearchResultToLibrary", [item.title, kazumiState.cover || "", item.detailUrl || ""])} title="收藏作品至個人圖書館">
                             <i class="bi bi-bookmark-plus"></i> +收藏
                         </button>
                         <div class="dropdown d-inline-block">
                             <button class="btn btn-xs btn-outline-info dropdown-toggle d-flex align-items-center gap-1 bookmark-watch-status-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="檢視或更改 Bangumi 狀態">
                                 <i class="bi bi-bookmark-heart"></i> <span id="${escapeHtml(statusTagId)}">辨識中...</span>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow-sm" style="font-size: 0.8rem; z-index: 1060;">
-                                <li><h6 class="dropdown-header small" style="color: #38bdf8 !important;">Bangumi 狀態變更</h6></li>
-                                <li><a class="dropdown-item" href="#" onclick="applyBangumiStatusChange(${jsArg(item.title)}, 3, false, ${jsArg(statusTagId)}); return false;"><i class="bi bi-play-circle text-success me-1"></i> 已在看</a></li>
-                                <li><a class="dropdown-item" href="#" onclick="applyBangumiStatusChange(${jsArg(item.title)}, 1, false, ${jsArg(statusTagId)}); return false;"><i class="bi bi-heart text-danger me-1"></i> 想看</a></li>
-                                <li><a class="dropdown-item" href="#" onclick="applyBangumiStatusChange(${jsArg(item.title)}, 2, false, ${jsArg(statusTagId)}); return false;"><i class="bi bi-check2-circle text-primary me-1"></i> 已看過</a></li>
+                            <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow-sm wl-bgm-dropdown-1060">
+                                <li><h6 class="dropdown-header small wl-bgm-dropdown-header">Bangumi 狀態變更</h6></li>
+                                <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "applyBangumiStatusChange", [item.title, 3, false, statusTagId], { prevent: true })}><i class="bi bi-play-circle text-success me-1"></i> 已在看</a></li>
+                                <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "applyBangumiStatusChange", [item.title, 1, false, statusTagId], { prevent: true })}><i class="bi bi-heart text-danger me-1"></i> 想看</a></li>
+                                <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "applyBangumiStatusChange", [item.title, 2, false, statusTagId], { prevent: true })}><i class="bi bi-check2-circle text-primary me-1"></i> 已看過</a></li>
                             </ul>
                         </div>
                         <button class="btn btn-xs btn-outline-danger" id="epBtn_${source.id}_${rIdx}">
@@ -4985,13 +4988,13 @@ function renderSourceList() {
 function getStatusBadge(status, count) {
   switch (status) {
     case "loading":
-      return `<span class="badge bg-secondary"><span class="spinner-border spinner-border-sm me-1" style="width:0.75rem;height:0.75rem;"></span>檢索中...</span>`;
+      return `<span class="badge bg-secondary"><span class="spinner-border spinner-border-sm me-1 wl-spinner-xs"></span>檢索中...</span>`;
 
     case "done":
       return `<span class="badge bg-success">找到 ${count} 個作品</span>`;
 
     case "empty":
-      return `<span class="badge border text-white-50" style="background-color: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.25);">無符合結果</span>`;
+      return `<span class="badge border text-white-50 wl-bgm-status-empty">無符合結果</span>`;
 
     case "error":
       return `<span class="badge bg-danger">來源連線異常</span>`;
@@ -5352,11 +5355,11 @@ function openTheaterWithUrl(
       `<span class="text-truncate">${escapeHtml(fullTitle)}</span>` +
       (isBlocked
         ? currentEp && currentEp.customSourceId
-          ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="自訂來源沒有解析出影片網址，請於新分頁觀看"><i class="bi bi-exclamation-triangle-fill"></i> 無法站內播放</span>`
-          : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="此來源設有防內嵌保護，請於新分頁觀看"><i class="bi bi-shield-lock-fill"></i> 防內嵌保護</span>`
+          ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2 flex-shrink-0 wl-fs-072" title="自訂來源沒有解析出影片網址，請於新分頁觀看"><i class="bi bi-exclamation-triangle-fill"></i> 無法站內播放</span>`
+          : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-2 flex-shrink-0 wl-fs-072" title="此來源設有防內嵌保護，請於新分頁觀看"><i class="bi bi-shield-lock-fill"></i> 防內嵌保護</span>`
         : isDirectVideo
-          ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="原生播放器：支援畫面直接點擊暫停/播放與進度條雙向同步"><i class="bi bi-play-circle-fill"></i> 原生同步</span>`
-          : `<span class="badge bg-secondary-subtle text-secondary border ms-2 flex-shrink-0" style="font-size: 0.72rem;" title="內嵌播放器：受跨域安全限制，請用【空白鍵 Space】或下方控制條進行同步"><i class="bi bi-window"></i> 內嵌模式</span>`);
+          ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-2 flex-shrink-0 wl-fs-072" title="原生播放器：支援畫面直接點擊暫停/播放與進度條雙向同步"><i class="bi bi-play-circle-fill"></i> 原生同步</span>`
+          : `<span class="badge bg-secondary-subtle text-secondary border ms-2 flex-shrink-0 wl-fs-072" title="內嵌播放器：受跨域安全限制，請用【空白鍵 Space】或下方控制條進行同步"><i class="bi bi-window"></i> 內嵌模式</span>`);
   }
 
   const video = document.getElementById("kazumiVideoPlayer");
@@ -6240,8 +6243,8 @@ function renderKazumiSwitchButtons(currentSourceId) {
   const box = document.querySelector("#kazumiBlockedFallback .d-flex.flex-wrap");
   if (!box) return;
   box.querySelectorAll("[data-switch-source]").forEach((b) => b.remove());
-  const biliBtn = box.querySelector('[onclick*="bilibili"]');
-  box.querySelectorAll('[onclick*="quickSwitchKazumiSource"]').forEach((b) => { if (b !== biliBtn) b.remove(); });
+  const biliBtn = box.querySelector('[data-on-click="quickSwitchKazumiSource"][data-args*="bilibili"]');
+  box.querySelectorAll('[data-on-click="quickSwitchKazumiSource"]').forEach((b) => { if (b !== biliBtn) b.remove(); });
   getKazumiSources()
     .filter((s) => s.id !== currentSourceId)
     .slice(0, 3)
@@ -7413,11 +7416,11 @@ function renderDanmakuList(list, keyword = "") {
       return `
             <div class="p-2 rounded bg-black bg-opacity-40 border border-secondary border-opacity-50 d-flex align-items-center justify-content-between gap-2 hover-bg-light transition-all">
                 <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
-                    <span class="badge bg-dark border border-secondary text-info font-monospace flex-shrink-0" style="font-size: 0.75rem; cursor: pointer;" onclick="window.jumpToDanmakuTime(${item.numericTime || 0})" title="點擊直接將彈幕時間軸同步至此時間點">${timeStr}</span>
-                    <span class="rounded-circle flex-shrink-0" style="width: 10px; height: 10px; background-color: ${color}; box-shadow: 0 0 4px ${color};"></span>
+                    <span class="badge bg-dark border border-secondary text-info font-monospace flex-shrink-0 wl-danmaku-time-badge" ${WLActions.attrs("click", "jumpToDanmakuTime", [item.numericTime || 0])} title="點擊直接將彈幕時間軸同步至此時間點">${timeStr}</span>
+                    <span class="rounded-circle flex-shrink-0" data-style="width: 10px; height: 10px; background-color: ${color}; box-shadow: 0 0 4px ${color};"></span>
                     <span class="small text-white text-truncate" title="${escapeHtml(item.content)}">${escapeHtml(item.content)}</span>
                 </div>
-                <button type="button" class="btn btn-outline-success btn-xs rounded-pill flex-shrink-0 px-2" onclick="window.fireTestDanmaku(${jsArg(item.content)}, ${jsArg(color)})" title="立即在畫面上飄送此條彈幕">
+                <button type="button" class="btn btn-outline-success btn-xs rounded-pill flex-shrink-0 px-2" ${WLActions.attrs("click", "fireTestDanmaku", [item.content, color])} title="立即在畫面上飄送此條彈幕">
                     <i class="bi bi-play-fill"></i> 試發
                 </button>
             </div>
@@ -9312,7 +9315,7 @@ window.renderMangaBookshelf = function () {
                 <i class="bi bi-collection fs-1 text-primary opacity-50 mb-2"></i>
                 <div class="fw-semibold fs-6 text-white mb-1">條漫書架目前尚無藏書</div>
                 <div class="text-white-50 small mb-3">可在上方搜尋漫畫或選集抽屜點擊「+ 放進書架」，即可將喜愛的作品陳列於此！</div>
-                <button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openMangaSearchModal('')">
+                <button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-on-click="openMangaSearchModal" data-args='[""]'>
                     <i class="bi bi-search me-1"></i> 前往搜尋漫畫
                 </button>
             </div>
@@ -9342,7 +9345,7 @@ window.renderMangaBookshelf = function () {
                 </div>
                 <div class="book-3d-spine"></div>
                 <div class="book-3d-cover">
-                    <img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=400&q=80'">
+                    <img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title)}" loading="lazy" data-fallback-src="https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=400&q=80">
                     <div class="book-cover-crease"></div>
                     <div class="book-cover-gloss"></div>
                 </div>
@@ -9405,10 +9408,10 @@ window.renderNovelBookshelf = function () {
                 <div class="fw-bold fs-6 novel-empty-tip-title mb-1">小說書房目前尚無藏書</div>
                 <div class="novel-empty-tip-desc small mb-3">可在上方搜尋輕小說或點擊「上傳電子書」，即可將喜愛的作品陳列於此！</div>
                 <div class="d-flex gap-2">
-                    <button class="btn btn-sm btn-success rounded-pill px-3 fw-semibold shadow-sm" onclick="openNovelSearchModal('')">
+                    <button class="btn btn-sm btn-success rounded-pill px-3 fw-semibold shadow-sm" data-on-click="openNovelSearchModal" data-args='[""]'>
                         <i class="bi bi-search me-1"></i> 搜尋線上小說
                     </button>
-                    <button class="btn btn-sm btn-success rounded-pill px-3" onclick="document.getElementById('novelLocalFileInput').click()">
+                    <button class="btn btn-sm btn-success rounded-pill px-3" data-on-click="triggerElementClick" data-args='["novelLocalFileInput"]'>
                         <i class="bi bi-upload me-1"></i> 上傳本機小說
                     </button>
                 </div>
@@ -9451,7 +9454,7 @@ window.renderNovelBookshelf = function () {
                 </div>
                 <div class="book-3d-spine"></div>
                 <div class="book-3d-cover">
-                    <img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80'">
+                    <img src="${escapeHtml(book.cover)}" alt="${escapeHtml(book.title)}" loading="lazy" data-fallback-src="https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80">
                     <div class="book-cover-crease"></div>
                     <div class="book-cover-gloss"></div>
                 </div>
@@ -9686,9 +9689,9 @@ function renderMangaStandby() {
                         </div>
                     </div>
                     <div class="d-flex gap-2">
-                        <div class="input-group input-group-sm" style="width: 260px;">
-                            <input type="text" id="mangaStandbySearchInput" class="form-control bg-dark text-white border-secondary" placeholder="搜尋漫畫加入書架..." onkeydown="if(event.key==='Enter') searchMangaFromStandby()">
-                            <button class="btn btn-primary" type="button" onclick="searchMangaFromStandby()"><i class="bi bi-search"></i> 搜尋</button>
+                        <div class="input-group input-group-sm wl-w-260">
+                            <input type="text" id="mangaStandbySearchInput" class="form-control bg-dark text-white border-secondary" placeholder="搜尋漫畫加入書架..." data-on-keydown="searchMangaFromStandby" data-key="Enter">
+                            <button class="btn btn-primary" type="button" data-on-click="searchMangaFromStandby"><i class="bi bi-search"></i> 搜尋</button>
                         </div>
                     </div>
                 </div>
@@ -9700,7 +9703,7 @@ function renderMangaStandby() {
                     <div class="bookshelf-plank"></div>
                 </div>
                 <!-- 漫畫閱讀歷史紀錄區 -->
-                <div id="mangaRecentHistoryBox" class="mt-2 text-start w-100" style="display: none;"></div>
+                <div id="mangaRecentHistoryBox" class="mt-2 text-start w-100" data-style="display: none;"></div>
             </div>
         `;
 
@@ -9851,10 +9854,10 @@ function renderMangaSearchResults(results, q) {
     const sourceName = m.source || (isCopy ? "CopyManga" : "包子漫畫");
 
     const sourceBadgeHtml = isCustom
-      ? `<span class="badge bg-info bg-opacity-75 text-dark px-2 py-0 border border-info border-opacity-50" style="font-size: 0.72rem; vertical-align: middle;"><i class="bi bi-sliders me-1"></i>${escapeHtml(sourceName)}</span>`
+      ? `<span class="badge bg-info bg-opacity-75 text-dark px-2 py-0 border border-info border-opacity-50 wl-source-tag-badge"><i class="bi bi-sliders me-1"></i>${escapeHtml(sourceName)}</span>`
       : isCopy
-      ? `<span class="badge bg-primary bg-opacity-75 text-light px-2 py-0 border border-primary border-opacity-50" style="font-size: 0.72rem; vertical-align: middle;"><i class="bi bi-c-circle me-1"></i>CopyManga</span>`
-      : `<span class="badge bg-warning bg-opacity-75 text-dark px-2 py-0 border border-warning border-opacity-50" style="font-size: 0.72rem; vertical-align: middle;"><i class="bi bi-box-seam me-1"></i>包子漫畫</span>`;
+      ? `<span class="badge bg-primary bg-opacity-75 text-light px-2 py-0 border border-primary border-opacity-50 wl-source-tag-badge"><i class="bi bi-c-circle me-1"></i>CopyManga</span>`
+      : `<span class="badge bg-warning bg-opacity-75 text-dark px-2 py-0 border border-warning border-opacity-50 wl-source-tag-badge"><i class="bi bi-box-seam me-1"></i>包子漫畫</span>`;
 
     const inShelf =
       typeof window.getMangaBookshelf === "function" &&
@@ -9870,37 +9873,37 @@ function renderMangaSearchResults(results, q) {
       : "將此漫畫放進條漫立體書架";
 
     card.innerHTML = `
-            <img src="${escapeHtml(coverUrl)}" class="rounded shadow-sm" alt="${escapeHtml(m.title)}" style="width: 54px; height: 72px; object-fit: cover;" onerror="this.src='https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=300&q=80'">
+            <img src="${escapeHtml(coverUrl)}" class="rounded shadow-sm wl-manga-result-thumb" alt="${escapeHtml(m.title)}" data-fallback-src="https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=300&q=80">
             <div class="overflow-hidden flex-grow-1">
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <h6 class="fw-bold text-white mb-0 text-truncate" title="${escapeHtml(m.title)}">${escapeHtml(m.title)}</h6>
                     ${sourceBadgeHtml}
                 </div>
-                <div class="small text-truncate mb-1" style="color: #cbd5e1;">
+                <div class="small text-truncate mb-1 wl-text-slate-300">
                     <span class="text-primary me-2"><i class="bi bi-person"></i> ${escapeHtml(m.author || "未知作者")}</span>
-                    <span class="text-muted" style="font-size: 0.75rem;">來源：${escapeHtml(sourceName)}</span>
+                    <span class="text-muted wl-fs-075">來源：${escapeHtml(sourceName)}</span>
                 </div>
-                <div class="small text-truncate" style="font-size: 0.8rem; color: #94a3b8;">${escapeHtml(m.brief || "全網精選條漫資源")}</div>
+                <div class="small text-truncate wl-text-slate-400-fs080">${escapeHtml(m.brief || "全網精選條漫資源")}</div>
             </div>
             <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
                 <div class="d-flex align-items-center gap-1">
-                    <button class="btn btn-xs btn-outline-warning rounded-pill px-2" onclick="window.AiSummary && AiSummary.explain({ kind: 'manga', title: ${jsArg(m.title)}, desc: ${jsArg(`作者：${m.author || "未知"}${m.brief ? "；簡介：" + m.brief : ""}`)} })" title="用 AI 解說這部漫畫在講什麼"><i class="bi bi-stars"></i> AI</button>
-                    <button class="btn btn-xs ${shelfBtnClass} rounded-pill px-2" onclick="toggleMangaBookshelfItem(${jsArg(m.title)}, ${jsArg(coverUrl)}, this)" title="${shelfBtnTitle}">
+                    <button class="btn btn-xs btn-outline-warning rounded-pill px-2" ${WLActions.attrs("click", "explainAiSummary", ["manga", m.title, `作者：${m.author || "未知"}${m.brief ? "；簡介：" + m.brief : ""}`])} title="用 AI 解說這部漫畫在講什麼"><i class="bi bi-stars"></i> AI</button>
+                    <button class="btn btn-xs ${shelfBtnClass} rounded-pill px-2" ${WLActions.attrs("click", "toggleMangaBookshelfItem", [m.title, coverUrl, "$el"])} title="${shelfBtnTitle}">
                         ${shelfBtnText}
                     </button>
                     <div class="dropdown d-inline-block">
                         <button class="btn btn-xs btn-outline-info dropdown-toggle rounded-pill px-2 bookmark-watch-status-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="檢視或更改 Bangumi 閱讀狀態">
                             <i class="bi bi-book"></i> <span id="${escapeHtml(statusTagId)}">辨識中...</span>
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow-sm" style="font-size: 0.8rem; z-index: 1060;">
-                            <li><h6 class="dropdown-header small" style="color: #38bdf8 !important;">Bangumi 閱讀狀態</h6></li>
-                            <li><a class="dropdown-item" href="#" onclick="applyBangumiStatusChange(${jsArg(m.title)}, 3, true, ${jsArg(statusTagId)}); return false;"><i class="bi bi-play-circle text-success me-1"></i> 已在讀</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="applyBangumiStatusChange(${jsArg(m.title)}, 1, true, ${jsArg(statusTagId)}); return false;"><i class="bi bi-heart text-danger me-1"></i> 想讀</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="applyBangumiStatusChange(${jsArg(m.title)}, 2, true, ${jsArg(statusTagId)}); return false;"><i class="bi bi-check2-circle text-primary me-1"></i> 已讀過</a></li>
+                        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow-sm wl-bgm-dropdown-1060">
+                            <li><h6 class="dropdown-header small wl-bgm-dropdown-header">Bangumi 閱讀狀態</h6></li>
+                            <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "applyBangumiStatusChange", [m.title, 3, true, statusTagId], { prevent: true })}><i class="bi bi-play-circle text-success me-1"></i> 已在讀</a></li>
+                            <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "applyBangumiStatusChange", [m.title, 1, true, statusTagId], { prevent: true })}><i class="bi bi-heart text-danger me-1"></i> 想讀</a></li>
+                            <li><a class="dropdown-item" href="#" ${WLActions.attrs("click", "applyBangumiStatusChange", [m.title, 2, true, statusTagId], { prevent: true })}><i class="bi bi-check2-circle text-primary me-1"></i> 已讀過</a></li>
                         </ul>
                     </div>
                 </div>
-                <button class="btn btn-sm btn-outline-primary text-nowrap rounded-pill px-3 w-100" onclick="selectManga(${jsArg(m.id)}, ${jsArg(m.title)}, ${jsArg(coverUrl)}, ${jsArg(m.author || "")}, ${jsArg(m.alias || "")}, ${jsArg(sourceName)})">
+                <button class="btn btn-sm btn-outline-primary text-nowrap rounded-pill px-3 w-100" ${WLActions.attrs("click", "selectManga", [m.id, m.title, coverUrl, m.author || "", m.alias || "", sourceName])}>
                     <i class="bi bi-list-ol"></i> 選集
                 </button>
             </div>
@@ -9942,10 +9945,10 @@ window.selectManga = async function (
   const isCustom = mangaId && mangaId.startsWith("crule:");
 
   const badgeHtml = isCustom
-    ? `<span class="badge bg-info bg-opacity-75 text-dark px-2 py-0 border border-info border-opacity-50" style="font-size: 0.72rem; vertical-align: middle;"><i class="bi bi-sliders me-1"></i>${escapeHtml(source || "自訂規則")}</span>`
+    ? `<span class="badge bg-info bg-opacity-75 text-dark px-2 py-0 border border-info border-opacity-50 wl-source-tag-badge"><i class="bi bi-sliders me-1"></i>${escapeHtml(source || "自訂規則")}</span>`
     : isCopy
-    ? `<span class="badge bg-primary bg-opacity-75 text-light px-2 py-0 border border-primary border-opacity-50" style="font-size: 0.72rem; vertical-align: middle;"><i class="bi bi-c-circle me-1"></i>CopyManga</span>`
-    : `<span class="badge bg-warning bg-opacity-75 text-dark px-2 py-0 border border-warning border-opacity-50" style="font-size: 0.72rem; vertical-align: middle;"><i class="bi bi-box-seam me-1"></i>包子漫畫</span>`;
+    ? `<span class="badge bg-primary bg-opacity-75 text-light px-2 py-0 border border-primary border-opacity-50 wl-source-tag-badge"><i class="bi bi-c-circle me-1"></i>CopyManga</span>`
+    : `<span class="badge bg-warning bg-opacity-75 text-dark px-2 py-0 border border-warning border-opacity-50 wl-source-tag-badge"><i class="bi bi-box-seam me-1"></i>包子漫畫</span>`;
 
   if (summaryBox) {
     summaryBox.classList.remove("d-none");
@@ -10024,7 +10027,7 @@ function renderMangaChaptersGrid(mangaId, chapters) {
                 <i class="bi bi-shield-lock text-warning fs-3 mb-2 d-block"></i>
                 <div class="fw-bold mb-1 text-light">暫無可用線上章節</div>
                 <div class="small text-muted mb-3">此作品可能受源站官方 APP 權限保護或線上暫無庫存，建議返回更換關鍵字或點擊其他備援條目。</div>
-                <button class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="backToMangaSearchResults()">
+                <button class="btn btn-sm btn-outline-info rounded-pill px-3" data-on-click="backToMangaSearchResults">
                     <i class="bi bi-arrow-left"></i> 返回搜尋結果
                 </button>
             </div>
@@ -10106,7 +10109,7 @@ window.loadMangaChapter = async function (
   if (wrapper) {
     wrapper.innerHTML = `
             <div class="text-center py-5 my-5 text-secondary">
-                <div class="spinner-border text-primary mb-3" style="width: 2.5rem; height: 2.5rem;" role="status"></div>
+                <div class="spinner-border text-primary mb-3 wl-spinner-lg" role="status"></div>
                 <h5 class="fw-bold text-white mb-1">正在載入【${escapeHtml(chapterTitle)}】條漫長圖...</h5>
                 <p class="small text-secondary">穿透防盜鏈並建立垂直無縫畫布</p>
             </div>
@@ -10141,7 +10144,7 @@ window.loadMangaChapter = async function (
                     <i class="bi bi-exclamation-triangle fs-1 d-block mb-3"></i>
                     <h5 class="fw-bold mb-1">條漫載入失敗</h5>
                     <p class="small text-secondary mb-3">${escapeHtml(err.message)}</p>
-                    <button class="btn btn-outline-light btn-sm rounded-pill px-3" onclick="loadMangaChapter(${jsArg(mangaId)}, ${jsArg(chapterId)}, ${jsArg(chapterTitle)}, ${chapterIndex})">
+                    <button class="btn btn-outline-light btn-sm rounded-pill px-3" ${WLActions.attrs("click", "loadMangaChapter", [mangaId, chapterId, chapterTitle, chapterIndex])}>
                         <i class="bi bi-arrow-repeat"></i> 重試
                     </button>
                 </div>
@@ -10469,12 +10472,6 @@ let currentNovelSource = (() => {
   return NOVEL_SOURCES[saved] || saved.startsWith("custom-") ? saved : "syosetu";
 })();
 
-// 產生可安全放進 onclick="fn(...)" 的 JS 字串參數 (避免標題含引號時破壞屬性)
-// 做法：JSON.stringify 加上引號並跳脫特殊字元，再 escapeHtml 轉掉 HTML 的 " 符號。
-function novelJsArg(value) {
-  return jsArg(value);
-}
-
 // 讀取後端錯誤訊息；後端未啟動或回傳非 JSON 時給通用訊息
 // 回傳 { ok:true, json } 或 { ok:false, error }，讓呼叫端統一用 if (!r.ok) 處理，不必每次寫 try/catch。
 async function readNovelApi(resp) {
@@ -10712,9 +10709,8 @@ function renderNovelSearchResults(novels, q = "", sourceName = "") {
                 <div class="col-3 col-sm-2 text-center p-2">
                     <img src="${escapeHtml(n.cover || "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=200")}" 
                          alt="${escapeHtml(n.title)}" 
-                         class="img-fluid rounded-2 shadow-sm" 
-                         style="max-height: 105px; object-fit: cover;"
-                         onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=200'">
+                         class="img-fluid rounded-2 shadow-sm wl-novel-result-cover" 
+                         data-fallback-src="https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=200">
                 </div>
                 <div class="col-9 col-sm-10">
                     <div class="card-body py-2 pe-3 ps-1">
@@ -10725,17 +10721,17 @@ function renderNovelSearchResults(novels, q = "", sourceName = "") {
                             </h6>
                             <span class="badge bg-success-subtle text-success small">${escapeHtml(n.status || "完結")}</span>
                         </div>
-                        <div class="small mb-1" style="color: #cbd5e1;">
+                        <div class="small mb-1 wl-text-slate-300">
                             <span><i class="bi bi-person text-success"></i> ${escapeHtml(n.author || "佚名")}</span>
                             <span class="mx-2">·</span>
                             <span><i class="bi bi-tag text-success"></i> ${escapeHtml(n.category || n.sourceName || "小說")}</span>
                         </div>
-                        <p class="card-text small text-truncate mb-2" style="max-width: 480px; color: #94a3b8;">${escapeHtml(n.intro || "")}</p>
+                        <p class="card-text small text-truncate mb-2 wl-text-slate-400-max480">${escapeHtml(n.intro || "")}</p>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <button class="btn btn-sm btn-success rounded-pill px-3" onclick="selectNovel(${novelJsArg(n.id)}, ${novelJsArg(n.title)}, ${novelJsArg(n.cover || "")}, ${novelJsArg(n.author || "")}, ${novelJsArg(n.intro || "")}, ${novelJsArg(n.source || "")})">
+                            <button class="btn btn-sm btn-success rounded-pill px-3" ${WLActions.attrs("click", "selectNovel", [n.id, n.title, n.cover || "", n.author || "", n.intro || "", n.source || ""])}>
                                 <i class="bi bi-book-half me-1"></i> 開始閱讀 / 選集
                             </button>
-                            <button class="btn btn-sm ${shelfBtnClass} rounded-pill px-3" onclick="toggleNovelBookshelfItem(${novelJsArg(n.title)}, ${novelJsArg(n.cover || "")}, this)" title="${shelfBtnTitle}">
+                            <button class="btn btn-sm ${shelfBtnClass} rounded-pill px-3" ${WLActions.attrs("click", "toggleNovelBookshelfItem", [n.title, n.cover || "", "$el"])} title="${shelfBtnTitle}">
                                 ${shelfBtnText}
                             </button>
                         </div>
@@ -10878,7 +10874,7 @@ function renderNovelChapterList(chapters, novelId, title) {
                 (ch, idx) => `
                 <div class="col-12 col-sm-6">
                     <button class="btn btn-sm btn-outline-secondary w-100 text-start text-truncate py-2 px-3 d-flex align-items-center justify-content-between chapter-select-btn ${novelState.currentChapterIdx === idx ? "border-success text-success bg-success bg-opacity-10 active" : ""}"
-                            onclick="loadNovelChapter(${novelJsArg(novelId)}, ${novelJsArg(ch.id)}, ${idx}, ${novelJsArg(title)})">
+                            ${WLActions.attrs("click", "loadNovelChapter", [novelId, ch.id, idx, title])}>
                         <span class="text-truncate">${escapeHtml(ch.title)}</span>
                         <i class="bi bi-chevron-right small opacity-50 ms-2"></i>
                     </button>
@@ -10914,7 +10910,7 @@ function renderNovelParagraphs(paragraphsEl, paragraphs) {
   paragraphsEl.innerHTML = paragraphs
     .map(
       (p) => `
-            <p class="mb-4 text-justify" style="text-indent: 2em; line-height: 2.2;">${escapeHtml(p)}</p>
+            <p class="mb-4 text-justify wl-novel-paragraph">${escapeHtml(p)}</p>
         `,
     )
     .join("");
@@ -11178,7 +11174,7 @@ function renderLocalNovelChapterList() {
                 (ch, idx) => `
                 <div class="col-12 col-md-6 col-lg-4">
                     <button class="btn btn-sm ${novelState.currentChapterIdx === idx ? "btn-success fw-bold text-white shadow-sm" : "btn-outline-light text-white-50"} w-100 text-truncate text-start px-3 py-2 border rounded-3"
-                            onclick="selectLocalNovelChapter(${idx})"
+                            ${WLActions.attrs("click", "selectLocalNovelChapter", [idx])}
                             title="${escapeHtml(ch.title)}">
                         <i class="bi ${novelState.currentChapterIdx === idx ? "bi-bookmark-check-fill text-white" : "bi-file-text"} me-2"></i>
                         <span>${escapeHtml(ch.title)}</span>
@@ -12014,17 +12010,17 @@ function renderCalendarDayAnime(dayId) {
 
     col.innerHTML = `
             <div class="card bgm-anime-card shadow-sm">
-                <div class="bgm-anime-cover-box" style="cursor: pointer;" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" onclick="openKazumiFromElement(this)">
-                    <img src="${escapeHtml(cover)}" class="bgm-anime-cover-img" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=700&q=80'">
+                <div class="bgm-anime-cover-box wl-cursor-pointer" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" data-on-click="openKazumiFromElement" data-args='["$el"]'>
+                    <img src="${escapeHtml(cover)}" class="bgm-anime-cover-img" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=700&q=80">
                     <div class="bgm-rating-badge">${score}</div>
                 </div>
                 <div class="p-2 d-flex flex-column flex-grow-1">
-                    <h6 class="small fw-bold text-truncate mb-2" title="${escapeHtml(title)}" style="cursor: pointer;" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" onclick="openKazumiFromElement(this)">${escapeHtml(title)}</h6>
+                    <h6 class="small fw-bold text-truncate mb-2 wl-cursor-pointer" title="${escapeHtml(title)}" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" data-on-click="openKazumiFromElement" data-args='["$el"]'>${escapeHtml(title)}</h6>
                     <div class="mt-auto d-flex flex-column gap-1">
-                        <button class="btn btn-outline-primary btn-xs w-100" data-title="${escapeHtml(title)}" data-url="${escapeHtml(bgmUrl)}" data-cover="${escapeHtml(cover)}" onclick="collectBangumiFromElement(this)">
+                        <button class="btn btn-outline-primary btn-xs w-100" data-title="${escapeHtml(title)}" data-url="${escapeHtml(bgmUrl)}" data-cover="${escapeHtml(cover)}" data-on-click="collectBangumiFromElement" data-args='["$el"]'>
                             <i class="bi bi-bookmark-plus"></i> 一鍵收藏
                         </button>
-                        <button class="btn btn-outline-danger btn-xs w-100" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" onclick="openKazumiFromElement(this)">
+                        <button class="btn btn-outline-danger btn-xs w-100" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" data-on-click="openKazumiFromElement" data-args='["$el"]'>
                             <i class="bi bi-broadcast"></i> 播放來源與觀看
                         </button>
                     </div>
@@ -12760,13 +12756,13 @@ window.searchKazumiAnime = async function (keyword = null) {
         col.innerHTML = `
                     <div class="card bgm-anime-card shadow-sm h-100">
                         <div class="bgm-anime-cover-box">
-                            <img src="${escapeHtml(cover)}" class="bgm-anime-cover-img" alt="${escapeHtml(item.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=80'">
+                            <img src="${escapeHtml(cover)}" class="bgm-anime-cover-img" alt="${escapeHtml(item.title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-src="https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=80">
                             <div class="bgm-rating-badge bg-danger text-white border-0">${data.source} 源</div>
                         </div>
                         <div class="p-2 d-flex flex-column flex-grow-1">
                             <h6 class="small fw-bold text-truncate mb-2" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h6>
                             <div class="mt-auto">
-                                <button class="btn btn-danger btn-xs w-100 d-flex align-items-center justify-content-center gap-1" data-title="${escapeHtml(item.title)}" data-url="${escapeHtml(item.detailUrl)}" data-source="${escapeHtml(data.source)}" onclick="watchKazumiFromElement(this)">
+                                <button class="btn btn-danger btn-xs w-100 d-flex align-items-center justify-content-center gap-1" data-title="${escapeHtml(item.title)}" data-url="${escapeHtml(item.detailUrl)}" data-source="${escapeHtml(data.source)}" data-on-click="watchKazumiFromElement" data-args='["$el"]'>
                                     <i class="bi bi-play-circle-fill"></i> 在線觀看全集
                                 </button>
                             </div>
@@ -14044,7 +14040,7 @@ window.renderAnimeHistoryStandby = function () {
                 <div class="card bg-black bg-opacity-70 border border-secondary border-opacity-50 p-4 text-center rounded-3">
                     <i class="bi bi-clock-history fs-3 text-danger opacity-75 mb-2"></i>
                     <div class="text-white-50 small mb-1">暫無最近觀看紀錄</div>
-                    <div class="text-secondary" style="font-size: 0.72rem;">播放過的動漫、B站或 YouTube 影片將自動記錄於此</div>
+                    <div class="text-secondary wl-fs-072">播放過的動漫、B站或 YouTube 影片將自動記錄於此</div>
                 </div>
             `;
 
@@ -14052,7 +14048,7 @@ window.renderAnimeHistoryStandby = function () {
     }
 
     box.innerHTML = `
-            <div class="d-flex flex-column gap-2 overflow-auto pe-1" style="max-height: 420px; min-height: 80px;">
+            <div class="d-flex flex-column gap-2 overflow-auto pe-1 wl-history-scroll-420">
                 ${history
                   .map((item) => {
                     const pct =
@@ -14072,10 +14068,10 @@ window.renderAnimeHistoryStandby = function () {
 
                     let platformBadge =
                       item.platform === "youtube"
-                        ? `<span class="badge bg-danger text-nowrap" style="font-size:0.68rem;"><i class="bi bi-youtube me-1"></i>YT</span>`
+                        ? `<span class="badge bg-danger text-nowrap wl-fs-068"><i class="bi bi-youtube me-1"></i>YT</span>`
                         : item.platform === "bilibili"
-                          ? `<span class="badge text-nowrap" style="font-size:0.68rem; background-color: #00aeec !important; color: #fff;"><i class="bi bi-tv me-1"></i>B站</span>`
-                          : `<span class="badge bg-warning text-dark text-nowrap" style="font-size:0.68rem;"><i class="bi bi-film me-1"></i>動漫</span>`;
+                          ? `<span class="badge text-nowrap wl-history-bili-badge"><i class="bi bi-tv me-1"></i>B站</span>`
+                          : `<span class="badge bg-warning text-dark text-nowrap wl-fs-068"><i class="bi bi-film me-1"></i>動漫</span>`;
 
                     const defaultImg = window.getFallbackAnimeCover
                       ? window.getFallbackAnimeCover(item.title, item.platform)
@@ -14084,24 +14080,24 @@ window.renderAnimeHistoryStandby = function () {
                     return `
                         <div class="d-flex align-items-center gap-2 p-2 rounded bg-black bg-opacity-60 border border-secondary border-opacity-40 hover-bg-light transition-all position-relative shadow-sm">
                             <img src="${escapeHtml(item.cover || defaultImg)}" 
-                                 style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px; flex-shrink: 0;" 
-                                 onerror="this.src='${escapeHtml(defaultImg)}'"
+                                 class="wl-history-anime-thumb" 
+                                 data-fallback-src="${escapeHtml(defaultImg)}"
                                  alt="${escapeHtml(item.title)}">
-                            <div class="flex-grow-1 overflow-hidden" style="min-width: 0;">
+                            <div class="flex-grow-1 overflow-hidden wl-min-w-0">
                                 <div class="d-flex align-items-center gap-1 mb-1">
                                     ${platformBadge}
                                     <div class="fw-semibold text-white small text-truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
                                 </div>
-                                <div class="d-flex align-items-center justify-content-between text-secondary small" style="font-size: 0.75rem;">
-                                    <span class="history-ep-title-badge text-truncate me-2" style="max-width: 140px;" title="${escapeHtml(item.epTitle || "正片")}">${escapeHtml(item.epTitle || "正片")}</span>
+                                <div class="d-flex align-items-center justify-content-between text-secondary small wl-fs-075">
+                                    <span class="history-ep-title-badge text-truncate me-2 wl-max-w-140" title="${escapeHtml(item.epTitle || "正片")}">${escapeHtml(item.epTitle || "正片")}</span>
                                     <span class="font-monospace text-warning text-nowrap">${pct > 0 ? pct + "%" : timeStr}</span>
                                 </div>
                             </div>
                             <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-1">
-                                <button class="btn btn-sm btn-danger px-2 text-nowrap rounded-pill py-0 d-flex align-items-center gap-1" style="font-size: 0.72rem; height: 26px;" onclick="resumeWatchHistory(${jsArg(item.id)}); toggleTheaterFloatingHistory(false);" title="繼續播放此進度">
+                                <button class="btn btn-sm btn-danger px-2 text-nowrap rounded-pill py-0 d-flex align-items-center gap-1 wl-history-resume-btn" ${WLActions.attrs("click", "resumeWatchHistoryAndClosePanel", [item.id])} title="繼續播放此進度">
                                     <i class="bi bi-play-fill"></i> 續播
                                 </button>
-                                <button type="button" class="btn btn-xs btn-outline-secondary border-0 p-1 text-white-50 hover-text-danger" onclick="deleteWatchHistoryItem(${jsArg(item.id)}, event)" title="刪除此紀錄">
+                                <button type="button" class="btn btn-xs btn-outline-secondary border-0 p-1 text-white-50 hover-text-danger" ${WLActions.attrs("click", "deleteWatchHistoryItem", [item.id, "$event"])} title="刪除此紀錄">
                                     <i class="bi bi-x-lg"></i>
                                 </button>
                             </div>
@@ -14160,38 +14156,8 @@ const watchHistoryGridComponent = {
       if (fallback && e.target.src !== fallback) e.target.src = fallback;
     },
   },
-  template: `
-    <div v-if="items.length === 0" class="col-12 py-5 text-center text-muted">
-      <i class="bi bi-clock-history fs-1 d-block mb-3 text-secondary opacity-50"></i>
-      <h6 class="fw-bold">目前尚無任何播放紀錄</h6>
-      <p class="small text-muted mb-0">當你在圖書館觀看動漫劇院、Bilibili 或 YouTube 影片時，系統會自動為你記錄集數與進度，隨時一鍵接續開播！</p>
-    </div>
-    <div v-for="r in items" :key="r.item.id" class="col-6 col-md-4 col-lg-3 col-xl-2">
-      <div class="card watch-history-card watch-history-card-compact h-100 shadow-sm border-0 position-relative">
-        <div class="watch-history-cover-wrap">
-          <span class="badge watch-history-badge" :class="r.platform.cls" :style="r.platform.style"><i class="bi me-1" :class="r.platform.icon"></i>{{ r.platform.label }}</span>
-          <button type="button" class="watch-history-del-btn" @click="remove(r.item.id, $event)" title="刪除此紀錄">
-            <i class="bi bi-x-lg"></i>
-          </button>
-          <img :src="r.item.cover || r.fallback" class="watch-history-cover" :alt="r.item.title" loading="lazy" @error="useFallback($event, r.fallback)">
-          <div class="watch-history-progress-bar">
-            <div class="watch-history-progress-fill" :style="{ width: r.pct + '%' }"></div>
-          </div>
-        </div>
-        <div class="card-body p-2 d-flex flex-column">
-          <h6 class="fw-bold mb-1 text-truncate" :title="r.item.title" style="font-size: 0.82rem;">{{ r.item.title }}</h6>
-          <div class="history-ep-title-badge text-truncate mb-1">{{ r.item.epTitle || "" }}</div>
-          <div class="d-flex align-items-center justify-content-between text-muted small mt-auto mb-2" style="font-size: 0.72rem;">
-            <span><i class="bi bi-clock me-1"></i>{{ r.timeStr }}</span>
-            <span class="fw-bold text-secondary">{{ r.pct > 0 ? r.pct + "%" : "未看完" }}</span>
-          </div>
-          <button class="btn btn-danger btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1 shadow-sm" @click="resume(r.item.id)">
-            <i class="bi bi-play-fill fs-6"></i> 繼續播放
-          </button>
-        </div>
-      </div>
-    </div>
-  `,
+  // 模板已移至 vue-templates/watch-history.html 預編譯為 window.WL_VUE_RENDER.watchHistory，
+  // 掛載時於 mountWatchHistoryGrids() 注入 render，以符合嚴格版 CSP（免 runtime 編譯、無 'unsafe-eval'）。
 };
 
 // 已掛載的網格：[{ el, app }]。無縫換頁後舊元素離開頁面，就卸載它的 app 再掛到新元素
@@ -14216,7 +14182,10 @@ function mountWatchHistoryGrids() {
       // 等 Vue 載入期間元素可能已被換掉或已被另一次呼叫掛好
       if (!el.isConnected || watchHistoryGridMounts.some((m) => m.el === el)) return;
       el.innerHTML = "";
-      const app = Vue.createApp(watchHistoryGridComponent);
+      const app = Vue.createApp({
+        ...watchHistoryGridComponent,
+        render: window.WL_VUE_RENDER && window.WL_VUE_RENDER.watchHistory,
+      });
       app.mount(el);
       watchHistoryGridMounts.push({ el, app });
     });
@@ -14489,28 +14458,30 @@ window.renderMangaHistoryStandby = function () {
 
     box.style.display = "block";
 
+    const fallbackMangaCover = window.getMangaHistoryFallbackCover();
+
     box.innerHTML = `
             <div class="card bg-black bg-opacity-75 border border-primary border-opacity-50 p-2 shadow-sm rounded-3">
                 <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-secondary border-opacity-25">
                     <small class="text-primary fw-bold"><i class="bi bi-clock-history me-1"></i>漫畫閱讀歷史紀錄 (${history.length})</small>
-                    <button type="button" class="btn btn-link btn-xs text-secondary p-0 text-decoration-none" onclick="clearMangaHistory()" title="清除全部紀錄">清除全部</button>
+                    <button type="button" class="btn btn-link btn-xs text-secondary p-0 text-decoration-none" data-on-click="clearMangaHistory" title="清除全部紀錄">清除全部</button>
                 </div>
-                <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto; scrollbar-width: thin;">
+                <div class="d-flex flex-column gap-2 wl-history-scroll-220">
                     ${history
                       .map(
                         (item, idx) => `
-                        <div class="d-flex align-items-center gap-2 p-1 rounded-2 bg-dark bg-opacity-50 border border-secondary border-opacity-25" style="transition: background 0.15s;">
-                            <img src="${escapeHtml(item.cover || MANGA_HISTORY_FALLBACK_COVER)}" style="width: 38px; height: 50px; object-fit: cover; border-radius: 4px; flex-shrink: 0;" onerror="this.onerror=null;this.src=window.getMangaHistoryFallbackCover()" alt="${escapeHtml(item.title)}">
+                        <div class="d-flex align-items-center gap-2 p-1 rounded-2 bg-dark bg-opacity-50 border border-secondary border-opacity-25 wl-history-row-hover">
+                            <img src="${escapeHtml(item.cover || MANGA_HISTORY_FALLBACK_COVER)}" class="wl-history-book-thumb" data-fallback-src="${escapeHtml(fallbackMangaCover)}" alt="${escapeHtml(item.title)}">
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold text-white small text-truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-                                <div class="text-primary small text-truncate" style="font-size: 0.75rem;">${escapeHtml(item.chapterTitle || "第 1 話")}</div>
+                                <div class="text-primary small text-truncate wl-fs-075">${escapeHtml(item.chapterTitle || "第 1 話")}</div>
                             </div>
                             <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                <button class="btn btn-xs btn-primary px-2 text-nowrap rounded-pill" onclick="resumeMangaHistory(${idx})">
+                                <button class="btn btn-xs btn-primary px-2 text-nowrap rounded-pill" ${WLActions.attrs("click", "resumeMangaHistory", [idx])}>
                                     <i class="bi bi-book-half"></i> 閱讀
                                 </button>
-                                <button class="btn btn-xs btn-link text-white-50 p-1" onclick="removeMangaHistoryItem(${idx})" title="刪除此紀錄">
-                                    <i class="bi bi-x-lg" style="font-size: 0.75rem;"></i>
+                                <button class="btn btn-xs btn-link text-white-50 p-1" ${WLActions.attrs("click", "removeMangaHistoryItem", [idx])} title="刪除此紀錄">
+                                    <i class="bi bi-x-lg wl-fs-075"></i>
                                 </button>
                             </div>
                         </div>
@@ -14653,24 +14624,24 @@ window.renderNovelHistoryStandby = function () {
             <div class="card border border-success border-opacity-50 p-2 shadow-sm rounded-3">
                 <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-secondary border-opacity-25">
                     <small class="text-success fw-bold"><i class="bi bi-clock-history me-1"></i>小說閱讀歷史紀錄 (${history.length})</small>
-                    <button type="button" class="btn btn-link btn-xs text-secondary p-0 text-decoration-none" onclick="clearNovelHistory()" title="清除全部紀錄">清除全部</button>
+                    <button type="button" class="btn btn-link btn-xs text-secondary p-0 text-decoration-none" data-on-click="clearNovelHistory" title="清除全部紀錄">清除全部</button>
                 </div>
-                <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto; scrollbar-width: thin;">
+                <div class="d-flex flex-column gap-2 wl-history-scroll-220">
                     ${history
                       .map(
                         (item, idx) => `
                         <div class="d-flex align-items-center gap-2 p-1 rounded-2 border border-secondary border-opacity-25">
-                            ${item.cover ? `<img src="${escapeHtml(item.cover)}" style="width: 38px; height: 50px; object-fit: cover; border-radius: 4px; flex-shrink: 0;" onerror="this.style.display='none'" alt="">` : `<i class="bi bi-book fs-3 text-success flex-shrink-0"></i>`}
+                            ${item.cover ? `<img src="${escapeHtml(item.cover)}" class="wl-history-book-thumb" data-fallback-hide alt="">` : `<i class="bi bi-book fs-3 text-success flex-shrink-0"></i>`}
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold small text-truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-                                <div class="text-success small text-truncate" style="font-size: 0.75rem;">${escapeHtml(item.chapterTitle || "")}</div>
+                                <div class="text-success small text-truncate wl-fs-075">${escapeHtml(item.chapterTitle || "")}</div>
                             </div>
                             <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                <button class="btn btn-xs btn-success px-2 text-nowrap rounded-pill" onclick="resumeNovelHistory(${idx})">
+                                <button class="btn btn-xs btn-success px-2 text-nowrap rounded-pill" ${WLActions.attrs("click", "resumeNovelHistory", [idx])}>
                                     <i class="bi bi-book-half"></i> 續讀
                                 </button>
-                                <button class="btn btn-xs btn-link text-secondary p-1" onclick="removeNovelHistoryItem(${idx})" title="刪除此紀錄">
-                                    <i class="bi bi-x-lg" style="font-size: 0.75rem;"></i>
+                                <button class="btn btn-xs btn-link text-secondary p-1" ${WLActions.attrs("click", "removeNovelHistoryItem", [idx])} title="刪除此紀錄">
+                                    <i class="bi bi-x-lg wl-fs-075"></i>
                                 </button>
                             </div>
                         </div>
@@ -14912,24 +14883,40 @@ function readGameHubList(key) {
   }
 }
 
-// 需要時才載入本地的 Vue（js/vendor/vue.global.prod.js）。
-// 首頁 index.html 沒放 Vue；而且從首頁「無縫換頁」進 ACG 時，新頁面的 <script> 不會被執行，
-// 所以不能只靠 acg.html 的 <script> 標籤，一律由這裡確保 Vue 已載入。載入失敗會清掉快取，下次可重試。
+// 需要時才載入本地的 Vue runtime（js/vendor/vue.runtime.global.prod.js）與預編譯模板（js/vue-templates.js）。
+// 嚴格版 CSP 禁止 'unsafe-eval'，不能使用內含編譯器的完整版 Vue；
+// 首頁 index.html 沒放 Vue，而且從首頁「無縫換頁」進 ACG 時，新頁面的 <script> 不會被執行，
+// 所以一律由這裡確保 runtime 與預編譯 render 函式都已載入。載入失敗會清掉快取，下次可重試。
 let vueLoadingPromise = null;
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`腳本載入失敗：${src}`));
+    };
+    document.head.appendChild(script);
+  });
+}
 function ensureVueLoaded() {
-  if (window.Vue) return Promise.resolve(window.Vue);
+  if (window.Vue && window.WL_VUE_RENDER) return Promise.resolve(window.Vue);
   if (!vueLoadingPromise) {
-    vueLoadingPromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "js/vendor/vue.global.prod.js";
-      script.onload = () => resolve(window.Vue);
-      script.onerror = () => {
+    vueLoadingPromise = (async () => {
+      try {
+        if (!window.Vue) {
+          await loadScriptOnce("js/vendor/vue.runtime.global.prod.js");
+        }
+        if (!window.WL_VUE_RENDER) {
+          await loadScriptOnce("js/vue-templates.js?v=20261217_csp");
+        }
+        return window.Vue;
+      } catch (err) {
         vueLoadingPromise = null;
-        script.remove();
-        reject(new Error("Vue 載入失敗"));
-      };
-      document.head.appendChild(script);
-    });
+        throw err;
+      }
+    })();
   }
   return vueLoadingPromise;
 }
@@ -15300,7 +15287,10 @@ function mountGameHub() {
     .then((Vue) => {
       // 等 Vue 載入的期間如果又換頁了，這次掛載就作廢
       if (gameHubMount !== entry || !el.isConnected) return null;
-      entry.app = Vue.createApp(gameHubComponent);
+      entry.app = Vue.createApp({
+        ...gameHubComponent,
+        render: window.WL_VUE_RENDER && window.WL_VUE_RENDER.gameHub,
+      });
       entry.vm = entry.app.mount(el);
       return entry.vm;
     })
@@ -15737,7 +15727,7 @@ function renderInDockerMenu(dropdownWrapper, port8090Active) {
                     <span class="d-none d-xl-inline">Docker</span>
                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill fs-xs">In Docker</span>
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="dockerMenuBtn" style="min-width: 270px;">
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm wl-min-w-270" aria-labelledby="dockerMenuBtn">
                     <li><h6 class="dropdown-header d-flex justify-content-between align-items-center">
                         <span><i class="bi bi-box-seam me-1"></i> 當前容器狀態</span>
                         <span class="badge bg-success rounded-pill">運行中</span>
@@ -15751,7 +15741,7 @@ function renderInDockerMenu(dropdownWrapper, port8090Active) {
                         ${
                           port8090Active === null
                             ? `
-                            <div class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted" style="cursor: default;">
+                            <div class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted wl-cursor-default">
                                 <span class="spinner-border spinner-border-sm text-secondary"></span>
                                 <div class="fw-semibold text-secondary">正在檢查 8090...</div>
                             </div>
@@ -15767,7 +15757,7 @@ function renderInDockerMenu(dropdownWrapper, port8090Active) {
                             </a>
                         `
                             : `
-                            <div class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted" style="cursor: default; opacity: 0.85;">
+                            <div class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted wl-cursor-default-muted">
                                 <i class="bi bi-slash-circle text-danger fs-6"></i>
                                 <div>
                                     <div class="fw-semibold text-secondary">前往 8090 (目前未開啟)</div>
@@ -16206,11 +16196,11 @@ function updateNavUserAvatar(avatar) {
         avatar = sessionStorage.getItem('web_library_custom_avatar_' + effectiveUser) || 'default';
     }
     if (avatar && (avatar.startsWith('data:image/') || avatar.startsWith('http'))) {
-        wrapper.innerHTML = `<img src="${escapeHtml(avatar)}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block;" alt="avatar">`;
+        wrapper.innerHTML = `<img src="${escapeHtml(avatar)}" class="wl-nav-avatar-img" alt="avatar">`;
     } else {
         const preset = AVATAR_PRESETS.find(p => p.id === avatar) || AVATAR_PRESETS[0];
         const iconHtml = (preset.icon || '<i class="bi bi-person-fill"></i>').replace(/fs-4/g, 'fs-6');
-        wrapper.innerHTML = `<span style="width: 22px; height: 22px; border-radius: 50%; background: ${preset.bg}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; overflow: hidden;">${iconHtml}</span>`;
+        wrapper.innerHTML = `<span data-style="width: 22px; height: 22px; border-radius: 50%; background: ${preset.bg}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; overflow: hidden;">${iconHtml}</span>`;
     }
 
     // 背景非同步向伺服器驗證與拉取最新使用者 Profile (若不同設備登入自動補齊自訂頭像)
@@ -16226,11 +16216,11 @@ function updateNavUserAvatar(avatar) {
                     if (serverAvatar && serverAvatar !== 'default' && serverAvatar !== cachedAvatar) {
                         sessionStorage.setItem('web_library_custom_avatar_' + effectiveUser, serverAvatar);
                         if (serverAvatar.startsWith('data:image/') || serverAvatar.startsWith('http')) {
-                            wrapper.innerHTML = `<img src="${escapeHtml(serverAvatar)}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block;" alt="avatar">`;
+                            wrapper.innerHTML = `<img src="${escapeHtml(serverAvatar)}" class="wl-nav-avatar-img" alt="avatar">`;
                         } else {
                             const preset = AVATAR_PRESETS.find(p => p.id === serverAvatar) || AVATAR_PRESETS[0];
                             const iconHtml = (preset.icon || '<i class="bi bi-person-fill"></i>').replace(/fs-4/g, 'fs-6');
-                            wrapper.innerHTML = `<span style="width: 22px; height: 22px; border-radius: 50%; background: ${preset.bg}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; overflow: hidden;">${iconHtml}</span>`;
+                            wrapper.innerHTML = `<span data-style="width: 22px; height: 22px; border-radius: 50%; background: ${preset.bg}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; overflow: hidden;">${iconHtml}</span>`;
                         }
                     }
                 }
@@ -16244,7 +16234,7 @@ function updateProfileModalAvatarPreview(avatar) {
     const preview = document.getElementById('profileAvatarPreview');
     if (!preview) return;
     if (avatar && (avatar.startsWith('data:image/') || avatar.startsWith('http'))) {
-        preview.innerHTML = `<img src="${escapeHtml(avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`;
+        preview.innerHTML = `<img src="${escapeHtml(avatar)}" class="wl-avatar-cover-circle">`;
         preview.style.backgroundColor = 'transparent';
     } else {
         const preset = AVATAR_PRESETS.find(p => p.id === avatar) || AVATAR_PRESETS[0];
@@ -16304,7 +16294,7 @@ function populateProfileForm(profileData, savedCustomAvatar) {
             customBtn.className = `avatar-choice-item ${profileData.avatar === savedCustomAvatar ? 'selected' : ''}`;
             customBtn.style.overflow = 'hidden';
             customBtn.title = '自訂上傳圖片';
-            customBtn.innerHTML = `<img src="${escapeHtml(savedCustomAvatar)}" alt="custom avatar" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`;
+            customBtn.innerHTML = `<img src="${escapeHtml(savedCustomAvatar)}" alt="custom avatar" class="wl-avatar-cover-circle">`;
             customBtn.onclick = () => {
                 document.querySelectorAll('.avatar-choice-item').forEach(el => el.classList.remove('selected'));
                 customBtn.classList.add('selected');
@@ -17229,3 +17219,246 @@ async function initOwnerSetupHint() {
 }
 document.addEventListener("DOMContentLoaded", initOwnerSetupHint);
 window.initOwnerSetupHint = initOwnerSetupHint; // 換頁後重新套用（導覽列會被換掉）
+
+// ================================================================
+// 嚴格版 CSP 動作輔助函式與白名單登記（配合 js/csp-actions.js）
+// ================================================================
+// 以下具名函式用來取代原本寫在 HTML 內嵌事件裡的複合運算式（多函式呼叫、讀鄰近輸入框、?. 鏈結等），
+// 並將 app.js 所有提供給 HTML 與動態模板觸發的函式顯式登記進 WLActions 白名單。
+function triggerElementClick(id) {
+  const el = document.getElementById(id);
+  if (el) el.click();
+}
+
+function unlockSearchInputReadonly(el) {
+  if (el) el.removeAttribute("readonly");
+}
+
+function closeProfileAndOpenShelfSettings() {
+  const modalEl = document.getElementById("editProfileModal");
+  if (modalEl && window.bootstrap) {
+    const inst = bootstrap.Modal.getInstance(modalEl);
+    if (inst) inst.hide();
+  }
+  if (typeof window.openPublicShelfSettings === "function") {
+    window.openPublicShelfSettings();
+  }
+}
+
+function closeImagePreviewModal() {
+  const modalEl = document.getElementById("imagePreviewModal");
+  if (modalEl && window.bootstrap) {
+    const inst = bootstrap.Modal.getInstance(modalEl);
+    if (inst) inst.hide();
+  }
+}
+
+function searchKazumiFromModalInput() {
+  const input = document.getElementById("kazumiModalKeywordInput");
+  window.searchKazumiFromModal(input ? input.value : "");
+}
+
+function searchAnimeFromTheaterHeader() {
+  const input = document.getElementById("theaterHeaderSearchInput");
+  window.searchAnimeFromTheater(input ? input.value : "");
+}
+
+function searchMangaFromHeaderInput() {
+  const input = document.getElementById("mangaHeaderSearchInput");
+  window.searchMangaFromHeader(input ? input.value : "");
+}
+
+function searchMangaFromDrawerInput() {
+  const input = document.getElementById("mangaDrawerKeywordInput");
+  window.searchMangaFromDrawer(input ? input.value : "");
+}
+
+function searchNovelFromHeaderInput() {
+  const input = document.getElementById("novelHeaderSearchInput");
+  window.searchNovelFromHeader(input ? input.value : "");
+}
+
+function searchNovelFromDrawerInput() {
+  const input = document.getElementById("novelDrawerKeywordInput");
+  window.searchNovelFromDrawer(input ? input.value : "");
+}
+
+function explainCurrentKazumiAnime() {
+  const title = window.currentKazumiAnimeTitle || "";
+  if (window.AiSummary && title && title !== "動漫劇院播放器") {
+    window.AiSummary.explain({ kind: "anime", title });
+  }
+}
+
+function explainSelectedManga() {
+  if (window.AiSummary) {
+    const title = document.getElementById("mangaSelectedTitle")?.textContent || "";
+    const author = document.getElementById("mangaSelectedAuthor")?.textContent || "";
+    window.AiSummary.explain({ kind: "manga", title, desc: "作者：" + author });
+  }
+}
+
+function resumeWatchHistoryAndClosePanel(id) {
+  window.resumeWatchHistory(id);
+  window.toggleTheaterFloatingHistory(false);
+}
+
+if (window.WLActions) {
+  window.WLActions.register({
+    // 13 個從複合內嵌事件抽出來的輔助動作
+    triggerElementClick,
+    unlockSearchInputReadonly,
+    closeProfileAndOpenShelfSettings,
+    closeImagePreviewModal,
+    searchKazumiFromModalInput,
+    searchAnimeFromTheaterHeader,
+    searchMangaFromHeaderInput,
+    searchMangaFromDrawerInput,
+    searchNovelFromHeaderInput,
+    searchNovelFromDrawerInput,
+    explainCurrentKazumiAnime,
+    explainSelectedManga,
+    resumeWatchHistoryAndClosePanel,
+
+    // js/push.js 載入後會再包裝 window.logoutUser（登出前先取消推播訂閱），
+    // 因此這裡改為動態轉呼叫 window.logoutUser，避免繞過 push.js 的包裝。
+    logoutUser: (...args) => window.logoutUser && window.logoutUser(...args),
+
+    // app.js 既有提供給 HTML 與動態模板呼叫的所有動作函式
+    addAnimeSearchResultToLibrary: window.addAnimeSearchResultToLibrary,
+    adjustDanmakuOffset: window.adjustDanmakuOffset,
+    adjustNovelFontSize: window.adjustNovelFontSize,
+    applyBangumiStatusChange: window.applyBangumiStatusChange,
+    applyBatchTags: window.applyBatchTags,
+    backToGameHub: window.backToGameHub,
+    backToMangaSearchResults: window.backToMangaSearchResults,
+    backToNovelSearchResults: window.backToNovelSearchResults,
+    batchChangeCategory: window.batchChangeCategory,
+    batchDeleteBookmarks: window.batchDeleteBookmarks,
+    batchSelectAll: window.batchSelectAll,
+    batchTogglePin: window.batchTogglePin,
+    checkPasswordStrength: window.checkPasswordStrength,
+    clearAllWatchHistory: window.clearAllWatchHistory,
+    clearMangaHistory: window.clearMangaHistory,
+    clearNovelHistory: window.clearNovelHistory,
+    closeAnimePlayer: window.closeAnimePlayer,
+    closeCurrentAnime: window.closeCurrentAnime,
+    closeCurrentManga: window.closeCurrentManga,
+    closeCurrentNovel: window.closeCurrentNovel,
+    closeGameToolViewer: window.closeGameToolViewer,
+    closeNovelReader: window.closeNovelReader,
+    closeReadingDesk: window.closeReadingDesk,
+    collectBangumiFromElement: window.collectBangumiFromElement,
+    confirmDeleteCurrentAccount: window.confirmDeleteCurrentAccount,
+    confirmDockerDown: window.confirmDockerDown,
+    deleteBookmark: window.deleteBookmark,
+    deleteWatchHistoryItem: window.deleteWatchHistoryItem,
+    editBookmark: window.editBookmark,
+    executeDockerAction: window.executeDockerAction,
+    explainKazumiSources: window.explainKazumiSources,
+    exportFullBackup,
+    filterDanmakuList: window.filterDanmakuList,
+    fireTestDanmaku: window.fireTestDanmaku,
+    flipFloatingPage: window.flipFloatingPage,
+    handleCustomAvatarUpload: window.handleCustomAvatarUpload,
+    handleImportFullBackup: window.handleImportFullBackup,
+    handleNovelFileUpload: window.handleNovelFileUpload,
+    jumpDanmakuRelative: window.jumpDanmakuRelative,
+    jumpToBookmark: window.jumpToBookmark,
+    jumpToDanmakuTime: window.jumpToDanmakuTime,
+    loadMangaChapter: window.loadMangaChapter,
+    loadNovelChapter: window.loadNovelChapter,
+    nextMangaChapter: window.nextMangaChapter,
+    onDanmakuSettingBlockWords: window.onDanmakuSettingBlockWords,
+    onDanmakuSettingInput: window.onDanmakuSettingInput,
+    onDanmakuSettingToggle: window.onDanmakuSettingToggle,
+    onDanmakuSourcePreferenceChanged: window.onDanmakuSourcePreferenceChanged,
+    onDanmakuTimelineSliderChange: window.onDanmakuTimelineSliderChange,
+    onDanmakuTimelineSliderInput: window.onDanmakuTimelineSliderInput,
+    onKazumiVolumeChange: window.onKazumiVolumeChange,
+    onKazumiVolumeInput: window.onKazumiVolumeInput,
+    openAboutBookModal: window.openAboutBookModal,
+    openBatchTagsModal: window.openBatchTagsModal,
+    openBookmarkBook: window.openBookmarkBook,
+    openCurrentInNewTab: window.openCurrentInNewTab,
+    openDanmakuSettingsModal: window.openDanmakuSettingsModal,
+    openDockerLogsModal: window.openDockerLogsModal,
+    openEditProfileModal: window.openEditProfileModal,
+    openGameHubModal: window.openGameHubModal,
+    openGameToolInNewTab: window.openGameToolInNewTab,
+    openImagePreview: window.openImagePreview,
+    openKazumiFromElement: window.openKazumiFromElement,
+    openKazumiPlayer: window.openKazumiPlayer,
+    openLegadoReader: window.openLegadoReader,
+    openLegadoWithTitle: window.openLegadoWithTitle,
+    openMangaChapterPicker: window.openMangaChapterPicker,
+    openMangaSearchModal: window.openMangaSearchModal,
+    openNovelChapterPicker: window.openNovelChapterPicker,
+    openNovelSearchModal: window.openNovelSearchModal,
+    openTachimangaReader: window.openTachimangaReader,
+    openWatchHistoryModal: window.openWatchHistoryModal,
+    playAnimeBookmark: window.playAnimeBookmark,
+    playVideoBookmark: window.playVideoBookmark,
+    prevMangaChapter: window.prevMangaChapter,
+    quickSwitchKazumiSource: window.quickSwitchKazumiSource,
+    readMangaBookmark: window.readMangaBookmark,
+    reloadGameToolIframe: window.reloadGameToolIframe,
+    removeMangaHistoryItem: window.removeMangaHistoryItem,
+    removeNovelHistoryItem: window.removeNovelHistoryItem,
+    resetAllFilters: window.resetAllFilters,
+    resetDanmakuOffset: window.resetDanmakuOffset,
+    resetDanmakuSettingsDefault: window.resetDanmakuSettingsDefault,
+    resetNovelCustomTextColor: window.resetNovelCustomTextColor,
+    resetZoomManga: window.resetZoomManga,
+    resumeMangaHistory: window.resumeMangaHistory,
+    resumeNovelHistory: window.resumeNovelHistory,
+    resumeWatchHistory: window.resumeWatchHistory,
+    saveBgmPriority: window.saveBgmPriority,
+    saveCustomGame: window.saveCustomGame,
+    saveDandanplayFromModal: window.saveDandanplayFromModal,
+    saveUserProfile: window.saveUserProfile,
+    searchAnimeFromTheater: window.searchAnimeFromTheater,
+    searchKazumiFromModal: window.searchKazumiFromModal,
+    searchMangaFromDrawer: window.searchMangaFromDrawer,
+    searchMangaFromHeader: window.searchMangaFromHeader,
+    searchMangaFromStandby: window.searchMangaFromStandby,
+    searchNovelFromDrawer: window.searchNovelFromDrawer,
+    searchNovelFromHeader: window.searchNovelFromHeader,
+    searchNovelFromStandby: window.searchNovelFromStandby,
+    selectLocalNovelChapter: window.selectLocalNovelChapter,
+    selectManga: window.selectManga,
+    selectNovel: window.selectNovel,
+    sendFsDanmaku: window.sendFsDanmaku,
+    setDockerOllamaPort: window.setDockerOllamaPort,
+    setDockerOwner: window.setDockerOwner,
+    setNovelCustomTextColor: window.setNovelCustomTextColor,
+    setNovelSource: window.setNovelSource,
+    setNovelTheme: window.setNovelTheme,
+    switchCalendarWeekday: window.switchCalendarWeekday,
+    switchNovelChapter: window.switchNovelChapter,
+    switchTheaterSidebarTab: window.switchTheaterSidebarTab,
+    toggleBatchMode: window.toggleBatchMode,
+    toggleCurrentMangaToBookshelf: window.toggleCurrentMangaToBookshelf,
+    toggleCurrentNovelToBookshelf: window.toggleCurrentNovelToBookshelf,
+    toggleDanmaku: window.toggleDanmaku,
+    toggleDanmakuPlayPause: window.toggleDanmakuPlayPause,
+    toggleDockerOllama: window.toggleDockerOllama,
+    toggleFullscreenEpisodesDrawer: window.toggleFullscreenEpisodesDrawer,
+    toggleKazumiFullscreen: window.toggleKazumiFullscreen,
+    toggleKazumiVolumeMute: window.toggleKazumiVolumeMute,
+    toggleMangaBookshelfItem: window.toggleMangaBookshelfItem,
+    toggleMasterPlayPause: window.toggleMasterPlayPause,
+    toggleNovelBookshelfItem: window.toggleNovelBookshelfItem,
+    togglePinBookmark: window.togglePinBookmark,
+    toggleReadLaterBookmark: window.toggleReadLaterBookmark,
+    toggleSelectBookmark: window.toggleSelectBookmark,
+    toggleTheaterFloatingHistory: window.toggleTheaterFloatingHistory,
+    toggleThemeMode,
+    toggleTokenVisibility: window.toggleTokenVisibility,
+    triggerBangumiUserSync: window.triggerBangumiUserSync,
+    updateCardWatchStatus: window.updateCardWatchStatus,
+    verifyBangumiToken: window.verifyBangumiToken,
+    watchKazumiFromElement: window.watchKazumiFromElement,
+    zoomManga: window.zoomManga,
+  });
+}

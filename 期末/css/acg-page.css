@@ -1,0 +1,491 @@
+/* ==================== ACG 專區頁面專用樣式（自 acg.html 抽離，符合嚴格版 CSP） ==================== */
+/* 透過 <link rel="stylesheet" href="css/acg-page.css?v=20261217_csp" data-page-style /> 載入，
+   並在無縫換頁（seamlessNavigateTo）時隨頁面同步切換。 */
+
+/* 專屬 ACG Carousel 輪播樣式 */
+.acg-carousel-container {
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    background: #0f172a;
+}
+
+.acg-carousel-item {
+    height: 420px;
+    position: relative;
+    background-color: #0f172a;
+}
+
+.acg-carousel-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(20px) brightness(0.4);
+    transform: scale(1.1);
+}
+
+.acg-carousel-content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 2.5rem 3.5rem;
+    color: #ffffff;
+}
+
+.acg-poster-img {
+    width: 200px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+    .acg-carousel-item { height: 480px; }
+    .acg-carousel-content { flex-direction: column; text-align: center; padding: 1.5rem; }
+    .acg-poster-img { width: 140px; margin-bottom: 1rem; }
+}
+@media (max-width: 575.98px) {
+    /* 手機：指示點會壓到按鈕，改靠左右箭頭切換；品牌徽章收起讓漢堡選單留在同一列 */
+    #carouselIndicators { display: none; }
+    .navbar-brand .badge { display: none; }
+}
+
+/* 輪播左右箭頭與下方指示點的樣式（!important 是為了蓋過 Bootstrap 預設值） */
+/* 輪播圖控制箭頭升級：高對比毛玻璃圓形控制鈕 (深色模式與淺色皆極致清晰) */
+.carousel-control-prev,
+.carousel-control-next {
+    z-index: 25 !important;
+    width: 40px !important;
+    height: 40px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    background: rgba(15, 23, 42, 0.45) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 50% !important;
+    margin: 0 16px !important;
+    cursor: pointer;
+    opacity: 0.85 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out) !important;
+    box-shadow: none !important;
+}
+.carousel-control-prev:hover,
+.carousel-control-next:hover {
+    opacity: 1 !important;
+    background: rgba(15, 23, 42, 0.7) !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
+}
+.carousel-control-prev-icon,
+.carousel-control-next-icon {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+    filter: brightness(0) invert(1) !important;
+}
+.carousel-indicators {
+    z-index: 25 !important;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    max-width: 85%;
+    margin-left: auto;
+    margin-right: auto;
+}
+.carousel-indicators [data-bs-target] {
+    cursor: pointer;
+    height: 6px;
+    border-radius: 3px;
+    margin: 2px 3px;
+    background-color: rgba(255, 255, 255, 0.45);
+    transition: width var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+    width: 18px;
+}
+.carousel-indicators .active {
+    background-color: #ffffff !important;
+    width: 32px;
+}
+
+/* 四個功能入口卡片的外觀；卡片的浮起動畫由 js/acg.js 的 GSAP 控制 */
+/* GSAP 專屬動態平滑樣式 */
+.acg-feature-card {
+    border-radius: var(--radius-lg) !important;
+    transition: box-shadow var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+    will-change: transform, opacity;
+    cursor: pointer;
+}
+.acg-feature-card:hover {
+    box-shadow: var(--shadow-md) !important;
+    border-color: var(--border-strong) !important;
+}
+.acg-feature-card .bi {
+    display: inline-block;
+}
+/* 四張入口卡：顏色只留在小標與圖示，主按鈕統一墨色 */
+#acgFeaturesSection .card-body > .btn {
+    background-color: var(--ink);
+    border-color: var(--ink);
+    color: var(--on-ink);
+    transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+#acgFeaturesSection .card-body > .btn:hover,
+#acgFeaturesSection .card-body > .btn:active {
+    background-color: var(--ink-hover);
+    border-color: var(--ink-hover);
+    color: var(--on-ink);
+}
+
+/* 下面整段是「立體書架」：書本封面 hover 時會 3D 翻開、書下面有木頭擱板，條漫與小說兩個書架共用 */
+/* ==================== 3D 擬真立體書架 (Apple Books 質感) ==================== */
+.bookshelf-container {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 10px 12px;
+    perspective: 1200px;
+}
+
+.bookshelf-shelf {
+    position: relative;
+    margin-bottom: 24px;
+    padding-bottom: 10px;
+}
+
+.bookshelf-books-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 22px 28px;
+    align-items: flex-end;
+    padding: 12px 18px 2px 18px;
+    z-index: 2;
+    position: relative;
+    min-height: 200px;
+}
+
+.bookshelf-book {
+    position: relative;
+    width: 130px;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+    will-change: transform;
+    text-align: center;
+}
+
+/* 3D 書本機身底盤 */
+.book-3d-chassis {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    perspective: 1000px;
+    transform-style: preserve-3d;
+}
+
+/* 書本內頁厚度 (White Paper Block) */
+.book-3d-pages {
+    position: absolute;
+    top: 3px;
+    left: 8px;
+    right: 2px;
+    bottom: 3px;
+    background: #faf7f2;
+    border-radius: 0 6px 6px 0;
+    box-shadow: inset -4px 0 6px rgba(0, 0, 0, 0.08), inset 0 2px 4px rgba(0, 0, 0, 0.05), 0 4px 10px rgba(0, 0, 0, 0.25);
+    background-image: repeating-linear-gradient(to right, #faf7f2, #faf7f2 2px, #ece3d2 2px, #ece3d2 3px);
+    overflow: hidden;
+    z-index: 1;
+}
+
+/* 翻開後可見之內頁插畫與文字 */
+.book-3d-inner-page {
+    position: absolute;
+    inset: 0;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(135deg, #ffffff 0%, #f6f1e7 100%);
+    box-shadow: inset 10px 0 15px rgba(0, 0, 0, 0.08);
+}
+
+.book-inner-sketch {
+    width: 100%;
+    height: 60%;
+    border-radius: 3px;
+    background: repeating-linear-gradient(45deg, rgba(200, 190, 175, 0.15), rgba(200, 190, 175, 0.15) 2px, transparent 2px, transparent 6px);
+    border: 1px dashed rgba(180, 160, 140, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: #a89f91;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.book-inner-content {
+    text-align: left;
+    padding-top: 4px;
+}
+
+.book-inner-vol {
+    font-size: 8px;
+    font-weight: 700;
+    color: #b08968;
+    letter-spacing: 0.5px;
+}
+
+.book-inner-title {
+    font-size: 9px;
+    font-weight: 700;
+    color: #4a4036;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+}
+
+.book-inner-desc {
+    font-size: 7.5px;
+    color: #8c8275;
+    letter-spacing: 0.5px;
+    margin-top: 1px;
+}
+
+/* 書脊立體圓柱光影 */
+.book-3d-spine {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 14px;
+    border-radius: 4px 0 0 4px;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0.6) 0%, rgba(255, 255, 255, 0.25) 30%, rgba(0, 0, 0, 0.25) 70%, transparent 100%);
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* 3D 可翻開封面 */
+.book-3d-cover {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px 8px 8px 4px;
+    overflow: hidden;
+    transform-origin: left center;
+    transition: transform 0.45s cubic-bezier(0.2, 1, 0.3, 1), box-shadow 0.45s ease;
+    z-index: 4;
+    transform-style: preserve-3d;
+    background: #1e293b;
+    box-shadow: -4px 6px 14px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.28);
+}
+
+.book-3d-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.book-cover-crease {
+    position: absolute;
+    left: 10px;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0.45) 0%, rgba(255, 255, 255, 0.25) 45%, rgba(0, 0, 0, 0.35) 100%);
+    pointer-events: none;
+    z-index: 6;
+}
+
+.book-cover-gloss {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(130deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.05) 32%, transparent 65%);
+    pointer-events: none;
+    z-index: 7;
+}
+
+/* 滑鼠懸停：封面掀開 3D 動態 */
+.bookshelf-book:hover .book-3d-cover {
+    transform: rotateY(-38deg) rotateZ(1deg);
+    box-shadow: -14px 16px 28px rgba(0, 0, 0, 0.65), 0 6px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* 書本右上角標籤與移除按鈕 */
+.bookshelf-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    font-size: 0.65rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    z-index: 4;
+    backdrop-filter: blur(4px);
+}
+
+.bookshelf-remove-btn {
+    display: none !important;
+}
+
+/* 藏書閣右下角互動垃圾桶與拖曳刪除 */
+.bookshelf-trash-dropzone {
+    position: absolute;
+    bottom: 2px;
+    right: 14px;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1.5px dashed rgba(239, 68, 68, 0.5);
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    user-select: none;
+}
+
+.bookshelf-trash-dropzone i {
+    font-size: 1rem;
+    color: #ef4444;
+    transition: transform 0.25s ease;
+}
+
+.bookshelf-trash-dropzone:hover {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.25);
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45);
+}
+
+.bookshelf-trash-dropzone.trash-ready {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.3);
+    color: #ffffff;
+    animation: trashPulse 1s infinite alternate;
+}
+
+.bookshelf-trash-dropzone.trash-hover {
+    transform: scale(1.15) translateY(-3px);
+    border-color: #ffffff;
+    background: #ef4444 !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 25px rgba(239, 68, 68, 0.85);
+}
+
+.bookshelf-trash-dropzone.trash-hover i {
+    color: #ffffff !important;
+    transform: rotate(-15deg) scale(1.25);
+}
+
+.bookshelf-trash-dropzone.trash-dumped {
+    animation: trashDumpShake 0.3s ease;
+}
+
+@keyframes trashPulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); transform: scale(1); }
+    100% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); transform: scale(1.06); }
+}
+
+@keyframes trashDumpShake {
+    0%, 100% { transform: translateY(0); }
+    25% { transform: translateY(4px) scale(0.95); }
+    50% { transform: translateY(-4px) scale(1.08); }
+    75% { transform: translateY(2px) scale(1.02); }
+}
+
+/* 拖曳書本時的游標與半透明樣式（搭配 JS 拖曳到垃圾桶刪除） */
+.bookshelf-book {
+    cursor: grab !important;
+}
+
+.bookshelf-book:active {
+    cursor: grabbing !important;
+}
+
+.bookshelf-book.dragging-book {
+    opacity: 0.4 !important;
+    transform: scale(0.9) rotate(-4deg) !important;
+}
+
+/* 書本標題 */
+.bookshelf-book-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-top: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.bookshelf-book-sub {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    margin-top: -2px;
+}
+
+/* 書架立體實木擱板 (Solid Wood Plank) */
+.bookshelf-plank {
+    height: 20px;
+    width: 100%;
+    background: linear-gradient(180deg, #d4ba97 0%, #b8976a 38%, #8d6b41 100%);
+    border-radius: 4px;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+    position: relative;
+    z-index: 1;
+}
+
+.bookshelf-plank::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(212, 186, 151, 0.8) 100%);
+    border-radius: 3px 3px 0 0;
+}
+
+.bookshelf-plank::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 10px;
+    right: 10px;
+    height: 18px;
+    background: radial-gradient(ellipse at center top, rgba(0, 0, 0, 0.65) 0%, transparent 75%);
+}
+
+/* 書本懸浮抽書動效 */
+.bookshelf-book {
+    position: relative;
+    width: 130px;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
+    will-change: transform;
+    text-align: center;
+}
+
+/* 書本懸停微升 (保持水平一線) */
+.bookshelf-book:hover {
+    transform: translateY(-6px);
+    z-index: 10;
+}

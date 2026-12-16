@@ -297,17 +297,17 @@
                     <div class="d-flex flex-column align-items-start">
                         <span class="badge bg-warning text-dark mb-2">${score}</span>
                         <h2 class="fw-bold mb-2 text-white">${escapeHtml(title)}</h2>
-                        <p class="text-white-50 small mb-4 text-truncate-2" style="max-width: 600px;">
+                        <p class="text-white-50 small mb-4 text-truncate-2 wl-max-w-600">
                             ${escapeHtml(summary || "暫無番劇詳細簡介，今日火熱放送中。")}
                         </p>
                         <div class="d-flex gap-2">
-                            <button class="btn btn-danger px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" onclick="openKazumiFromElement(this)">
+                            <button class="btn btn-danger px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-cover="${escapeHtml(cover)}" data-on-click="openKazumiFromElement" data-args='["$el"]'>
                                 <i class="bi bi-broadcast"></i> 播放來源與觀看
                             </button>
-                            <button class="btn btn-outline-light px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-url="${escapeHtml(bgmUrl)}" data-cover="${escapeHtml(cover)}" onclick="collectBangumiFromElement(this)">
+                            <button class="btn btn-outline-light px-4 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-url="${escapeHtml(bgmUrl)}" data-cover="${escapeHtml(cover)}" data-on-click="collectBangumiFromElement" data-args='["$el"]'>
                                 <i class="bi bi-bookmark-plus"></i> 收藏至圖書館
                             </button>
-                            <button class="btn btn-outline-warning px-3 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-desc="${escapeHtml(summary)}" onclick="window.AiSummary && AiSummary.explain({ kind: 'anime', title: this.dataset.title, desc: this.dataset.desc })" title="用 AI 解說這部動畫在講什麼">
+                            <button class="btn btn-outline-warning px-3 rounded-pill shadow-sm" data-title="${escapeHtml(title)}" data-desc="${escapeHtml(summary)}" data-on-click="explainAiFromDataset" data-args='["anime","$el"]' title="用 AI 解說這部動畫在講什麼">
                                 <i class="bi bi-stars"></i> AI 解說
                             </button>
                         </div>
@@ -397,7 +397,7 @@
             // 失敗時在日曆區顯示錯誤訊息與重試連結
             console.error("載入時間表失敗", e);
             const grid = document.getElementById("bangumiAnimeGrid");
-            if (grid) grid.innerHTML = `<div class="col-12 text-center text-muted py-4">連線 Bangumi 取得放送數據失敗，<a href="javascript:void(0)" onclick="loadAcgPageCalendar(true)">點此重試</a></div>`;
+            if (grid) grid.innerHTML = `<div class="col-12 text-center text-muted py-4">連線 Bangumi 取得放送數據失敗，<a href="#" data-on-click="loadAcgPageCalendar" data-args="[true]" data-prevent>點此重試</a></div>`;
         }
     }
     // 掛到 window 讓錯誤訊息裡的 onclick 能呼叫
@@ -663,4 +663,11 @@
             }
         }
     });
+    // 登記給嚴格版 CSP 事件分派器使用的動作函式
+    if (window.WLActions) {
+        window.WLActions.register({
+            setCarouselDisplayLimit: window.setCarouselDisplayLimit,
+            loadAcgPageCalendar
+        });
+    }
 })();

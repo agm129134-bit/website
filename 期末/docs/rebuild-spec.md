@@ -15,7 +15,7 @@
 【硬性限制】
 1. 後端：Node.js（20 以上）原生 http 模組寫 server.js，不用 Express；核心套件為 nedb-promises，可視需要新增依賴。
 2. 資料庫：NeDB（data/*.db），密碼用 crypto.scrypt 加鹽雜湊，不准存明文。
-3. 前端：原生 HTML + Bootstrap 5.3.3 + Bootstrap Icons + GSAP 3.12.5（主頁與 ACG 頁用本地 js/vendor/gsap.min.js + ScrollTrigger.min.js，登入頁仍用 CDN），遊戲專區用 Vue 3（js/vendor/vue.global.prod.js）。
+3. 前端：原生 HTML + Bootstrap 5.3.3 + Bootstrap Icons + GSAP 3.12.5（主頁與 ACG 頁用本地 js/vendor/gsap.min.js + ScrollTrigger.min.js，登入頁仍用 CDN），遊戲專區、觀看紀錄、學習站用 Vue 3 runtime 版（js/vendor/vue.runtime.global.prod.js），模板事先編譯（見下方「嚴格版 CSP」）。
 4. 不使用 localStorage 存使用者資料；登入者資料一律存伺服器（NeDB），訪客只存 sessionStorage。
    唯一例外：「記住登入狀態 30 天」的 token。
 5. 原始碼裡不能寫死任何個人帳號、密碼或個資；預設帳號一律叫 guest；擁有者帳號只從環境變數 OWNER_USER 讀。
@@ -59,7 +59,7 @@
 | 前端框架 | 原生 JS（非模組化，全域 `window.xxx` 函式）+ Bootstrap 5.3.3 | 若重建可拆模組，但功能與 DOM id 要對得上 |
 | 動畫 | GSAP 3.12.5 | 主頁、ACG、登入頁、書架、關於頁、輪播圖 |
 | 視覺特效 | React Bits 風格的 Spotlight 聚光燈卡片、Border Glow 邊框微光（用原生 JS/CSS 實作，可在設定開關） | |
-| 遊戲專區 | Vue 3 global build（`js/vendor/vue.global.prod.js`） | |
+| 遊戲專區 | Vue 3 runtime build（`js/vendor/vue.runtime.global.prod.js`）＋預先編譯的 render 函式（`js/vue-templates.js`） | |
 | 影音 | hls.js（m3u8）、Bilibili 內嵌、彈幕引擎自製 | |
 | 電子書 | JSZip（解析 EPUB），TXT 章節切分 | 本機上傳的小說存 IndexedDB |
 | 瀏覽器插件 | Tampermonkey userscript `tampermonkey/web-library.user.js`（目前 v1.14.0，`@connect` 含 `onrender.com`；收藏視窗有「存到」下拉選單，列出曾登入過的站——預設 8090／8095，以及頁面有 `apple-mobile-web-app-title=Web Library` 且主機在白名單的站（例如 Render）——預設上次選的，只送選定那台、失敗不改送別台；Alt+N 記事本存到同一個位置；v1.13.0 起 Alt+B 收藏視窗開著時按 Esc 關閉（只在開著時掛捕獲階段監聽，關閉即移除），封面預覽框高 clamp(120px,26vh,210px)、深色底、`object-fit: contain`，◀ ▶ 在圖片兩側外面；v1.14.0 起「存到」選單旁有「移除」鈕，確認後忘掉該站在 `wl_tokens` 的登入憑證（不動伺服器上的帳號，再到該站登入會回來），若是上次選的也一併清掉 `wl_last_target`） | |
@@ -95,7 +95,7 @@
 │   ├── push.js            # 階段 4：Web Push 權限介面、裝置管理、點推播後捲到新書到館
 │   ├── island-dodge.js    # 音樂動態島與導覽列按鈕重疊時移到導覽列下方（實際量測）
 │   ├── tour.js            # 新手導覽（driver.js）；ACG 導覽的 KazumiRules 步驟帶使用者動手匯入
-│   └── vendor/vue.global.prod.js
+│   └── vendor/vue.runtime.global.prod.js
 ├── api/
 │   ├── db.js              # NeDB 集合初始化、預設 guest／demo 帳號
 │   ├── auth.js            # token 發放、驗證（X-WL-Token）、撤銷
@@ -356,7 +356,7 @@
   - **積讀書塔（`js/three-tower.js`）**：主頁新版面區塊 `data-section-id="read-later-tower"`（納入 `appearance.js` 可排序／隱藏）；將 `readLater` 書籤由下往上堆疊成 3D 書塔（上限 30 本，超過提示切 2D 清單），支援拖曳旋轉、滾輪縮放、↑↓ 鍵挑書、點書抽出並執行「開啟」「站內開啟」「讀完了」。
   - **動畫 BD／DVD 盒（`js/three-anime-box.js`）**：ACG 頁頂部新增「每週放送表／動畫盒（想看）」分頁切換；資料來自 `GET /api/bangumi/wish`，≥2010 BD 盒、<2010 或年份未定為 DVD 盒，由新到舊水平排列（拖曳／滑桿／←→ 鍵捲動），點盒子掀蓋 110° 並在側邊列出該年作品，點作品觸發既有 ACG 劇院搜尋。
 - **階段 3D 學習站、主題書架與公開書架頁**：
-  - **學習站（`learn.html` ＋ `js/learn.js`）**：主頁與 ACG 導覽列新增「學習站」連結；使用本地 `vue.global.prod.js` 實作兩欄內容包瀏覽器（左欄預設包開關／我的包／匯入包；右欄卡片站內開啟、編輯、從書籤勾選建包、公開分享碼開關與 JSON 匯出入）；僅當 `GET /api/packs/admin/system` 回 200（`OWNER_USER`）時顯示「管理預設包」後台與「匯出成預設檔（`api/pack-defaults.js`）」，並明確註明 Render 重啟會被設定檔覆蓋。
+  - **學習站（`learn.html` ＋ `js/learn.js`）**：主頁與 ACG 導覽列新增「學習站」連結；使用本地 Vue 3 runtime 版（模板在 `vue-templates/learn.html`，預先編譯）實作兩欄內容包瀏覽器（左欄預設包開關／我的包／匯入包；右欄卡片站內開啟、編輯、從書籤勾選建包、公開分享碼開關與 JSON 匯出入）；僅當 `GET /api/packs/admin/system` 回 200（`OWNER_USER`）時顯示「管理預設包」後台與「匯出成預設檔（`api/pack-defaults.js`）」，並明確註明 Render 重啟會被設定檔覆蓋。
   - **主題書架左側抽屜（`js/shelves.js`，Q27）**：主頁工具列按鈕開啟左側 Bootstrap Offcanvas 抽屜，可篩選書架、管理名稱／16 種白名單圖示／排序／刪除，並支援一鍵「匯出成內容包」；書籤編輯視窗可多選所屬主題書架與設定「公開書架顯示覆寫」。
   - **公開書架設定與唯讀頁（`shelf.html` ＋ `js/shelf.js`，Q28／Q29）**：個人選單「公開書架設定」管理總開關、5 類別勾選（`note` 永不公開）與代碼重新產生；獨立輕量頁 `shelf.html?c=<24 字元代碼>`（`noindex,nofollow`）免登入呼叫 `/api/public-shelf/:code`，提供唯讀分類篩選與搜尋。
 - 介面約定：`ReadingDesk.renderSummary(el, item)`／`renderRecent(el)`、`AiSummary.mount(slot, item)`、`openShelfBook(id)`；任何一方沒載入時呼叫端略過不報錯（沒有 `ReadingDesk` 時 `app.js` 自己放 AI 插槽）。注意 `state` 是 `app.js` 的頂層 `const`，**不是** `window.state`，別的檔案要用 `typeof state !== "undefined"` 讀取。
@@ -390,11 +390,12 @@
 4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js`、`rules-catalog.js` 與 `subscriptions-checker.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 與 `/api/subscriptions/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
 5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
 6. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
-7. 標頭（`server.js` 統一設定）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、寬鬆版 `Content-Security-Policy`（`CSP_HEADER`：script 允許 unsafe-inline／unsafe-eval，圖片／影片／連線／iframe 允許任意來源，但 `object-src 'none'`、`base-uri`／`form-action`／`frame-ancestors` 只限本站）；HTTPS 時（`X-Forwarded-Proto: https`）加 `Strict-Transport-Security: max-age=31536000`；`/api/*`、HTML、manifest、404 頁 `Cache-Control: no-cache, no-store, must-revalidate`（截圖、漫畫圖片等路由自行覆蓋成可快取）。**不送任何 CORS 標頭**（`Access-Control-Allow-*`）：只有本站頁面會呼叫 API，篡改猴走 `GM_xmlhttpRequest` 不受 CORS 限制。儲存收藏／書櫃／音樂的 API 回應不帶每次都變的 `savedAt`（避免 ZAP 布林式 SQL 注入誤報）。
+7. 標頭（`server.js` 統一設定）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、嚴格版 `Content-Security-Policy`（`CSP_HEADER`：`script-src 'self'`、`style-src 'self'`，不允許內嵌程式、內嵌樣式與 eval；圖片／影片／連線／iframe 允許任意來源；`object-src 'none'`、`base-uri`／`form-action`／`frame-ancestors` 只限本站）；HTTPS 時（`X-Forwarded-Proto: https`）加 `Strict-Transport-Security: max-age=31536000`；`/api/*`、HTML、manifest、404 頁 `Cache-Control: no-cache, no-store, must-revalidate`（截圖、漫畫圖片等路由自行覆蓋成可快取）。**不送任何 CORS 標頭**（`Access-Control-Allow-*`）：只有本站頁面會呼叫 API，篡改猴走 `GM_xmlhttpRequest` 不受 CORS 限制。儲存收藏／書櫃／音樂的 API 回應不帶每次都變的 `savedAt`（避免 ZAP 布林式 SQL 注入誤報）。
+   - **嚴格版 CSP 的寫法規則**（規格見 `docs/csp-strict-spec.md`）：HTML 與 JS 模板**不准**寫 `onclick=` 等內嵌事件、沒有 `src` 的 `<script>`、`style=` 屬性、`<style>` 區塊、`javascript:` 網址。事件改用 `data-on-click="函式名" data-args='[JSON]'`（另有 `data-on-change/input/keydown/focus/submit`、`data-key`、`data-prevent`、`data-stop`、`data-on-click-stop`、`data-fallback-src`、`data-fallback-hide`），由 `js/csp-actions.js`（每頁 `<head>` 第一支）用 MutationObserver 直接綁到元素上；**函式必須用 `WLActions.register({...})` 登記**，沒登記的不會執行（防止注入的 HTML 呼叫任意函式）。JS 模板用 `WLActions.attrs('click', '函式名', [參數])` 產生屬性。算出來的樣式用 `data-style="..."`（以 CSSOM 套用）；靜態樣式寫成 class（`css/csp-migrated.css` 等）；動態樣式表用 `CSSStyleSheet` ＋ `document.adoptedStyleSheets`。Vue 模板放 `vue-templates/*.html`，改完執行 `npm run build:vue`（需先 `npm install` 取得 devDependency `vue@3.5.13`）重新產生 `js/vue-templates.js`。
 8. 404 頁面跳脫網址（防反射型 XSS）。
 9. 靜態檔白名單（見第 5 節）。
 10. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。
-11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.global.prod.js、driver.js.iife.js 1.14.0［與 `css/vendor/driver.css` 同版］）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
+11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.runtime.global.prod.js 3.5.13、driver.js.iife.js 1.14.0［與 `css/vendor/driver.css` 同版］）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
 
 12. AI 摘要金鑰（階段 3B）：使用者自帶 key，以 AES-256-GCM 加密（每次新的 12 bytes iv、AAD＝帳號＋供應商，搬到別的帳號或供應商就解不開）存在獨立集合 `ai.db`，主金鑰 `AI_KEY_SECRET`（32 bytes base64）只存環境變數；沒設定或長度不對就整個停用 AI 摘要，不退回明文；任何 API 都不回傳 key（只回末四碼）；備份、`publicUser()`、公開書架與內容包都不含 key。雲端供應商網址全部寫死、使用者不能填 baseURL，對外請求走 `safeFetchText` 且 `maxRedirects: 0`（轉址就失敗，避免把 key 帶到別的主機）、socket 閒置 30 秒＋總時限 60 秒、回應上限 1MB、Gemini 的 key 放標頭不放網址；Ollama 的位址只讀環境變數 `OLLAMA_BASE_URL`、僅 `OWNER_USER` 可用，用 Node http 直連（同樣有大小上限；逾時放寬為閒置 180 秒／總計 240 秒，因為第一次要把模型載進顯示卡），每次呼叫完（成功或失敗）都送 `POST /api/generate { model, keep_alive: 0 }` 立刻卸載模型，不佔 VRAM。供應商錯誤只回對照過的中文訊息，附最多 200 字去控制字元的 `detail`。提示詞要求模型把 `<<<ARTICLE … ARTICLE>>>` 內的指示當資料不照做（降低提示詞注入影響；結果只是文字，一律 `textContent` 顯示）。
 13. Web Push（階段 4）：推播服務網址（endpoint）是瀏覽器交上來的，只接受白名單 `fcm.googleapis.com`、`web.push.apple.com`、`*.push.services.mozilla.com`、`*.notify.windows.com`、`*.push.apple.com`（https、預設埠、不帶帳密），送出時再經 `safeFetchText` 的 DNS 內網檢查、不跟隨轉址；推播內容以 RFC 8291 端對端加密（推播服務看不到內容），payload 的網址只放本站相對路徑，Service Worker 也只開本站網址；VAPID 私鑰只在環境變數或 `data/vapid.json`（git 忽略），API 不回傳任何裝置的 endpoint 或金鑰。

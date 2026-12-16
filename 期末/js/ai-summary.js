@@ -472,6 +472,16 @@
   }
 
   window.AiSummary = { mount, explain };
+  if (window.WLActions) {
+    window.WLActions.register({
+      openAiSettings: () => window.openAiSettings && window.openAiSettings(),
+      explainAiSummary: (kind, title, desc) => explain({ kind, title, desc }),
+      explainAiFromDataset: (kind, el) => {
+        if (!el || !el.dataset) return;
+        explain({ kind, title: el.dataset.title || "", desc: el.dataset.desc || "" });
+      }
+    });
+  }
   // 提早載入一次狀態，讓閱覽檯第一次選書時就能直接畫出正確的按鈕
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => loadStatus());
   else loadStatus();

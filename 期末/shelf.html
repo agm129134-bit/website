@@ -6,25 +6,17 @@
   <meta name="robots" content="noindex,nofollow" />
   <title>公開書架 — Web Library</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <script>
-    (function initShelfTheme() {
-      var d = document.documentElement, t = "light";
-      try {
-        if (sessionStorage.getItem("web_library_theme") === "dark") t = "dark";
-      } catch (e) {}
-      d.setAttribute("data-palette", "oak");
-      d.setAttribute("data-bs-theme", t);
-      d.setAttribute("data-theme", t);
-    })();
-  </script>
+  <script src="js/csp-actions.js?v=20261217_csp"></script>
+  <script src="js/appearance-init.js?v=20261217_csp" data-fixed-palette="oak"></script>
   <link rel="stylesheet" href="css/vendor/bootstrap.min.css" />
   <link rel="stylesheet" href="css/vendor/bootstrap-icons.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=20261211_s6b" />
-  <link rel="stylesheet" href="css/phase3d.css?v=20261210_p3dfix" />
+  <link rel="stylesheet" href="css/style.css?v=20261217_csp" />
+  <link rel="stylesheet" href="css/phase3d.css?v=20261217_csp" />
+  <link rel="stylesheet" href="css/csp-migrated.css?v=20261217_csp" />
 </head>
 <body class="wl-p3d-page">
   <nav class="wl-p3d-nav">
-    <div class="container-fluid d-flex align-items-center justify-content-between gap-2" style="max-width:1200px;">
+    <div class="container-fluid d-flex align-items-center justify-content-between gap-2 wl-max-w-1200">
       <span class="wl-p3d-brand">
         <i class="bi bi-bookshelf" aria-hidden="true"></i>
         <span>Web Library 公開書架</span>
@@ -51,8 +43,8 @@
   </main>
 
   <!-- 共用站台資訊（/api/site-info 只打一次），要在 app.js／shelves.js／learn.js／feedback.js 之前 -->
-  <script src="js/site-info.js?v=20261211_dedupe2"></script>
-  <script src="js/shelf.js?v=20261211_s6b"></script>
-  <script src="js/feedback.js?v=20261211_s6b"></script>
+  <script src="js/site-info.js?v=20261217_csp"></script>
+  <script src="js/shelf.js?v=20261217_csp"></script>
+  <script src="js/feedback.js?v=20261217_csp"></script>
 </body>
 </html>

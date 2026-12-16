@@ -1,0 +1,17 @@
+/* ==================== 伺服器 404 錯誤頁專用樣式 ==================== */
+/* 取代 server.js 404 回應中的行內 style 屬性，以符合嚴格版 CSP（style-src 'self'） */
+
+body.wl-error-page {
+  font-family: sans-serif;
+  text-align: center;
+  padding: 50px;
+}
+
+.wl-error-path {
+  color: #64748b;
+}
+
+.wl-error-home-link {
+  color: #2563eb;
+  text-decoration: none;
+}

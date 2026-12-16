@@ -224,4 +224,9 @@
     };
     reader.readAsText(file, "UTF-8");
   };
+  if (window.WLActions) {
+    window.WLActions.register({
+      handleImportBookmarks: (event) => window.handleImportBookmarks(event)
+    });
+  }
 })();

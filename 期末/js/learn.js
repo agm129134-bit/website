@@ -42,6 +42,8 @@
   }
 
   createApp({
+    // 預先編譯好的 Vue render 函式（由 js/vue-templates.js 提供，不再需要 runtime 編譯器與 unsafe-eval）
+    render: window.WL_VUE_RENDER && window.WL_VUE_RENDER.learn,
     data() {
       const u = getStoredUser();
       return {

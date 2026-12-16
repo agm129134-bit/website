@@ -12,7 +12,7 @@
 | `css/vendor/fonts/bootstrap-icons.woff2`、`.woff` | bootstrap-icons | 1.11.3 | `font/fonts/` | MIT |
 | `js/vendor/hls.min.js` | hls.js | 1.7.4 | `dist/hls.min.js` | Apache-2.0 |
 | `js/vendor/jszip.min.js` | jszip | 3.10.1 | `dist/jszip.min.js` | MIT 或 GPLv3（雙授權） |
-| `js/vendor/vue.global.prod.js` | vue | 3.5.13 | `dist/vue.global.prod.js`（之前就有的檔案，版本看檔頭） | MIT |
+| `js/vendor/vue.runtime.global.prod.js` | vue | 3.5.13 | `dist/vue.runtime.global.prod.js`（不含模板編譯器的 runtime 版；模板由 `scripts/build-vue-templates.js` 事先編譯成 `js/vue-templates.js`，嚴格版 CSP 不允許 eval） | MIT（`LICENSES/vue.txt`） |
 | `js/vendor/driver.js.iife.js` | driver.js | 1.14.0 | `dist/driver.js.iife.js`（新手導覽；只在要跑導覽時才動態載入） | MIT |
 | `css/vendor/driver.css` | driver.js | 1.14.0 | `dist/driver.css`（配色由 css/style.css 的 `.wl-tour` 覆寫成主題變數） | MIT |
 | `js/vendor/three.module.min.js` | three | 0.170.0 | `build/three.module.min.js`（3D 抽書開書、積讀書塔、動畫盒；第一次用到才動態 `import()`） | MIT |
