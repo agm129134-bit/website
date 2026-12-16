@@ -74,11 +74,16 @@
 ```text
 期末/
 ├── server.js              # 原生 http：靜態檔白名單、API 派發、安全標頭、速率限制、例外防線
-├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js
+├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js；devDependencies 只有 vue 3.5.13（編譯 Vue 模板用，scripts.build:vue）
 ├── Dockerfile / docker-compose.yml / .dockerignore / .env.example
 ├── index.html  acg.html  login.html  favicon.svg  favicon.ico
 ├── css/style.css  css/reading-desk.css  css/three-3d.css  css/phase3d.css   # reading-desk.css：3B；three-3d.css：3C；phase3d.css：3D 學習站／公開書架／主題書架抽屜樣式
+├── css/csp-migrated.css  css/acg-page.css  css/login-page.css  css/error-page.css   # 嚴格版 CSP：原本的 style= 屬性改成的 class、acg／login 頁原本 <style> 區塊、404 頁樣式
 ├── js/
+│   ├── csp-actions.js     # 嚴格版 CSP 事件分派器：data-on-* 直接綁到元素（MutationObserver）、WLActions.register 白名單、data-style、圖片備援；每頁 <head> 第一支
+│   ├── appearance-init.js # 渲染前先設色系與深淺色（原本五頁 <head> 的內嵌 script），同步載入避免閃爍
+│   ├── auth-guard.js  gsap-reduced-motion.js  login-head.js  login.js   # 原本各頁的內嵌 script 抽出來的檔案（登入檢查、減少動態、登入頁）
+│   ├── vue-templates.js   # 自動產生（npm run build:vue），三份 Vue 模板預先編譯好的 render 函式，請勿手改
 │   ├── app.js             # 全站主邏輯（書籤、SPA、劇院、彈幕、漫畫、小說、音樂、通知、設定）
 │   ├── acg.js             # ACG 專區（輪播、每週時間表、Bangumi fallback）— 必須是獨立檔，不能寫在 acg.html 內嵌 script
 │   ├── notifications.js   # 階段 2：導覽列通知鈴鐺、首頁「新書到館」時間軸與訂閱資料夾管理視窗
@@ -124,6 +129,8 @@
 ├── rules/AGE.json  rules/7sefun.json  rules/LICENSE-KazumiRules.txt   # 舊的內建規則檔與 MIT 授權檔；階段 6 起不再預設載入，動畫來源改由使用者從 KazumiRules 倉庫匯入
 ├── sw.js  manifest.webmanifest  images/icons/   # Service Worker（推播）、加到主畫面設定與圖示
 ├── learn.html  shelf.html                       # 學習站、公開書架唯讀頁
+├── vue-templates/learn.html  watch-history.html  game-hub.html   # Vue 模板原始檔（學習站、觀看紀錄、遊戲專區），改完要 npm run build:vue
+├── scripts/build-vue-templates.js   # 用 @vue/compiler-dom 把 vue-templates/*.html 編譯成 js/vue-templates.js
 ├── scripts/test-ai.js     # 階段 3B：AI 供應商請求／回應／加解密測試（測試替身，不連網）：node scripts/test-ai.js
 ├── scripts/test-push.js   # 階段 4：Web Push 加密（RFC 8291 測試向量）、VAPID、白名單
 ├── scripts/test-ai-live.js  scripts/gen-vapid.js  scripts/publish-deploy.js  scripts/setup-env.js   # 真 key 實測、產生 VAPID 金鑰、同步部署倉庫、問答產生 .env
@@ -386,12 +393,12 @@
 
 1. Token 驗證（`X-WL-Token`，30 天，資料庫只存雜湊；登出、改密碼、刪帳號時撤銷）。
 2. 速率限制：登入、註冊、忘記密碼同 IP 10 分鐘 30 次；站內開啟檢查與閱讀模式（`/api/reader/check`、`/api/reader/extract`）開放訪客使用，但同 IP 每分鐘限制 20 次（超過回 429）；公開書架（`/api/public-shelf/:code`）與內容包分享碼讀取（`/api/packs/shared/:code`）免登入，同 IP 每分鐘 30 次。公開代碼都是 `crypto.randomBytes(18)` 的 24 字元 base64url，不可猜，可隨時撤銷／重新產生；公開資料一律不回帳號名稱。
-3. XSS：所有 `innerHTML` 插入的變數用 `escapeHtml()`；`onclick` 字串參數用 `jsArg()`（`JSON.stringify` + escapeHtml）；頭像只收預設 id 或 `data:image`；匯入資料前後端都做型別轉換、只收 http(s) 網址。
+3. XSS：所有 `innerHTML` 插入的變數用 `escapeHtml()`；按鈕事件的參數不再拼進 JS 字串，改用 `WLActions.attrs('click', '函式名', [參數])` 產生 `data-on-click`／`data-args`（JSON，已做 HTML 屬性跳脫，見 7.2）；頭像只收預設 id 或 `data:image`；匯入資料前後端都做型別轉換、只收 http(s) 網址。第二道防線是嚴格版 CSP（7.1、7.2）：就算有漏跳脫的地方，被注入的 `<script>`、`onerror=` 等也不會執行。
 4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js`、`rules-catalog.js` 與 `subscriptions-checker.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 與 `/api/subscriptions/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
 5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
 6. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
-7. 標頭（`server.js` 統一設定）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、嚴格版 `Content-Security-Policy`（`CSP_HEADER`：`script-src 'self'`、`style-src 'self'`，不允許內嵌程式、內嵌樣式與 eval；圖片／影片／連線／iframe 允許任意來源；`object-src 'none'`、`base-uri`／`form-action`／`frame-ancestors` 只限本站）；HTTPS 時（`X-Forwarded-Proto: https`）加 `Strict-Transport-Security: max-age=31536000`；`/api/*`、HTML、manifest、404 頁 `Cache-Control: no-cache, no-store, must-revalidate`（截圖、漫畫圖片等路由自行覆蓋成可快取）。**不送任何 CORS 標頭**（`Access-Control-Allow-*`）：只有本站頁面會呼叫 API，篡改猴走 `GM_xmlhttpRequest` 不受 CORS 限制。儲存收藏／書櫃／音樂的 API 回應不帶每次都變的 `savedAt`（避免 ZAP 布林式 SQL 注入誤報）。
-   - **嚴格版 CSP 的寫法規則**（規格見 `docs/csp-strict-spec.md`）：HTML 與 JS 模板**不准**寫 `onclick=` 等內嵌事件、沒有 `src` 的 `<script>`、`style=` 屬性、`<style>` 區塊、`javascript:` 網址。事件改用 `data-on-click="函式名" data-args='[JSON]'`（另有 `data-on-change/input/keydown/focus/submit`、`data-key`、`data-prevent`、`data-stop`、`data-on-click-stop`、`data-fallback-src`、`data-fallback-hide`），由 `js/csp-actions.js`（每頁 `<head>` 第一支）用 MutationObserver 直接綁到元素上；**函式必須用 `WLActions.register({...})` 登記**，沒登記的不會執行（防止注入的 HTML 呼叫任意函式）。JS 模板用 `WLActions.attrs('click', '函式名', [參數])` 產生屬性。算出來的樣式用 `data-style="..."`（以 CSSOM 套用）；靜態樣式寫成 class（`css/csp-migrated.css` 等）；動態樣式表用 `CSSStyleSheet` ＋ `document.adoptedStyleSheets`。Vue 模板放 `vue-templates/*.html`，改完執行 `npm run build:vue`（需先 `npm install` 取得 devDependency `vue@3.5.13`）重新產生 `js/vue-templates.js`。
+7. 安全標頭與 CSP：`server.js` 統一設定，細節見 **7.1**；嚴格版 CSP 的程式寫法規則見 **7.2**；ZAP 掃描流程與結果見 **7.3**。
+
 8. 404 頁面跳脫網址（防反射型 XSS）。
 9. 靜態檔白名單（見第 5 節）。
 10. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。
@@ -400,6 +407,109 @@
 12. AI 摘要金鑰（階段 3B）：使用者自帶 key，以 AES-256-GCM 加密（每次新的 12 bytes iv、AAD＝帳號＋供應商，搬到別的帳號或供應商就解不開）存在獨立集合 `ai.db`，主金鑰 `AI_KEY_SECRET`（32 bytes base64）只存環境變數；沒設定或長度不對就整個停用 AI 摘要，不退回明文；任何 API 都不回傳 key（只回末四碼）；備份、`publicUser()`、公開書架與內容包都不含 key。雲端供應商網址全部寫死、使用者不能填 baseURL，對外請求走 `safeFetchText` 且 `maxRedirects: 0`（轉址就失敗，避免把 key 帶到別的主機）、socket 閒置 30 秒＋總時限 60 秒、回應上限 1MB、Gemini 的 key 放標頭不放網址；Ollama 的位址只讀環境變數 `OLLAMA_BASE_URL`、僅 `OWNER_USER` 可用，用 Node http 直連（同樣有大小上限；逾時放寬為閒置 180 秒／總計 240 秒，因為第一次要把模型載進顯示卡），每次呼叫完（成功或失敗）都送 `POST /api/generate { model, keep_alive: 0 }` 立刻卸載模型，不佔 VRAM。供應商錯誤只回對照過的中文訊息，附最多 200 字去控制字元的 `detail`。提示詞要求模型把 `<<<ARTICLE … ARTICLE>>>` 內的指示當資料不照做（降低提示詞注入影響；結果只是文字，一律 `textContent` 顯示）。
 13. Web Push（階段 4）：推播服務網址（endpoint）是瀏覽器交上來的，只接受白名單 `fcm.googleapis.com`、`web.push.apple.com`、`*.push.services.mozilla.com`、`*.notify.windows.com`、`*.push.apple.com`（https、預設埠、不帶帳密），送出時再經 `safeFetchText` 的 DNS 內網檢查、不跟隨轉址；推播內容以 RFC 8291 端對端加密（推播服務看不到內容），payload 的網址只放本站相對路徑，Service Worker 也只開本站網址；VAPID 私鑰只在環境變數或 `data/vapid.json`（git 忽略），API 不回傳任何裝置的 endpoint 或金鑰。
 14. Bangumi 個人授權令牌（階段 6 第 23 項）：登入帳號的令牌以 AES-256-GCM 加密存 `ai.db`（同一把 `AI_KEY_SECRET`，AAD 綁帳號），API 只回末四碼，前端只送 `__server__` 代號、拿不到明文；不進完整備份、刪帳號一併刪；`/api/bangumi/*` 代理回 401 時前端不當成本站登入失效（避免 Bangumi 令牌過期就把人登出）。訪客或沒設主金鑰時只存 sessionStorage。
+
+### 7.1 安全標頭（`server.js`，2026-12-16 依 ZAP 掃描補齊）
+
+所有回應在 `http.createServer` 一開頭就設好以下標頭（個別路由可以覆蓋 `Cache-Control`）：
+
+| 標頭 | 值 | 為什麼 |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | 禁止瀏覽器猜檔案類型（例如把上傳的圖片當成 HTML 執行） |
+| `X-Frame-Options` | `SAMEORIGIN` | 別的網站不能用 iframe 嵌入本站（防點擊劫持）；新瀏覽器以 CSP 的 `frame-ancestors` 為準，這個給舊瀏覽器 |
+| `Content-Security-Policy` | `CSP_HEADER`（見下） | 限制頁面能載入／執行什麼，是 XSS 的第二道防線 |
+| `Strict-Transport-Security` | `max-age=31536000`（一年） | **只在 HTTPS 時送**：`req.socket.encrypted` 或 `X-Forwarded-Proto: https`（Render 經 Cloudflare 轉進來就是這個）。走 http 的本機／區網不送，瀏覽器本來也會忽略 http 上的 HSTS |
+| `Cache-Control` | `no-cache, no-store, must-revalidate`（常數 `NO_STORE`） | `/api/*`（含個人資料）、`.html`、`.webmanifest`、`.json` 靜態檔、404 頁都不快取，改版後使用者一開就是新版。JS／CSS／圖片照舊讓瀏覽器快取（JS 靠 `?v=` 換版號）。各 API 路由若自己寫 Cache-Control，**必須寫完整的三個值**，只寫 `no-store` 會被 ZAP 報「請重新檢查 Cache-Control」 |
+| `Access-Control-Allow-*`（CORS） | **不送** | 只有本站頁面會呼叫 API；篡改猴走 `GM_xmlhttpRequest`（不受 CORS 限制），主頁探測 8090 用 `fetch(..., { mode: 'no-cors' })`。不送 CORS 標頭，別的網站的頁面就讀不到任何 API 回應。**新增 API 時不要加回 `Access-Control-Allow-Origin: *`**；OPTIONS 預檢照樣回 204 但不給許可 |
+
+`CSP_HEADER`（嚴格版）：
+
+```
+default-src 'self'; script-src 'self'; style-src 'self';
+img-src * data: blob:; media-src * data: blob:; font-src 'self' data:;
+connect-src * data: blob:; frame-src * data: blob:; worker-src 'self' blob:;
+manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+```
+
+| 指令 | 值 | 原因 |
+|---|---|---|
+| `script-src` | `'self'` | 只能執行本站的 JS 檔：**不允許**內嵌 `<script>`、`onclick=` 等內嵌事件、`javascript:` 網址、`eval`／`new Function` |
+| `style-src` | `'self'` | 只能用本站的 CSS 檔：**不允許** `style=` 屬性、`<style>` 區塊（用 JS 的 `el.style.xxx`、`style.cssText`、`CSSStyleSheet` 不受限） |
+| `img-src`／`media-src` | `*` | 收藏可以是任何網站，封面圖、Google favicon、hls 影片片段來自不固定的網域 |
+| `connect-src` | `*` | hls.js 直連片源的 m3u8／ts、Bangumi API（`api.bgm.tv`） |
+| `frame-src` | `*` | 站內開啟（閱覽檯）要用 iframe 嵌入允許被嵌入的任意網站、YouTube／Bilibili 官方播放器 |
+| `worker-src` | `'self' blob:` | hls.js 用 blob worker |
+| `object-src` | `'none'` | 禁止 `<object>`／`<embed>`（Flash 等外掛） |
+| `base-uri`／`form-action`／`frame-ancestors` | `'self'` | 防止被注入 `<base>` 改掉所有相對網址、表單被改送到外站、被別的網站嵌入 |
+
+`img/media/connect/frame-src` 的 `*` 會讓 ZAP 報「CSP: Wildcard Directive」（中）。這是功能取捨，要消除只能（a）封面圖全部改走伺服器代理（增加流量、要做 SSRF 防護）、（b）拿掉「站內嵌入任意網站」只留 YouTube／Bilibili。目前**刻意保留**。
+
+### 7.2 嚴格版 CSP 的寫法規則（2026-12-16 起，規格 `docs/csp-strict-spec.md`）
+
+CSP 拿掉 `unsafe-inline`、`unsafe-eval` 之後，以下寫法**全部不能再用**，瀏覽器會直接擋掉（主控台出現 `Refused to execute inline event handler` 之類的錯誤，按鈕沒反應）：
+
+| 不能用 | 改成 |
+|---|---|
+| `<button onclick="foo('a', 1)">` | `<button data-on-click="foo" data-args='["a",1]'>`，並在 JS 檔裡 `WLActions.register({ foo })` |
+| 模板字串 `onclick="del(${jsArg(id)})"` | `${WLActions.attrs('click', 'del', [id])}`（自動產生並跳脫 `data-on-click`／`data-args`） |
+| `onclick="foo(this)"`／`foo(event)` | `data-args='["$el"]'`／`'["$event"]'` |
+| `onchange="foo(this.value)"`、`this.checked`、`this.files[0]` | `data-on-change="foo" data-args='["$value"]'`、`"$checked"`、`"$file"`（沒選檔案就不呼叫） |
+| `onclick="foo(); return false;"` | `data-on-click="foo" data-prevent`（函式回傳 `false` 也會 preventDefault） |
+| `onclick="event.stopPropagation()"` | `data-on-click-stop`；要呼叫函式又要停止冒泡：`data-on-click="foo" data-stop` |
+| `onkeydown="if(event.key==='Enter') foo(this.value)"` | `data-on-keydown="foo" data-key="Enter" data-args='["$value"]'` |
+| `<img onerror="this.src='X'">`／`onerror="this.style.display='none'"` | `data-fallback-src="X"`／`data-fallback-hide` |
+| `<a href="javascript:foo()">` | `<button type="button" data-on-click="foo">` |
+| 好幾個動作、`?.`、`&&` 寫在同一個 onclick | 在 JS 檔寫一個有名字的函式包起來（例 `closeProfileAndOpenShelfSettings`），再登記 |
+| `style="width:${pct}%"`（值是算出來的） | `data-style="width:${pct}%"`（`csp-actions.js` 以 CSSOM 套用） |
+| `style="margin-top:4px"`（固定的） | 改成 class：優先用 Bootstrap 工具 class，沒有就寫進 `css/csp-migrated.css` |
+| HTML 裡的 `<style>…</style>` | 搬到 `css/` 的檔案，用 `<link rel="stylesheet">` |
+| `document.createElement('style')` 動態樣式 | `new CSSStyleSheet()` ＋ `sheet.replaceSync(css)` ＋ `document.adoptedStyleSheets`（見 `js/appearance.js`） |
+| HTML 裡沒有 `src` 的 `<script>` | 搬進 `js/` 的檔案；要在渲染前執行的（例如設色系）放 `<head>` 用同步 `<script src>`，不加 `defer` |
+| Vue 的 `template: '...'` 或寫在 HTML 裡的 Vue 模板 | 模板放 `vue-templates/*.html`，執行 `npm run build:vue` 產生 `js/vue-templates.js`，元件用 `render: window.WL_VUE_RENDER.xxx`；頁面載入 `js/vendor/vue.runtime.global.prod.js`（不含編譯器）。**改了模板沒重新編譯，畫面不會變** |
+
+`js/csp-actions.js` 的運作（改它之前先讀懂）：
+
+1. **每頁 `<head>` 的第一支 script**，同步載入。一載入就用 `MutationObserver` 監看整份文件，新出現的元素（包括 `innerHTML` 產生的、無縫換頁換進來的）只要有 `data-on-*`、`data-style`、`data-fallback-*` 就**直接綁到那個元素上**。不用 document 層級的事件委派，這樣冒泡順序與 `stopPropagation` 的行為和原本的內嵌事件一模一樣。`WeakSet` 記錄綁過的元素，避免重複綁。
+2. **白名單**：只會呼叫用 `WLActions.register({...})` 登記過的函式，不會用 `window[name]` 取任意全域函式。否則被注入的一段 `<img data-on-error=...>` 就能呼叫任何函式，CSP 等於白做。沒登記的名稱只會 `console.warn('[csp-actions] 未登記的動作：…')`。**新增按鈕忘記登記，按了沒反應，先看主控台這行。**
+3. **`data-style` 的時機**：MutationObserver 是稍後（微任務）才執行的，所以第一次套用時只補「元素上還沒有值」的屬性；如果 JS 在元素產生後已經先用 `el.style.display = 'block'` 改過，以 JS 的值為準（否則剛顯示的區塊會又被藏起來）。之後 `data-style` 屬性被改，才整段替換。
+4. **圖片備援**：`error` 時換成 `data-fallback-src`（已經是備援圖就不再換，避免無限迴圈）；綁定當下圖片已經失敗就立刻套用。
+
+驗證方式：瀏覽器開發者工具的主控台不應出現任何 `Content Security Policy` 或 `[csp-actions]` 訊息；也可以在主控台執行 `document.addEventListener('securitypolicyviolation', e => console.log(e.violatedDirective, e.sample))` 再操作頁面。
+
+### 7.3 安全掃描（OWASP ZAP，2026-12-16）
+
+完整過程與每份報告的逐項說明在 `docs/security-scan-zap-2026-12-16.md`。
+
+**工具**：ZAP 2.17.1（官方 https://www.zaproxy.org/download/ ）。桌面版需要 Java 17 以上；沒有安裝 Java 時可借用其他程式附帶的 JRE 啟動：`java.exe -Xmx4g -jar "C:\Program Files\ZAP\Zed Attack Proxy\zap-2.17.1.jar"`。也可用官方 Docker 映像 `ghcr.io/zaproxy/zaproxy:stable` 以自動化計畫（`zap.sh -cmd -autorun plan.yaml`）執行。
+
+**掃描方式與範圍**：
+
+| 對象 | 方式 | 理由 |
+|---|---|---|
+| Render 展示站、8095 私用站 | 只跑傳統爬蟲＋AJAX Spider＋**被動掃描**，不登入 | 主動掃描會送出幾千個請求、寫入垃圾帳號與資料；Render 免費方案有額度、8095 有真實資料 |
+| 本機測試容器（同一份映像、全新資料卷、只綁 `127.0.0.1`） | 用測試帳號登入（ZAP 環境變數 `ZAP_AUTH_HEADER=X-WL-Token`、`ZAP_AUTH_HEADER_VALUE=<token>`）＋**主動掃描**（SQL 注入、XSS、路徑穿越、指令注入等） | 可以放心攻擊；掃完整個容器與資料卷刪掉 |
+
+主動掃描**排除**的端點：會替使用者抓外部網站的代理（`/api/kazumi`、`/api/manga`、`/api/novel`、`/api/reader`、`/api/bangumi`、`/api/rules`、音樂搜尋、`/api/subscriptions/check`、AI 測試／摘要、收藏截圖、上游公告、推播測試、`/api/docker`），避免透過測試站大量打第三方網站（這些端點的 SSRF 防護見本節第 4 點與 `safe-fetch.js`）；以及會讓測試帳號失效的 `/api/user/delete`、`logout`、`clear`、`reset-password`。
+
+**結果**（Render 最終報告：`F:\網站系統設計\2026-12-16-ZAP-Report-最終-嚴格版CSP.html`）：
+
+| 警示 | 風險 | 一開始 | 最終 | 處理 |
+|---|---|---|---|---|
+| SQL 注入（`POST /api/bookmarks`） | 高 | 有（主動掃描） | 消失 | **誤報**：NeDB 沒有 SQL；回應裡每次不同的 `savedAt` 讓 ZAP 的布林比對誤判。已從儲存收藏／書櫃／音樂的回應拿掉 `savedAt` |
+| 沒設 CSP | 中 | 有 | 消失 | 先上寬鬆版，再改嚴格版（7.1、7.2） |
+| CSP: script-src unsafe-inline／unsafe-eval、style-src unsafe-inline | 中 | （寬鬆版時出現） | 消失 | 嚴格版 CSP |
+| 跨網域設定（CORS `*`） | 中 | 有 | 消失 | 拿掉所有 CORS 標頭 |
+| **CSP: Wildcard Directive** | 中 | （上 CSP 後出現） | **保留** | `img/media/connect/frame-src *` 是功能需要（7.1 末段） |
+| 沒設 HSTS | 低 | 有 | 消失 | HTTPS 時送 HSTS |
+| 內網 IP 洩漏 | 低 | 有 | 測試站消失；8095 剩 1 | 公開網址輸入框範例改成 `192.168.x.x`；8095 剩下的是站長自己設定的分享網址（`/api/site-info`，給分享連結用，能讀到的人本來就是用這個位址連進來的），刻意保留 |
+| Unix 時間戳洩漏 | 低 | 有 | 保留 | **誤報**：`app.js` 的 Unsplash 圖片編號（`photo-1544716278…`）與 `hls.min.js` 的影片格式代碼（`avc1`＝1635148593） |
+| 請重新檢查 Cache-Control | 資訊 | 有 | 消失 | 7.1 的 `NO_STORE` |
+| 可疑註解、現代網頁應用程式、偵測到登入請求、User-Agent 測試 | 資訊 | 有 | 保留 | ZAP 的提示，不是漏洞（註解提到的 API 路徑在前端程式本來就看得到） |
+
+**之後再掃的注意事項**：
+
+- ZAP 桌面版會把同一個 Session 的結果**累積**起來。改版後重掃前先「檔案 → New Session」，否則報告會混進改版前的舊警示（看報告裡回應的 `Date` 標頭就能分辨）。
+- AJAX Spider 預設用 Firefox，這台電腦沒裝 Firefox，要選 **Chrome Headless**。
+- 好幾個 ZAP 同時跑（每個都開無頭瀏覽器）會把記憶體吃光，容器被系統砍掉（OOMKilled）；一次只跑一個。AJAX Spider 設了上限仍可能超時（8095 抓到 1,786 個網址、跑了 51 分鐘）。
 
 ---
 
@@ -436,7 +546,7 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 |---|---|---|
 | 輪播、時間表全空、按鈕全部沒反應 | `app.js` 函式外殘留 `return` → SyntaxError 整支腳本不跑 | 每次修改跑 `node --check` |
 | 從主頁切到 ACG，輪播/時間表空白要 F5 | SPA 注入的 inline `<script>` 不會執行 | ACG 邏輯放獨立 `js/acg.js`，兩頁都載入，換頁後主動呼叫 init |
-| ACG 輪播圖變巨大 | 換頁只換 `<body>`，`<head><style>` 沒帶過去 | 換頁時同步頁面 style（標 `data-page-style`），離開時移除 |
+| ACG 輪播圖變巨大 | 換頁只換 `<body>`，`<head><style>` 沒帶過去 | 換頁時同步頁面樣式（嚴格版 CSP 後是 `<link rel="stylesheet" data-page-style>`，不能再用 `<style>`），離開時移除 |
 | ACG 切回主頁按鍵全失效、頭像消失、統計顯示 0 | 事件只在首次載入綁定 | 換頁後重綁 `setupEventListeners()`、`updateUI()`、`updateNavUserAvatar()`、`updateStats()`；全域監聽先移除再綁 |
 | 劇院彈幕/影片事件在 SPA 換頁後失效 | 同上 | `initTheaterControls()` 換頁後重綁 |
 | 登入者書籤被清空（65→0） | 初始化時在知道登入者前就上傳空清單 | 確認身分前絕不上傳；訪客不寫伺服器 |
@@ -458,6 +568,13 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 | 多層 Modal 按 ESC 全關 | Bootstrap 預設行為 | 記錄開啟順序，只關最上層；開場動畫中按 ESC 等 shown 後再關 |
 | Docker 狀態一直「檢查中」 | `docker` 指令卡住 | 前後端都加逾時 |
 | Render 部署 `Cannot find module 'express'` | 沒裝依賴 | 最終改原生 http，只依賴 nedb-promises（Render 只是測試，可忽略） |
+| 新按鈕按了沒反應，主控台有 `[csp-actions] 未登記的動作` | 嚴格版 CSP 的事件白名單沒登記 | 在函式所在的 JS 檔底部 `WLActions.register({ 函式 })`（7.2） |
+| 主控台 `Refused to execute inline event handler`／`Refused to apply inline style` | 又寫了 `onclick=`、`style=` 或 `<style>` | 照 7.2 的對照表改寫 |
+| 改了 Vue 畫面沒變 | 只改了 `vue-templates/*.html`，沒重新編譯 | `npm run build:vue` 產生新的 `js/vue-templates.js`，並更新引用它的 `?v=` |
+| 剛顯示的區塊又被藏起來 | `data-style` 晚一步（MutationObserver）套用，蓋掉 JS 先設的 `style.display` | `csp-actions.js` 第一次套用只補沒設過的屬性（已修，改分派器時別弄壞） |
+| ZAP 報 SQL 注入（NeDB 根本沒有 SQL） | 回應帶每次不同的時間戳（`savedAt`），布林式比對誤判 | 儲存 API 的回應不要放每次都變的值 |
+| ZAP 修好後重掃，舊警示還在 | 桌面版同一個 Session 會累積舊結果 | 重掃前「檔案 → New Session」；看回應 `Date` 分辨新舊 |
+| ZAP 容器被砍（exit 137、OOMKilled） | 三個 ZAP＋無頭瀏覽器同時跑 | 一次只跑一個 |
 
 ---
 

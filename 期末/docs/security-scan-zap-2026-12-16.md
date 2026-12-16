@@ -84,10 +84,44 @@
   - 測試容器與 main 版並排比對：首頁／ACG 的可點元素一對一對應、頁面文字相同；學習站、遊戲專區（18 張卡）、觀看紀錄的 Vue 畫面與 main 完全相同；四頁截圖逐像素比對只差測試帳號名稱。
   - 實際操作：登入頁三張表單切換、行事曆星期切換、換色系、新手導覽、無縫換頁（首頁→ACG）後按鈕可用、卡片底部動作列不會誤開書，全程 0 個 CSP 違規、0 個 JS 錯誤。
   - 已部署 8095 與 Render，訪客瀏覽首頁、ACG、學習站、公開書架 0 違規、0 錯誤。
-- **ZAP 預期**：`script-src unsafe-inline`、`script-src unsafe-eval`、`style-src unsafe-inline` 三項消失；`Wildcard Directive` 仍在（`img/media/connect/frame-src *`，見規格第 1 節）。**ZAP 重掃待做**。
+- **ZAP 預期**：`script-src unsafe-inline`、`script-src unsafe-eval`、`style-src unsafe-inline` 三項消失；`Wildcard Directive` 仍在（`img/media/connect/frame-src *`，見規格第 1 節）。結果見第八節。
 - agy 順帶發現（未修）：`index.html` 書籤表單 Modal 標題附近有一個多餘的 `</h6>`。
 
-## 八、待辦
+## 八、嚴格版 CSP 上線後的最終掃描（使用者以 ZAP 桌面版掃 Render）
+
+**掃描設定**：ZAP 2.17.1 桌面版、Automated Scan、`https://web-library-qufr.onrender.com`、Scan Policy「Dev Standard」、傳統爬蟲＋AJAX Spider（Chrome Headless）。共 24 個端點，警示全部來自被動掃描。
+
+**第一次重掃（19:24）是無效的**：報告仍列出 `script-src unsafe-inline`、`unsafe-eval`、`style-src unsafe-inline`。查報告裡被標記的回應，`Date` 標頭都是 10:22 UTC（台灣 18:22），帶的還是寬鬆版 CSP。原因是 ZAP 桌面版沿用了 18:21 開的 Session，會把舊的掃描結果累積進報告。當時 Render 實際送出的已經是嚴格版。
+
+**改開新 Session 重掃（19:31）**：報告裡的回應都是 11:26 UTC 取得、帶嚴格版 CSP。
+
+| 警示 | 風險 | 早上第一份（14:06） | 寬鬆版 CSP 後（18:27） | 最終（19:31） |
+|---|---|---|---|---|
+| 沒設 CSP | 中 | 有 | 消失 | 消失 |
+| 跨網域設定（CORS `*`） | 中 | 有 | 消失 | 消失 |
+| 沒設 HSTS | 低 | 有 | 消失 | 消失 |
+| 請重新檢查 Cache-Control | 資訊 | 有 | 消失 | 消失 |
+| CSP: script-src unsafe-inline | 中 | — | 有 | **消失** |
+| CSP: script-src unsafe-eval | 中 | — | 有 | **消失** |
+| CSP: style-src unsafe-inline | 中 | — | 有 | **消失** |
+| CSP: Wildcard Directive | 中 | — | 有 | 有（刻意保留） |
+| 可疑註解 | 資訊 | 有 | 有 | 有 |
+| 現代網頁應用程式 | 資訊 | 有 | 有 | 有 |
+
+**結論**：Render 展示站最終只剩 1 項中風險（CSP 萬用字元）與 2 項資訊提示，沒有高、低風險。剩下的萬用字元來自 `img-src`、`connect-src`、`frame-src`、`media-src` 的 `*`，是「收藏任意網站、站內嵌入、hls 直連」的功能需要；要消除只能改成封面全部走伺服器代理，或拿掉站內嵌入任意網站（見 `docs/rebuild-spec.md` 7.1）。
+
+**報告檔案位置**：
+
+| 報告 | 位置 |
+|---|---|
+| 早上第一份（Render，傳統爬蟲） | 使用者上傳，未另存 |
+| AJAX Spider 版（Render） | 使用者上傳，未另存 |
+| 寬鬆版 CSP 後（Render，18:27） | `F:\網站系統設計\2026-12-16-ZAP-Report-.html`（檔案在 19:24 被覆寫成「沿用舊 Session」的那份，內容含舊警示，僅供對照） |
+| **最終版（Render，19:31，新 Session）** | **`F:\網站系統設計\2026-12-16-ZAP-Report-最終-嚴格版CSP.html`** |
+| 報告的樣式檔（兩份 HTML 共用） | `F:\網站系統設計\2026-12-16-ZAP-Report-\`（同資料夾的 `-2` 是相同內容的副本） |
+| Claude 用 Docker 跑的 8095、Render、本機測試站報告 | 當時存在 Claude 的暫存資料夾，已在對話中傳給使用者 |
+
+## 九、待辦
 
 1. ~~HSTS~~：已上（第五節）。
 2. ~~CSP~~：嚴格版已上（第七節）；只剩 `Wildcard Directive`，要消除需收窄圖片／iframe 來源（功能取捨，未決議）。
