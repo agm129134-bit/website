@@ -31,12 +31,9 @@ const DEFAULT_SOURCE = 'syosetu';
 
 // sendJson(res, statusCode, payload)：統一的 JSON 回應函式。
 //  參數：res 回應物件、statusCode HTTP 狀態碼、payload 要轉成 JSON 的物件。
-//  若回應已結束 (writableEnded) 就不再寫，避免重複回應造成錯誤。同時加上 CORS 標頭。
+//  若回應已結束 (writableEnded) 就不再寫，避免重複回應造成錯誤。
 function sendJson(res, statusCode, payload) {
     if (res.writableEnded) return;
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.statusCode = statusCode;
     res.end(JSON.stringify(payload));
@@ -293,9 +290,6 @@ async function handleNovelRoute(req, res) {
 
     if (req.method === 'OPTIONS') {
         res.writeHead(204, {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type'
         });
         return res.end();
     }

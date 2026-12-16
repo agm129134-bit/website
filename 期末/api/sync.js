@@ -75,13 +75,10 @@ async function resolveBgmToken(req, raw) {
 const { deleteUserPush } = require('./push');
 
 // sendJson：統一的 JSON 回應函式。參數：res 回應物件、statusCode 狀態碼、payload 要回傳的物件。
-// 加上 CORS 標頭（允許跨網域呼叫，Tampermonkey 腳本從別的網站呼叫時需要）。writableEnded 檢查避免重複回應。
-// 統一設置 CORS 與 JSON 回應
+// 不加 CORS 標頭：篡改猴用 GM_xmlhttpRequest 呼叫，不受 CORS 限制，別的網站的頁面也就讀不到 API。writableEnded 檢查避免重複回應。
+// 統一設置 JSON 回應
 function sendJson(res, statusCode, payload) {
     if (res.writableEnded) return;
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PATCH, PUT, DELETE');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-WL-Token');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.statusCode = statusCode;
     res.end(JSON.stringify(payload));
@@ -213,7 +210,6 @@ function serveScreenshot(name, res) {
             'Content-Length': st.size,
             'Cache-Control': 'public, max-age=31536000, immutable',
             'X-Content-Type-Options': 'nosniff',
-            'Access-Control-Allow-Origin': '*'
         });
         fs.createReadStream(file).pipe(res);
     });
@@ -803,12 +799,9 @@ async function handleSyncRoute(req, res) {
     // 把網址 ?a=1&b=2 轉成物件 { a:"1", b:"2" }，後面用 query.user 這樣取值。
     const query = Object.fromEntries(parsedUrl.searchParams.entries());
 
-    // CORS 預檢請求：瀏覽器跨網域送 POST/PUT 前會先問「可以嗎」，這裡回 204 並列出允許的方法與標頭。
+    // OPTIONS 預檢請求：回 204 但不給 CORS 許可，別的網站的頁面無法跨網域呼叫。
     if (req.method === 'OPTIONS') {
         res.writeHead(204, {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PATCH, PUT, DELETE',
-            'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-WL-Token'
         });
         return res.end();
     }
@@ -1279,7 +1272,6 @@ async function handleSyncRoute(req, res) {
                     user: safeUser,
                     mangaCount: manga.length,
                     novelCount: novel.length,
-                    savedAt: updatedAt,
                     message: '立體書架收藏已成功同步至 NeDB 資料庫！'
                 });
             }
@@ -1558,7 +1550,6 @@ async function handleSyncRoute(req, res) {
                     user: targetUser,
                     count: tracks.length,
                     tracks: tracks,
-                    savedAt: updatedAt,
                     message: '音樂庫已成功同步至 NeDB 資料庫！'
                 });
             }
@@ -1887,7 +1878,6 @@ async function handleSyncRoute(req, res) {
                     success: true,
                     user: safeUser,
                     count: bookmarksList.length,
-                    savedAt: updatedAt,
                     message: '書籤已成功儲存並同步至 NeDB 資料庫！'
                 });
             }

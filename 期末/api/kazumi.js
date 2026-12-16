@@ -50,12 +50,9 @@ const PLAY_URL_CACHE_MAX = 300;
 // 參數：res 回應物件、statusCode HTTP 狀態碼、payload 要回傳的物件。
 // 做法：加上 CORS 標頭（允許任何網站呼叫）、設定 Content-Type 為 JSON，再把物件轉成字串送出。
 // 一開始檢查 writableEnded 是為了避免已經回應過又重複回應而報錯。
-// 統一設置 CORS 與 JSON 回應
+// 統一設置 JSON 回應
 function sendJson(res, statusCode, payload) {
     if (res.writableEnded) return;
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.statusCode = statusCode;
     res.end(JSON.stringify(payload));
@@ -797,12 +794,9 @@ async function handleKazumiRoute(req, res) {
         const parsedUrl = new URL(req.url, 'http://localhost');
         const pathname = parsedUrl.pathname;
 
-        // 瀏覽器跨網域呼叫前會先送 OPTIONS「預檢」詢問是否允許，這裡直接回 204（成功但沒內容）並帶上允許的標頭。
+        // OPTIONS「預檢」請求直接回 204（成功但沒內容），不給 CORS 許可。
         // 1. CORS OPTIONS 預檢請求
         if (req.method === 'OPTIONS') {
-            res.setHeader('Access-Control-Allow-Origin', '*');
-            res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-            res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
             res.statusCode = 204;
             res.end();
             return;
@@ -1401,9 +1395,6 @@ async function handleKazumiRoute(req, res) {
                 if (isAborted) { request.destroy(); return; }
 
                 res.statusCode = upstream.statusCode || 502;
-                res.setHeader('Access-Control-Allow-Origin', '*');
-                res.setHeader('Access-Control-Allow-Headers', 'Range');
-                res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
 
                 // 只轉送必要的回應標頭給瀏覽器（類型、長度、Range 資訊等），其餘不傳，避免洩漏或衝突。
                 const headersToPass = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'cache-control', 'content-encoding'];

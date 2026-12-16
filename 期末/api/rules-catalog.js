@@ -45,9 +45,6 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
     if (res.writableEnded) return;
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-WL-Token',
         ...extraHeaders
     });
     res.end(JSON.stringify(payload));
@@ -163,9 +160,6 @@ async function handleRulesRoute(req, res) {
     // CORS 預檢請求
     if (req.method === 'OPTIONS') {
         res.writeHead(204, {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type, X-WL-Token'
         });
         return res.end();
     }

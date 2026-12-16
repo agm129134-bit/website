@@ -510,7 +510,7 @@
         ${urlInfo.isOwner ? `<div class="mb-3 p-2 border rounded" id="psPublicUrlBox">
           <label class="form-label fw-semibold small mb-1" for="psPublicUrlInput">站長設定：分享用網址</label>
           <div class="input-group input-group-sm mb-1">
-            <input type="url" class="form-control" id="psPublicUrlInput" placeholder="例如 http://192.168.1.5:8095" value="${esc(urlInfo.saved || "")}" />
+            <input type="url" class="form-control" id="psPublicUrlInput" placeholder="例如 http://192.168.x.x:8095" value="${esc(urlInfo.saved || "")}" />
             <button type="button" class="btn btn-outline-primary" id="btnPsSaveUrl">儲存網址</button>
           </div>
           <div class="form-text">別人要用哪個網址連到「這台伺服器」，分享連結就用它（公開書架、學習站內容包）。同一個 Wi-Fi／區網的人：填 <code>http://這台電腦的區網 IP:埠號</code>；外網的人：要先用 Cloudflare Tunnel、Tailscale Funnel 之類的通道把這台開到網路上，再填通道網址。留空＝用 .env 的 PUBLIC_BASE_URL（${urlInfo.envUrl ? esc(urlInfo.envUrl) : "目前沒設定"}）。</div>

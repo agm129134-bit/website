@@ -235,10 +235,43 @@ function isRateLimited(req) {
     return hits.length > RATE_MAX;
 }
 
+// 內容安全政策（CSP，寬鬆版）：頁面有大量 onclick 等內嵌事件、學習頁的 Vue 需要 eval，
+// 所以 script 先允許 'unsafe-inline' 'unsafe-eval'。圖片／影片／iframe／連線要能開任意外部網址
+// （封面、hls 直連串流、站內嵌入別的網站），所以用 *。真正收緊的是：禁止 <object>/<embed>、
+// 禁止改 <base>、表單只能送回本站、只允許本站用 iframe 嵌入本站。
+const CSP_HEADER = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src * data: blob:",
+    "media-src * data: blob:",
+    "font-src 'self' data:",
+    "connect-src * data: blob:",
+    "frame-src * data: blob:",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'"
+].join('; ');
+
+// 不快取：HTML、manifest、API 與 404 頁每次都向伺服器拿最新的。
+const NO_STORE = 'no-cache, no-store, must-revalidate';
+
 const server = http.createServer((req, res) => {
     // 安全標頭：nosniff 禁止瀏覽器猜測檔案類型；SAMEORIGIN 禁止別的網站用 iframe 嵌入本站（防點擊劫持）
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Content-Security-Policy', CSP_HEADER);
+    // HSTS：只在 HTTPS 時送（Render 由 Cloudflare 轉進來，看 X-Forwarded-Proto），告訴瀏覽器之後一律走 HTTPS。
+    // 走 http 的本機／區網不送，瀏覽器本來也會忽略 http 上的 HSTS。
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    if (req.socket.encrypted || forwardedProto === 'https') {
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+    // API 回應含個人資料，預設不讓瀏覽器或中間代理快取；個別路由（截圖、漫畫圖片）會用自己的 Cache-Control 覆蓋。
+    if (req.url.startsWith('/api/')) res.setHeader('Cache-Control', NO_STORE);
 
     if (isRateLimited(req)) {
         res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '600' });
@@ -293,7 +326,7 @@ const server = http.createServer((req, res) => {
     // 不洩漏檔案是否真的存在。
     fs.stat(filePath, (err, stats) => {
         if (!isPublic || err || !stats.isFile()) {
-            res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': NO_STORE });
             res.end(`
                 <!DOCTYPE html>
                 <html lang="zh-Hant">
@@ -312,15 +345,17 @@ const server = http.createServer((req, res) => {
         const ext = path.extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-        // 回 200 並加上 CORS 標頭（允許其他來源的網頁讀取，例如篡改猴腳本）。
+        // 回 200。不加 CORS 標頭：只有本站頁面會讀這些檔案，篡改猴走 GM_xmlhttpRequest 不受 CORS 限制。
         const headers = {
             'Content-Type': contentType,
-            'Access-Control-Allow-Origin': '*'
         };
         // Service Worker 每次都要向伺服器確認有沒有新版，不能被快取住
         if (relPath === 'sw.js') {
             headers['Cache-Control'] = 'no-cache';
-            delete headers['Access-Control-Allow-Origin'];
+        }
+        // HTML 與 manifest 不快取，改版後使用者一開就是新版；JS／CSS／圖片照舊（JS 用 ?v= 換版號）
+        if (ext === '.html' || ext === '.webmanifest' || ext === '.json') {
+            headers['Cache-Control'] = NO_STORE;
         }
         res.writeHead(200, headers);
 

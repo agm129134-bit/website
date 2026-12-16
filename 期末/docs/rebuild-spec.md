@@ -390,7 +390,7 @@
 4. SSRF：所有伺服器對外 HTTP/HTTPS 請求（涵蓋 `novel.js`、`manga.js`、`sync.js`、`custom-rules.js`、`kazumi.js`、`reader.js`、`rules-catalog.js` 與 `subscriptions-checker.js`）一律經 `safe-fetch.js`（`safeFetchText`／`safeRequestStream`／`assertPublicUrl`／`assertUrlShape`）保護，逐跳檢查轉址並於連線當下透過 `safeLookup` 防範 DNS rebinding，擋私有 IP、localhost、雲端 metadata（`169.254.169.254`）、IPv4 相容 IPv6、6to4、Teredo；`/api/reader/*` 與 `/api/subscriptions/*` 被阻擋時一律回 403 與統一訊息，不洩漏內部細節。
 5. 站內開啟與閱讀模式安全：不做整頁代理，任何情況皆不回傳對方網站的原始 HTML；閱讀模式（`/api/reader/extract`）只輸出清理掉控制字元的純文字區塊（`blocks`，上限 400 塊／100,000 字）與非 AI 摘要，不回傳 script、style、圖片與連結標籤；`/api/reader/check` 對於 `http:` 頁面一律判定為不可嵌入（防 HTTPS 混合內容）。
 6. 例外防線：畸形 Host 標頭、畸形 URL（`/%E0%A4%A`）不能讓程序崩潰（回 400）；`unhandledRejection` 防線；錯誤不洩漏內部訊息。
-7. 標頭：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`。
+7. 標頭（`server.js` 統一設定）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、寬鬆版 `Content-Security-Policy`（`CSP_HEADER`：script 允許 unsafe-inline／unsafe-eval，圖片／影片／連線／iframe 允許任意來源，但 `object-src 'none'`、`base-uri`／`form-action`／`frame-ancestors` 只限本站）；HTTPS 時（`X-Forwarded-Proto: https`）加 `Strict-Transport-Security: max-age=31536000`；`/api/*`、HTML、manifest、404 頁 `Cache-Control: no-cache, no-store, must-revalidate`（截圖、漫畫圖片等路由自行覆蓋成可快取）。**不送任何 CORS 標頭**（`Access-Control-Allow-*`）：只有本站頁面會呼叫 API，篡改猴走 `GM_xmlhttpRequest` 不受 CORS 限制。儲存收藏／書櫃／音樂的 API 回應不帶每次都變的 `savedAt`（避免 ZAP 布林式 SQL 注入誤報）。
 8. 404 頁面跳脫網址（防反射型 XSS）。
 9. 靜態檔白名單（見第 5 節）。
 10. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。

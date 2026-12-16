@@ -231,10 +231,7 @@ async function handleOwnerRoute(req, res, pathname) {
 //  參數：req 請求物件、res 回應物件。回傳值：無（直接用 res 寫出 JSON）。
 //  流程：先處理 CORS / OPTIONS 預檢 -> 依 pathname 與 HTTP 方法分派到 status / action -> 都不符就回 404。
 async function handleDockerRoute(req, res) {
-    // CORS 標頭：允許其他網域的網頁呼叫此 API。
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-WL-Token');
+    // 不加 CORS 標頭：只給本站頁面呼叫。
 
     // 瀏覽器跨網域送 POST 前會先發 OPTIONS「預檢」請求問可不可以，回 204（成功但無內容）即可。
     if (req.method === 'OPTIONS') {

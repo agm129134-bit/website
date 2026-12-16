@@ -93,13 +93,10 @@ async function httpGetJson(targetUrl, headers = {}) {
     }
 }
 
-// sendJson(res, statusCode, data)：統一回傳 JSON 的小工具（含 CORS 標頭）。
+// sendJson(res, statusCode, data)：統一回傳 JSON 的小工具。
 function sendJson(res, statusCode, data) {
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type'
     });
     res.end(JSON.stringify(data));
 }
@@ -148,7 +145,6 @@ async function proxyImage(imgUrl, res, customReferer = '') {
         res.writeHead(imgRes.statusCode || 200, {
             'Content-Type': imgRes.headers['content-type'] || 'image/jpeg',
             'Cache-Control': 'public, max-age=86400',
-            'Access-Control-Allow-Origin': '*'
         });
         imgRes.on('error', () => { if (!res.writableEnded) res.end(); });
         imgRes.pipe(res);
@@ -453,9 +449,6 @@ async function handleMangaRoute(req, res) {
     // CORS 預檢請求直接回 200。
     if (req.method === 'OPTIONS') {
         res.writeHead(200, {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type'
         });
         return res.end();
     }
