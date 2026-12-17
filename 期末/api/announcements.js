@@ -17,6 +17,7 @@ const { sendAnnouncementPush } = require('./push');
 const { safeFetchText, readJsonBody } = require('./safe-fetch');
 const { getSessionUser } = require('./auth');
 const { getOwnerUser } = require('./owner');
+const { readSiteSettings, writeSiteSettings } = require('./site-settings');
 
 const ANNOUNCEMENTS_FILE = path.join(__dirname, '..', 'announcements.json');
 const PUSHED_FILE = path.join(__dirname, '..', 'data', 'announcements-pushed.json');
@@ -40,18 +41,7 @@ if (process.env.UPSTREAM_ANNOUNCEMENTS_URL && !UPSTREAM_URL && !/^(off|0|false|n
 }
 let upstreamItems = [];
 
-// 站長在網頁上的開關（data/site-settings.json 的 upstreamAnnouncements；沒有檔案＝開啟）
-const SETTINGS_FILE = path.join(__dirname, '..', 'data', 'site-settings.json');
-function readSiteSettings() {
-    try { const o = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; }
-}
-function writeSiteSettings(patch) {
-    const next = { ...readSiteSettings(), ...patch, updatedAt: new Date().toISOString() };
-    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
-    const tmp = SETTINGS_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-    fs.renameSync(tmp, SETTINGS_FILE);
-}
+// 站長在網頁上的開關（data/site-settings.json 的 upstreamAnnouncements；沒有檔案＝開啟，由 api/site-settings.js 管理）
 const ENV_FORCED_OFF = !UPSTREAM_URL;
 function upstreamEnabled() {
     return !!UPSTREAM_URL && readSiteSettings().upstreamAnnouncements !== false;

@@ -80,7 +80,7 @@ const ENV_PUBLIC_BASE_URL = normalizePublicBaseUrl(process.env.PUBLIC_BASE_URL);
 if (process.env.PUBLIC_BASE_URL && !ENV_PUBLIC_BASE_URL) console.warn('⚠️  PUBLIC_BASE_URL 格式不正確（需為 http／https 網址），已忽略');
 // 2026-12-12：站長也能在網頁上設定（公開書架設定視窗），存在 data/site-settings.json 的 publicBaseUrl，優先於 .env；
 // 清空網頁設定就回到 .env 的值。Docker 自架的人不用去改 .env 再重建。
-const { readSiteSettings, writeSiteSettings } = require('./api/announcements');
+const { readSiteSettings, writeSiteSettings, handleMascotRoute } = require('./api/site-settings');
 function currentPublicBaseUrl() {
     const saved = readSiteSettings().publicBaseUrl;
     return (typeof saved === 'string' && normalizePublicBaseUrl(saved)) || ENV_PUBLIC_BASE_URL;
@@ -192,7 +192,8 @@ const API_ROUTES = [
     [['/api/subscriptions', '/api/notifications'], handleSubscriptionsRoute], // 訂閱資料夾與新書到館通知（階段 2）
     [['/api/packs'], handlePacksRoute],   // 內容包、系統預設包與分享匯入匯出（階段 3A）
     [['/api/public-shelf'], handlePublicShelfRoute], // 公開書架唯讀頁資料（免登入、限流；階段 3A）
-    [['/api/ai'], handleAiRoute],         // AI 摘要：使用者自帶 key、供應商設定與產生摘要（階段 3B）
+    [['/api/ai'], handleAiRoute],         // AI 摘要：使用者自帶 key、供應商設定與產生摘要（階段 3B）／館員問答（階段 7B）
+    [['/api/mascot'], handleMascotRoute], // 2D 桌寵整站開關（階段 7B）
     [['/api/push'], handlePushRoute],     // Web Push：裝置訂閱、測試推播、推播設定（階段 4）
     [['/api/docker'], handleDockerRoute]  // 容器管理與一鍵部署
 ];

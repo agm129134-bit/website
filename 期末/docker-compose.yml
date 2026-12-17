@@ -57,6 +57,8 @@ services:
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
       # 「回報問題」與「GitHub 倉庫」連結用的倉庫網址（見 .env.example）
       - REPO_URL=${REPO_URL:-}
+      # 2D 桌寵整站開關（階段 7；留空＝交由站長在網頁切換，填 false／off 強制整站關閉）
+      - MASCOT_ENABLED=${MASCOT_ENABLED:-}
 
 # 頂層 volumes：宣告上面用到的具名 volume，由 Docker 管理實際儲存位置。
 volumes:
