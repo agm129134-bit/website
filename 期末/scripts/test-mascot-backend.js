@@ -255,6 +255,30 @@ function mockRes() {
         assert.ok(errExt.contextText.includes('現代 CSS 技巧'));
     });
 
+    await t('buildBookChatContext：擷取失敗的網址短時間內不再重抓，成功的照常擷取', async () => {
+        let calls = 0;
+        const failBm = { id: 'bm-fail', title: '抓不到的頁面', category: 'tech', url: 'https://example.com/fail-cache' };
+        const failing = async () => { calls++; throw new Error('逾時'); };
+        await ai.buildBookChatContext(failBm, { allowExtract: true, extractor: failing });
+        const again = await ai.buildBookChatContext(failBm, { allowExtract: true, extractor: failing });
+        assert.strictEqual(calls, 1);
+        assert.ok(again.contextText.includes('抓不到的頁面'));
+
+        let httpCalls = 0;
+        const httpBm = { id: 'bm-404', title: '404 頁面', url: 'https://example.com/http-404' };
+        const http404 = async () => { httpCalls++; return { ok: false, reason: 'http-error', status: 404 }; };
+        await ai.buildBookChatContext(httpBm, { allowExtract: true, extractor: http404 });
+        await ai.buildBookChatContext(httpBm, { allowExtract: true, extractor: http404 });
+        assert.strictEqual(httpCalls, 1);
+
+        let okCalls = 0;
+        const okBm = { id: 'bm-ok', title: '正常頁面', url: 'https://example.com/ok-page' };
+        const okExt = async () => { okCalls++; return { ok: true, blocks: [{ text: '正文' }] }; };
+        await ai.buildBookChatContext(okBm, { allowExtract: true, extractor: okExt });
+        await ai.buildBookChatContext(okBm, { allowExtract: true, extractor: okExt });
+        assert.strictEqual(okCalls, 2); // 成功結果交給 reader.js 自己的 30 分鐘快取
+    });
+
     // --- 3. site-settings.js 與 /api/mascot/config ---
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wl-settings-'));
     const tmpSettings = path.join(tmpDir, 'site-settings.json');

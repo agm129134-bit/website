@@ -864,6 +864,26 @@ function buildShelfChatContext(bookmarks, query) {
     };
 }
 
+// 「問這一本」擷取失敗的網址記 10 分鐘：reader.js 只快取成功結果，4xx／連線錯誤／逾時不快取，
+// 不記的話同一本書每問一次都要再等最多 8 秒
+const CHAT_EXTRACT_FAIL_TTL_MS = 10 * 60 * 1000;
+const CHAT_EXTRACT_FAIL_MAX = 200;
+const chatExtractFailures = new Map(); // url -> 到期時間
+function chatExtractRecentlyFailed(url) {
+    const until = chatExtractFailures.get(url);
+    if (!until) return false;
+    if (Date.now() < until) return true;
+    chatExtractFailures.delete(url);
+    return false;
+}
+function rememberChatExtractFailure(url) {
+    chatExtractFailures.delete(url);
+    chatExtractFailures.set(url, Date.now() + CHAT_EXTRACT_FAIL_TTL_MS);
+    while (chatExtractFailures.size > CHAT_EXTRACT_FAIL_MAX) {
+        chatExtractFailures.delete(chatExtractFailures.keys().next().value);
+    }
+}
+
 async function buildBookChatContext(bm, opts = {}) {
     const allowExtract = opts.allowExtract !== false;
     const extractor = typeof opts.extractor === 'function' ? opts.extractor : extractArticle;
@@ -883,12 +903,16 @@ async function buildBookChatContext(bm, opts = {}) {
     }
     if (allowExtract && bm.category !== 'note' && /^https?:\/\//i.test(String(bm.url || ''))) {
         const remaining = MAX_INPUT_CHARS - parts.join('\n\n').length - 40;
-        if (remaining > 200) {
+        if (remaining > 200 && !chatExtractRecentlyFailed(bm.url)) {
             try {
                 const article = await extractor(bm.url);
+                if (!article || !article.ok) rememberChatExtractFailure(bm.url);
                 const text = article && article.ok ? blocksToText(article.blocks).slice(0, remaining) : '';
                 if (text) parts.push(`網頁正文摘錄：\n${text}`);
-            } catch (_) { /* 網頁擷取失敗時仍可用標題、筆記與摘要作答 */ }
+            } catch (_) {
+                // 網頁擷取失敗時仍可用標題、筆記與摘要作答
+                rememberChatExtractFailure(bm.url);
+            }
         }
     }
     return {
