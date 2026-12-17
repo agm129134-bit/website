@@ -569,7 +569,18 @@
   }
 
   // 安全渲染 AI 回覆文字：絕不使用 innerHTML，僅把合法 [#N] 轉換成站內書籤按鈕
-  function renderAssistantText(container, text, references) {
+  // 回覆中實際引用、且對得上 references 的 [#N] 數量
+  function countValidCitations(text, references) {
+    const refs = new Set((Array.isArray(references) ? references : []).map((r) => Number(r && r.ref)));
+    const cited = new Set();
+    String(text || "").replace(/\[#(\d{1,2})\]/g, (_, n) => {
+      if (refs.has(Number(n))) cited.add(Number(n));
+      return _;
+    });
+    return cited.size;
+  }
+
+  function renderAssistantText(container, text, references, allowRefList = true) {
     const refMap = new Map();
     if (Array.isArray(references)) {
       references.forEach((r) => {
@@ -607,7 +618,7 @@
       container.append(document.createTextNode(str.slice(lastIndex)));
     }
     // 若後端有檢索到相關書籤但回覆未以 [#N] 標記，於訊息下方補上可點擊參考清單（最多 4 筆）
-    if (citedSet.size === 0 && Array.isArray(references) && references.length > 0 && references.length <= 5) {
+    if (allowRefList && citedSet.size === 0 && Array.isArray(references) && references.length > 0 && references.length <= 5) {
       const bar = el("div", { class: "wl-mascot-refs-list" });
       references.slice(0, 4).forEach((ref) => {
         bar.append(
@@ -654,7 +665,7 @@
       const cls = m.role === "user" ? "wl-mascot-msg is-user" : (m.isError ? "wl-mascot-msg is-error" : "wl-mascot-msg is-assistant");
       const node = el("div", { class: cls });
       if (m.role === "assistant" && !m.isError) {
-        renderAssistantText(node, m.content, m.references);
+        renderAssistantText(node, m.content, m.references, m.refsMatched !== false);
       } else {
         node.textContent = m.content;
       }
@@ -727,23 +738,30 @@
 
       const r = await apiJson("/api/ai/chat", "POST", payload);
       if (r.ok && r.data && r.data.ok && r.data.reply) {
-        const refs = Array.isArray(r.data.references) ? r.data.references : [];
+        // 關鍵字沒命中時後端仍會送常用／近期書籤給 AI，所以引用一律保留，[#N] 才點得開
+        const refs = useScope === "shelf" && Array.isArray(r.data.references) ? r.data.references : [];
+        const matched = Number(r.data.matchedCount) || 0;
+        const cited = countValidCitations(r.data.reply, refs);
         chatMessages.push({
           role: "assistant",
           content: r.data.reply,
-          references: useScope === "shelf" && r.data.matchedCount > 0 ? refs : []
+          references: refs,
+          refsMatched: matched > 0
         });
         saveSessionChat(chatMessages);
         renderMessages();
 
-        const noShelfHit = useScope === "shelf" && Number(r.data.matchedCount) === 0 && Number(r.data.totalBookmarks) > 0;
+        // 只有書架是空的，或關鍵字沒命中且 AI 也沒引用任何書籤時，才算「找不到」
+        const noShelfHit = useScope === "shelf" && (Number(r.data.totalBookmarks) === 0 || (matched === 0 && cited === 0));
         if (noShelfHit) {
           setState("troubled", { autoRevertMs: 3200 });
           showBubble((info && info.notFoundLine) || "書架裡沒有找到相關收藏喔。", { durationMs: 4200, troubled: true });
         } else {
           setState("speaking");
-          if (useScope === "shelf" && r.data.matchedCount > 0) {
-            showBubble(`找到 ${r.data.matchedCount} 篇相關書籤！`, { durationMs: 3800 });
+          if (useScope === "shelf" && matched > 0) {
+            showBubble(`找到 ${matched} 篇相關書籤！`, { durationMs: 3800 });
+          } else if (useScope === "shelf" && cited > 0) {
+            showBubble(`從書架挑了 ${cited} 篇給你參考！`, { durationMs: 3800 });
           } else {
             hideBubble();
           }
@@ -795,11 +813,25 @@
     showBubble(pick(info && info.patLines) || "謝謝你♪", { durationMs: 3200 });
   }
 
+  let hideTimer = 0;
   function setPersonalHidden(flag) {
     isPersonalHidden = !!flag;
     lsSet(LS_HIDDEN, isPersonalHidden ? "1" : "0");
+    clearTimeout(hideTimer);
+    hideTimer = 0;
     if (isPersonalHidden) {
-      unmount();
+      // 只有 index.html 有個人選單；acg／learn 沒有，先用泡泡告訴使用者去哪裡叫回來再退場
+      if (rootEl && !isMinimized && !findPersonalMenuAnchor()) {
+        closeChat();
+        setState("idle");
+        showBubble("我先退下囉～想再見到我，到首頁右上角個人選單按「顯示 2D 桌寵」就好。", { durationMs: 0 });
+        hideTimer = setTimeout(() => {
+          hideTimer = 0;
+          if (isPersonalHidden) unmount();
+        }, 3200);
+      } else {
+        unmount();
+      }
     } else {
       evaluateAndMount();
     }
@@ -861,7 +893,7 @@
       el("button", {
         type: "button",
         class: "wl-mascot-tool-btn",
-        title: "隱藏桌寵（可於個人選單重新開啟）",
+        title: "隱藏桌寵（可於首頁個人選單重新開啟）",
         "aria-label": "隱藏桌寵",
         onclick: (e) => { e.stopPropagation(); setPersonalHidden(true); }
       }, el("i", { class: "bi bi-x-lg", "aria-hidden": "true" }))
@@ -880,10 +912,6 @@
       onmouseleave: () => {
         hoverActive = false;
         if (!chatBusy && !chatOpen && currentState === "listening") setState("idle");
-      },
-      ondblclick: (e) => {
-        if (e.target && e.target.closest && e.target.closest(".wl-mascot-toolbar")) return;
-        patHead();
       },
       onkeydown: (e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -1060,8 +1088,12 @@
     }
   }
 
+  function findPersonalMenuAnchor() {
+    return document.querySelector('.dropdown-menu [data-on-click="openAiSettings"]');
+  }
+
   function syncPersonalMenuItems() {
-    const aiBtn = document.querySelector('.dropdown-menu [data-on-click="openAiSettings"]');
+    const aiBtn = findPersonalMenuAnchor();
     if (!aiBtn || !aiBtn.parentElement || !aiBtn.parentElement.parentElement) return;
     const menu = aiBtn.parentElement.parentElement;
     // 先清掉上次動態注入的項目，避免 SPA 換頁或重整狀態時重複
@@ -1229,11 +1261,16 @@
     if (chatOpen) positionChatPanel();
   });
 
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && chatOpen) {
-      closeChat();
+  // 用 window 捕獲階段搶在 app.js 的 Esc（收閱覽檯）之前；焦點在對話窗裡時只收對話窗
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !chatOpen) return;
+    const focusInChat = panelEl && panelEl.contains(document.activeElement);
+    closeChat();
+    if (focusInChat) {
+      e.stopPropagation();
+      if (stageEl && !stageEl.hidden) stageEl.focus({ preventScroll: true });
     }
-  });
+  }, true);
 
   if (reducedMotionMq && reducedMotionMq.addEventListener) {
     reducedMotionMq.addEventListener("change", () => {
