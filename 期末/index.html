@@ -59,6 +59,8 @@
     <link rel="stylesheet" href="css/three-3d.css?v=20261217_player" />
     <link rel="stylesheet" href="css/phase3d.css?v=20261217_player" />
     <link rel="stylesheet" href="css/csp-migrated.css?v=20261217_player" />
+    <!-- 階段 7：2D 桌寵（8 位 AI 娘）與 AI 館員對話窗樣式 -->
+    <link rel="stylesheet" href="css/ai-mascot.css?v=20261217_mascot" />
 
     <!-- 【第三方 JS，本地 js/vendor/】JSZip：用來解開 .epub 電子書(其實是壓縮檔)，給小說閱讀器的本機電子書功能使用 -->
     <!-- JSZip for EPUB Ebook Parsing -->
@@ -1660,7 +1662,7 @@
                     <h6 class="fw-bold text-primary mb-2"><i class="bi bi-emoji-smile"></i> 2D 桌寵（AI 娘）：</h6>
                     <ul class="text-muted small ps-3 mb-3 wl-lh-20">
                       <li>畫面角落的 2D 看板娘，作為 AI 助手的入口，回答時用對話泡泡顯示。</li>
-                      <li><strong>跟著你選的 AI 換角色：</strong>Claude 娘、GPT 娘、Gemini 娘、DeepSeek 的「大肥魚」、Qwen 的「千問大小姐」；訪客或沒設定 AI 時，由本站原創館員娘負責導覽。</li>
+                      <li><strong>跟著你選的 AI 換角色：</strong>Claude 娘、GPT 娘、Gemini 娘、大肥魚（DeepSeek）、千問大小姐（Qwen）、智譜娘（GLM）、混元娘（Hunyuan）、MiniMax 娘，共 8 位 Q 版 AI 娘；訪客或尚未設定可用 AI 時不載入桌寵。</li>
                       <li>表情會隨狀態變化：待機（呼吸、眨眼）、聆聽、思考（等待回覆時）、說話、開心、困擾。</li>
                       <li>可以拖曳位置、縮小或關閉；系統設定「減少動態效果」時不做大動作；站長可以整站關閉。</li>
                     </ul>
@@ -5449,6 +5451,9 @@ node server.js</pre>
     <script src="js/continue-reading.js?v=20261217_player"></script>
     <script src="js/reading-desk.js?v=20261217_player"></script>
     <script src="js/ai-summary.js?v=20261217_player"></script>
+    <!-- 階段 7：8 位 AI 娘角色總表與跨頁 2D 桌寵／AI 館員助手 -->
+    <script src="js/mascot-roster.js?v=20261217_mascot"></script>
+    <script src="js/ai-mascot.js?v=20261217_mascot"></script>
     <script src="js/three-stage.js?v=20261217_player"></script>
     <script src="js/three-book.js?v=20261217_player"></script>
     <script src="js/three-tower.js?v=20261217_player"></script>

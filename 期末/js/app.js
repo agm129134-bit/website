@@ -48,7 +48,7 @@ function getAuthToken() {
 (function installAuthFetch() {
   if (window._wlAuthFetchInstalled) return;
   window._wlAuthFetchInstalled = true;
-  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/bangumi", "/api/push"];
+  const AUTH_PREFIXES = ["/api/user", "/api/bookmarks", "/api/bookshelf", "/api/music", "/api/docker", "/api/subscriptions", "/api/notifications", "/api/packs", "/api/ai", "/api/mascot", "/api/bangumi", "/api/push"];
   const nativeFetch = window.fetch.bind(window);
   let expiredHandled = false;
 
@@ -261,8 +261,8 @@ async function seamlessNavigateTo(url, isPopState = false) {
     const parser = new DOMParser();
     const newDoc = parser.parseFromString(htmlText, "text/html");
 
-    // 保留頂部常駐的 dynamicIslandContainer 與全螢幕選歌模態框 watchMusicModal
-    const preservedIds = new Set(["dynamicIslandContainer", "watchMusicModal"]);
+    // 保留頂部常駐的 dynamicIslandContainer、全螢幕選歌模態框 watchMusicModal 與階段 7 跨頁 2D 桌寵 aiMascotRoot
+    const preservedIds = new Set(["dynamicIslandContainer", "watchMusicModal", "aiMascotRoot"]);
 
     // 0. 同步頁面專屬樣式（如 acg.html 的外部 css/acg-page.css），否則只換 body 會讓專屬版面樣式遺失
     document.head.querySelectorAll("link[data-page-style], style[data-page-style]").forEach(s => s.remove());
@@ -361,6 +361,10 @@ async function seamlessNavigateTo(url, isPopState = false) {
     // 階段 2：同步新頁面的通知鈴鐺未讀數與首頁「新書到館」時間軸
     if (window.NotificationsCenter && typeof window.NotificationsCenter.init === "function") {
       window.NotificationsCenter.init();
+    }
+    // 階段 7C：同步跨頁 2D 桌寵的個人選單項目、閱覽檯選書狀態與視窗安全區
+    if (window.AiMascot && typeof window.AiMascot.onPageChanged === "function") {
+      window.AiMascot.onPageChanged();
     }
 
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -2060,6 +2064,59 @@ window.closeReadingDesk = function (opts) {
   }
 };
 
+// 階段 7C：從 AI 館員對話窗點擊書籤引用 [#N] 時，跳到該書籤並放上閱覽檯
+window.openBookmarkFromMascot = async function (id) {
+  const targetId = String(id || "").trim();
+  if (!targetId) return;
+  if (!document.getElementById("bookmarkContainer")) {
+    if (typeof seamlessNavigateTo === "function") {
+      await seamlessNavigateTo("index.html");
+    } else {
+      window.location.href = `index.html?openBook=${encodeURIComponent(targetId)}`;
+      return;
+    }
+  }
+  const item = state.bookmarks.find((b) => b && b.id === targetId);
+  if (!item) {
+    if (typeof showToast === "function") showToast("找不到該書籤，可能尚未同步", "bi-info-circle text-info");
+    return;
+  }
+  if (document.getElementById("readingDesk")) {
+    openShelfBook(targetId);
+    const desk = document.getElementById("readingDesk");
+    if (desk && typeof desk.scrollIntoView === "function") {
+      desk.scrollIntoView({ behavior: shelfReducedMotion() ? "auto" : "smooth", block: "nearest" });
+    }
+  } else {
+    const card = document.querySelector(`[data-id="${CSS.escape(targetId)}"]`);
+    if (card && typeof card.scrollIntoView === "function") {
+      card.scrollIntoView({ behavior: shelfReducedMotion() ? "auto" : "smooth", block: "center" });
+    }
+  }
+};
+
+// 若從 learn.html 帶著 ?openBook=<id> 跳回主頁，待書籤載入完成後自動開啟該書籤
+(function consumeMascotOpenBookParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const openId = params.get("openBook");
+    if (!openId) return;
+    params.delete("openBook");
+    const nextSearch = params.toString();
+    history.replaceState(history.state, "", window.location.pathname + (nextSearch ? "?" + nextSearch : "") + window.location.hash);
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      if (state.bookmarks && state.bookmarks.some((b) => b && b.id === openId)) {
+        clearInterval(timer);
+        window.openBookmarkFromMascot(openId);
+      } else if (tries >= 25) {
+        clearInterval(timer);
+      }
+    }, 200);
+  } catch (_) {}
+})();
+
 // Esc 收起底部抽屜式的閱覽檯（有對話框開著時交給對話框處理）
 if (!window._shelfEscBound) {
   window._shelfEscBound = true;
@@ -2108,6 +2165,7 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
     const RD = window.ReadingDesk;
     const hasRecent = !!(RD && recentEl && (RD.renderPick ? RD.renderPick(recentEl) : RD.renderRecent(recentEl)));
     desk.classList.toggle("has-recent", hasRecent);
+    window.dispatchEvent(new CustomEvent("weblibrary:desk-book-changed", { detail: null }));
     return;
   }
 
@@ -2172,6 +2230,10 @@ function renderReadingDesk(item, { keepFocus = false } = {}) {
   if (window.ThreeBook && window.ThreeBook.isOpen()) {
     window.ThreeBook.refresh(item, buildShelfBookHelpers(item));
   }
+  // 階段 7C：通知 2D 桌寵閱覽檯已切換書籤（提供「問這一本」選項）
+  window.dispatchEvent(new CustomEvent("weblibrary:desk-book-changed", {
+    detail: { id: item.id, title: item.title || "" }
+  }));
 
   if (focusKey) {
     const again = body.querySelector(focusKey);

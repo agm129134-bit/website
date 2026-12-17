@@ -1,0 +1,803 @@
+/* ==========================================================================
+ * css/ai-mascot.css — 階段 7C/7D：2D 桌寵（8 位 AI 娘）與 AI 館員對話窗
+ * --------------------------------------------------------------------------
+ * 1. 全數使用全站設計變數（--bg-elevated / --bg-surface / --border / --text-primary
+ *    / --accent 等），自動適配 oak / walnut / birch / classic × 淺深色 8 種組合。
+ * 2. 嚴格 CSP 相容：無任何 inline style 依賴，僅以 class 與 CSSOM 座標定位。
+ * 3. 支援 @media (prefers-reduced-motion: reduce) 全面關閉動畫與微粒。
+ * ========================================================================== */
+
+.wl-mascot-root {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1038;
+  width: 124px;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+  font-family: inherit;
+}
+
+/* 開啟全螢幕 Bootstrap Modal、全螢幕音樂選歌頁或批次操作列時自動讓位（對話窗開啟時除外） */
+body.modal-open .wl-mascot-root:not(.is-chat-open),
+body:has(#watchMusicModal[aria-hidden="false"]) .wl-mascot-root:not(.is-chat-open),
+body:has(.batch-action-bar:not(.d-none)) .wl-mascot-root:not(.is-chat-open) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.wl-mascot-root.is-minimized {
+  width: 54px;
+}
+
+/* ---------- 桌寵本體舞台 ---------- */
+.wl-mascot-stage {
+  position: relative;
+  width: 124px;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+
+.wl-mascot-stage:focus-visible {
+  outline: 2px solid var(--accent, var(--glow-royal, #2563eb));
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.wl-mascot-root.is-dragging .wl-mascot-stage {
+  cursor: grabbing;
+}
+
+.wl-mascot-sprite-wrap {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+.wl-mascot-img {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  /* 淺色背景微陰影：讓淺髮角色（GPT 娘）在白／米色背景邊緣清晰不吃色 */
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.2)) drop-shadow(0 0 1px rgba(15, 23, 42, 0.34));
+  transition: filter 0.2s ease;
+}
+
+html[data-bs-theme="dark"] .wl-mascot-img,
+html[data-theme="dark"] .wl-mascot-img,
+body.dark-theme .wl-mascot-img {
+  /* 深色背景微光邊＋陰影：讓深髮角色（智譜娘、混元娘）在深色背景輪廓清晰不吃色 */
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 2.5px rgba(255, 255, 255, 0.26));
+}
+
+.wl-mascot-img[hidden] {
+  display: none;
+}
+
+/* 7A 素材尚未補齊前的精緻角色替身徽章（有真實 .webp 後自動隱藏） */
+.wl-mascot-fallback {
+  width: 96px;
+  height: 108px;
+  border-radius: 22px;
+  border: 2px solid var(--mascot-accent, var(--accent, #3b82f6));
+  background: var(--bg-elevated, var(--bg-surface, #ffffff));
+  color: var(--text-primary, #0f172a);
+  box-shadow: var(--shadow-md, 0 8px 20px rgba(15, 23, 42, 0.16));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  text-align: center;
+  position: relative;
+}
+
+.wl-mascot-fallback[hidden] {
+  display: none;
+}
+
+.wl-mascot-fallback-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--mascot-accent, var(--accent, #3b82f6));
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+.wl-mascot-fallback-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-mascot-fallback-mood {
+  font-size: 0.66rem;
+  color: var(--text-secondary, #475569);
+  line-height: 1;
+}
+
+/* 8 位角色主題色（用於替身徽章、縮小膠囊邊框與狀態點綴） */
+.wl-mascot-root.is-claude   { --mascot-accent: #d97742; }
+.wl-mascot-root.is-gpt      { --mascot-accent: #4f8df5; }
+.wl-mascot-root.is-gemini   { --mascot-accent: #9b6bff; }
+.wl-mascot-root.is-deepseek { --mascot-accent: #2563eb; }
+.wl-mascot-root.is-qwen     { --mascot-accent: #4f46e5; }
+.wl-mascot-root.is-glm      { --mascot-accent: #b91c1c; }
+.wl-mascot-root.is-hunyuan  { --mascot-accent: #e11d48; }
+.wl-mascot-root.is-minimax  { --mascot-accent: #ea580c; }
+
+/* 角色底座名牌（hover 或展開對話時浮現） */
+.wl-mascot-tag {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--bg-elevated, var(--bg-surface, #ffffff));
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: var(--shadow-sm, 0 2px 6px rgba(0, 0, 0, 0.08));
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+
+.wl-mascot-stage:hover .wl-mascot-tag,
+.wl-mascot-stage:focus-visible .wl-mascot-tag,
+.wl-mascot-root.is-chat-open .wl-mascot-tag {
+  opacity: 1;
+}
+
+/* 替身徽章本身已顯示角色名，避免與底座名牌重疊（補齊 7A 圖檔後自動恢復顯示） */
+.wl-mascot-sprite-wrap:has(.wl-mascot-fallback:not([hidden])) + .wl-mascot-tag {
+  display: none;
+}
+
+/* ---------- 懸停工具小列（摸頭／縮小／隱藏） ---------- */
+.wl-mascot-toolbar {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.wl-mascot-stage:hover .wl-mascot-toolbar,
+.wl-mascot-stage:focus-within .wl-mascot-toolbar,
+.wl-mascot-root.is-chat-open .wl-mascot-toolbar {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.wl-mascot-tool-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong, var(--border, #cbd5e1));
+  background: var(--bg-elevated, var(--bg-surface, #ffffff));
+  color: var(--text-secondary, #475569);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm, 0 2px 6px rgba(0, 0, 0, 0.1));
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wl-mascot-tool-btn:hover,
+.wl-mascot-tool-btn:focus-visible {
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-primary, #0f172a);
+  border-color: var(--mascot-accent, var(--accent, #2563eb));
+}
+
+/* ---------- 縮小膠囊態 ---------- */
+.wl-mascot-mini {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid var(--mascot-accent, var(--accent, #2563eb));
+  background: var(--bg-elevated, var(--bg-surface, #ffffff));
+  color: var(--text-primary, #0f172a);
+  box-shadow: var(--shadow-md, 0 6px 16px rgba(15, 23, 42, 0.18));
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wl-mascot-mini[hidden] {
+  display: none;
+}
+
+.wl-mascot-mini:hover {
+  transform: scale(1.06);
+}
+
+.wl-mascot-mini:focus-visible {
+  outline: 2px solid var(--accent, var(--glow-royal, #2563eb));
+  outline-offset: 3px;
+}
+
+.wl-mascot-mini-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.wl-mascot-mini-img[hidden] {
+  display: none;
+}
+
+.wl-mascot-mini-badge {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--mascot-accent, var(--accent, #2563eb));
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wl-mascot-mini-badge[hidden] {
+  display: none;
+}
+
+/* ---------- 頭頂對話泡泡（短提示層） ---------- */
+.wl-mascot-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  max-width: 230px;
+  min-width: 96px;
+  padding: 7px 11px;
+  border-radius: 12px 12px 4px 12px;
+  background: var(--bg-elevated, var(--bg-surface, #ffffff));
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: var(--shadow-md, 0 6px 16px rgba(15, 23, 42, 0.12));
+  font-size: 0.78rem;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 4;
+  word-break: break-word;
+}
+
+.wl-mascot-root.is-dock-left .wl-mascot-bubble {
+  right: auto;
+  left: 0;
+  border-radius: 12px 12px 12px 4px;
+}
+
+.wl-mascot-bubble.is-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.wl-mascot-bubble.is-troubled {
+  border-color: #ef4444;
+}
+
+/* 思考動態點點 */
+.wl-mascot-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.wl-mascot-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--mascot-accent, var(--accent, #2563eb));
+  display: inline-block;
+  animation: wlMascotDot 1.1s infinite ease-in-out;
+}
+
+.wl-mascot-dots i:nth-child(2) { animation-delay: 0.16s; }
+.wl-mascot-dots i:nth-child(3) { animation-delay: 0.32s; }
+
+/* 開心微粒（純 CSS 淡出星光／小愛心） */
+.wl-mascot-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.wl-mascot-spark {
+  position: absolute;
+  font-size: 0.88rem;
+  line-height: 1;
+  color: var(--mascot-accent, #f59e0b);
+  animation: wlMascotSpark 0.9s ease-out forwards;
+}
+
+.wl-mascot-spark.is-s1 { left: 16%; top: 18%; }
+.wl-mascot-spark.is-s2 { right: 14%; top: 12%; animation-delay: 0.1s; }
+.wl-mascot-spark.is-s3 { left: 52%; top: 4%; animation-delay: 0.18s; }
+
+/* ---------- 六大狀態動畫 ---------- */
+.wl-mascot-root.state-idle .wl-mascot-sprite-wrap {
+  animation: wlMascotBreathe 3.6s ease-in-out infinite;
+}
+
+.wl-mascot-root.state-listening .wl-mascot-sprite-wrap {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.wl-mascot-root.state-thinking .wl-mascot-sprite-wrap {
+  animation: wlMascotThink 1.8s ease-in-out infinite;
+}
+
+.wl-mascot-root.state-speaking .wl-mascot-sprite-wrap {
+  animation: wlMascotSpeak 0.55s ease-in-out infinite;
+}
+
+.wl-mascot-root.state-happy .wl-mascot-sprite-wrap {
+  animation: wlMascotHappy 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.wl-mascot-root.state-troubled .wl-mascot-sprite-wrap {
+  animation: wlMascotTroubled 0.45s ease-in-out 1;
+}
+
+@keyframes wlMascotBreathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes wlMascotThink {
+  0%, 100% { transform: rotate(-2.2deg) translateY(0); }
+  50% { transform: rotate(2.2deg) translateY(-2px); }
+}
+
+@keyframes wlMascotSpeak {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.02); }
+}
+
+@keyframes wlMascotHappy {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-11px) scale(1.06); }
+  70% { transform: translateY(1px) scale(0.98); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes wlMascotTroubled {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  85% { transform: translateX(3px); }
+}
+
+@keyframes wlMascotDot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+
+@keyframes wlMascotSpark {
+  0% { transform: translateY(4px) scale(0.6); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-22px) scale(1.1); opacity: 0; }
+}
+
+/* ---------- 精簡對話窗（AI 館員助手層） ---------- */
+.wl-mascot-panel {
+  position: fixed;
+  z-index: 1039;
+  width: 348px;
+  max-width: calc(100vw - 24px);
+  height: 460px;
+  max-height: calc(100vh - 96px);
+  border-radius: var(--radius-lg, 14px);
+  background: var(--bg-elevated, var(--bg-surface, #ffffff));
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border-strong, var(--border, #cbd5e1));
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.wl-mascot-panel[hidden] {
+  display: none;
+}
+
+.wl-mascot-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-panel, var(--bg-subtle, #f8fafc));
+}
+
+.wl-mascot-panel-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wl-mascot-head-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mascot-accent, var(--accent, #2563eb));
+  flex: 0 0 auto;
+}
+
+.wl-mascot-panel-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-mascot-panel-sub {
+  font-size: 0.7rem;
+  color: var(--text-tertiary, var(--text-secondary, #64748b));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-mascot-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.wl-mascot-icon-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-secondary, #475569);
+  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wl-mascot-icon-btn:hover,
+.wl-mascot-icon-btn:focus-visible {
+  background: var(--bg-hover, var(--bg-subtle, #f1f5f9));
+  color: var(--text-primary, #0f172a);
+  border-color: var(--border-strong, #cbd5e1);
+}
+
+.wl-mascot-icon-btn.is-active {
+  background: var(--mascot-accent, var(--accent, #2563eb));
+  color: #ffffff;
+  border-color: transparent;
+}
+
+/* 範圍列（問這一本／問整個書架） */
+.wl-mascot-scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+}
+
+.wl-mascot-scope-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-secondary, #475569);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wl-mascot-scope-btn[hidden] {
+  display: none;
+}
+
+.wl-mascot-scope-btn.is-active {
+  background: var(--ink, var(--accent, #0f172a));
+  color: var(--on-ink, var(--accent-contrast, #ffffff));
+  border-color: transparent;
+}
+
+/* 訊息捲動區 */
+.wl-mascot-messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-page, #f8fafc);
+}
+
+.wl-mascot-empty {
+  margin: auto 0;
+  text-align: center;
+  padding: 10px 6px;
+  color: var(--text-secondary, #475569);
+  font-size: 0.82rem;
+}
+
+.wl-mascot-empty p {
+  margin: 0 0 10px;
+}
+
+.wl-mascot-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wl-mascot-chip {
+  border: 1px solid var(--border-strong, var(--border, #cbd5e1));
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.wl-mascot-chip:hover {
+  border-color: var(--mascot-accent, var(--accent, #2563eb));
+  background: var(--bg-hover, var(--bg-subtle, #f1f5f9));
+}
+
+.wl-mascot-msg {
+  max-width: 88%;
+  padding: 8px 11px;
+  border-radius: 12px;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wl-mascot-msg.is-user {
+  align-self: flex-end;
+  background: var(--ink, var(--accent, #0f172a));
+  color: var(--on-ink, var(--accent-contrast, #ffffff));
+  border-bottom-right-radius: 4px;
+}
+
+.wl-mascot-msg.is-assistant {
+  align-self: flex-start;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border, #e2e8f0);
+  border-bottom-left-radius: 4px;
+}
+
+.wl-mascot-msg.is-error {
+  align-self: flex-start;
+  background: var(--bg-surface, #ffffff);
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  border-bottom-left-radius: 4px;
+}
+
+html[data-bs-theme="dark"] .wl-mascot-msg.is-error,
+html[data-theme="dark"] .wl-mascot-msg.is-error,
+body.dark-theme .wl-mascot-msg.is-error {
+  color: #f87171;
+}
+
+/* 書籤引用按鈕（安全還原 [#N]） */
+.wl-mascot-ref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 2px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--mascot-accent, var(--accent, #2563eb));
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wl-mascot-ref-btn:hover,
+.wl-mascot-ref-btn:focus-visible {
+  background: var(--mascot-accent, var(--accent, #2563eb));
+  color: #ffffff;
+}
+
+.wl-mascot-refs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border, #e2e8f0);
+}
+
+/* 底部輸入列 */
+.wl-mascot-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 9px 10px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+}
+
+.wl-mascot-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  resize: none;
+  max-height: 88px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-input, var(--border, #cbd5e1));
+  background: var(--bg-input, var(--bg-surface, #ffffff));
+  color: var(--text-primary, #0f172a);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.wl-mascot-input:focus {
+  outline: none;
+  border-color: var(--mascot-accent, var(--accent, #2563eb));
+}
+
+.wl-mascot-send-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: none;
+  background: var(--ink, var(--accent, #0f172a));
+  color: var(--on-ink, var(--accent-contrast, #ffffff));
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.wl-mascot-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wl-mascot-foot-note {
+  padding: 4px 12px 7px;
+  font-size: 0.68rem;
+  color: var(--text-tertiary, var(--text-secondary, #64748b));
+  background: var(--bg-surface, #ffffff);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---------- RWD（手機 375px / 平板 768px） ---------- */
+@media (max-width: 575.98px) {
+  .wl-mascot-root {
+    width: 104px;
+  }
+  .wl-mascot-stage {
+    width: 104px;
+    height: 112px;
+  }
+  .wl-mascot-sprite-wrap,
+  .wl-mascot-img {
+    width: 100px;
+    height: 100px;
+  }
+  .wl-mascot-fallback {
+    width: 84px;
+    height: 94px;
+  }
+  .wl-mascot-panel {
+    width: calc(100vw - 20px);
+    height: min(440px, calc(100vh - 110px));
+  }
+  /* 觸控裝置常駐顯示精簡工具列，不依賴 hover */
+  .wl-mascot-toolbar {
+    opacity: 0.92;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+/* ---------- 減少動態效果（無障礙） ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .wl-mascot-root *,
+  .wl-mascot-root *::before,
+  .wl-mascot-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .wl-mascot-fx {
+    display: none !important;
+  }
+}

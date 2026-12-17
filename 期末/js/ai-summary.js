@@ -33,6 +33,12 @@
     return n;
   }
 
+  function emitEvent(name, detail) {
+    try {
+      window.dispatchEvent(new CustomEvent(name, { detail }));
+    } catch (_) {}
+  }
+
   function fmtTime(iso) {
     const d = new Date(iso);
     if (isNaN(d)) return "";
@@ -211,6 +217,7 @@
     busy.add(item.id);
     lastError.delete(item.id);
     rerenderSlotsFor(item.id);
+    emitEvent("weblibrary:ai-activity", { state: "thinking", message: `正在產生「${(item.title || "這本書").slice(0, 14)}」的${aiLabel(item)}…` });
     try {
       const post = () => api("/api/ai/summarize", "POST", { bookmarkId: item.id });
       let r = await post();
@@ -224,11 +231,15 @@
         if (bm) bm.aiSummary = r.data.aiSummary;
         item.aiSummary = r.data.aiSummary;
         if (typeof saveToStorage === "function") saveToStorage();
+        emitEvent("weblibrary:ai-activity", { state: "happy", message: `${aiLabel(item)}完成囉！` });
       } else {
-        lastError.set(item.id, (r.data && r.data.error) || "AI 摘要失敗，請稍後再試");
+        const errText = (r.data && r.data.error) || "AI 摘要失敗，請稍後再試";
+        lastError.set(item.id, errText);
+        emitEvent("weblibrary:ai-activity", { state: "troubled", message: errText });
       }
     } catch (e) {
       lastError.set(item.id, "連不上伺服器，請稍後再試");
+      emitEvent("weblibrary:ai-activity", { state: "troubled", message: "連不上伺服器，請稍後再試" });
     } finally {
       busy.delete(item.id);
       rerenderSlotsFor(item.id);
@@ -306,6 +317,7 @@
       await api("/api/ai/prefs", "POST", { provider: defSel.value });
       await loadStatus(true);
       renderSettings();
+      emitEvent("weblibrary:ai-updated");
     });
     frag.append(el("div", { class: "mb-3" }, el("label", { class: "form-label fw-semibold", for: "aiDefaultProvider", text: "預設供應商（閱覽檯的 AI 按鈕使用）" }), defSel));
 
@@ -341,6 +353,7 @@
           input.value = "";
           await loadStatus(true);
           renderSettings();
+          emitEvent("weblibrary:ai-updated");
         } else setMsg((r.data && r.data.error) || "儲存失敗", true);
       });
       card.append(el("div", { class: "input-group input-group-sm mb-2" }, input, save));
@@ -363,12 +376,18 @@
       const m = chosenModel();
       if (!m) return;
       const r = await api("/api/ai/prefs", "POST", { provider: p.id, model: m, makeDefault: false });
-      if (!(r.data && r.data.ok)) setMsg((r.data && r.data.error) || "模型儲存失敗", true);
+      if (r.data && r.data.ok) {
+        await loadStatus(true);
+        emitEvent("weblibrary:ai-updated");
+      } else setMsg((r.data && r.data.error) || "模型儲存失敗", true);
     };
     sel.addEventListener("change", () => { syncCustom(); if (sel.value !== "__custom") saveModel(); else custom.focus(); });
     custom.addEventListener("change", saveModel);
     modelRow.append(sel, custom);
     card.append(modelRow);
+    if (p.id === "ollama" && !known.length) {
+      card.append(el("p", { class: "small text-muted mb-2", text: "目前本機 Ollama 尚未安裝對應角色之模型（支援 Qwen / DeepSeek / GLM / Hunyuan / MiniMax 等）。" }));
+    }
 
     const btns = el("div", { class: "d-flex flex-wrap gap-2 align-items-center" });
     const test = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", text: "測試連線" });
@@ -391,6 +410,7 @@
         await api("/api/ai/key/" + encodeURIComponent(p.id), "DELETE");
         await loadStatus(true);
         renderSettings();
+        emitEvent("weblibrary:ai-updated");
       });
       btns.append(del);
     }
@@ -458,16 +478,21 @@
       el("p", { class: "desk-ai-note", role: "status", "aria-live": "polite" },
         el("span", { class: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }),
         `${def.label}${def.model ? "／" + def.model : ""} 正在解說，可能需要 10～60 秒…`));
+    emitEvent("weblibrary:ai-activity", { state: "thinking", message: `正在解說「${title.slice(0, 14)}」…` });
     try {
       const r = await api("/api/ai/explain", "POST", { kind, title, desc: String(info.desc || "").slice(0, 3000) });
       if (r.data && r.data.ok && r.data.aiSummary) {
         explainCache.set(key, r.data.aiSummary);
         if (modal.querySelector("#aiExplainTitle").textContent === `AI 解說：${title}`) showCard(r.data.aiSummary, true);
+        emitEvent("weblibrary:ai-activity", { state: "happy", message: "AI 解說完成囉！" });
       } else {
-        body.replaceChildren(note((r.data && r.data.error) || "AI 解說失敗，請稍後再試", "desk-ai-error"));
+        const errText = (r.data && r.data.error) || "AI 解說失敗，請稍後再試";
+        body.replaceChildren(note(errText, "desk-ai-error"));
+        emitEvent("weblibrary:ai-activity", { state: "troubled", message: errText });
       }
     } catch (_) {
       body.replaceChildren(note("連不上伺服器，請稍後再試", "desk-ai-error"));
+      emitEvent("weblibrary:ai-activity", { state: "troubled", message: "連不上伺服器，請稍後再試" });
     }
   }
 
