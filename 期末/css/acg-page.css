@@ -489,3 +489,21 @@
     transform: translateY(-6px);
     z-index: 10;
 }
+
+/* ACG 導覽列按鈕：文字不換行（原本 1024px 左右會被擠成一字一行直排）。
+   992–1279px 寬只留圖示（數字徽章、通知紅點照留），完整名稱靠 title；手機折疊選單照常顯示文字。
+   保險：再擠也只讓按鈕換行，不撐出橫向捲軸。 */
+.acg-nav-actions .btn {
+  white-space: nowrap;
+}
+@media (min-width: 992px) {
+  .acg-nav-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+@media (min-width: 992px) and (max-width: 1279.98px) {
+  .acg-nav-actions .acg-nav-label {
+    display: none;
+  }
+}

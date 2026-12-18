@@ -40,7 +40,7 @@
     <!-- 階段 7：2D 桌寵（8 位 AI 娘）與 AI 館員對話窗樣式 -->
     <link rel="stylesheet" href="css/ai-mascot.css?v=20261218_mascot">
     <!-- 本頁專用樣式（由無縫換頁依 data-page-style 同步載入／卸載） -->
-    <link rel="stylesheet" href="css/acg-page.css?v=20261217_player" data-page-style>
+    <link rel="stylesheet" href="css/acg-page.css?v=20261218_acgnav" data-page-style>
     <!-- JSZip：用來解析使用者上傳的 EPUB 電子書（EPUB 本質上是壓縮檔） -->
     <!-- JSZip for EPUB Ebook Parsing -->
     <script src="js/vendor/jszip.min.js"></script>
@@ -238,7 +238,7 @@
 
             <!-- 響應式摺疊區塊 -->
             <div class="collapse navbar-collapse justify-content-end" id="acgNavbarNav">
-                <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0 py-2 py-lg-0 border-top border-lg-0">
+                <div class="acg-nav-actions d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0 py-2 py-lg-0 border-top border-lg-0">
                     <!-- 階段 2：站內通知鈴鐺（主頁與 ACG 頁共用，js/notifications.js 委派處理） -->
                     <button type="button" class="btn btn-outline-secondary btn-sm notif-bell-btn d-flex align-items-center justify-content-center gap-1 rounded-2" id="notifBellBtn" aria-label="站內通知" aria-expanded="false" title="站內通知與訂閱更新">
                         <i class="bi bi-bell" aria-hidden="true"></i>
@@ -250,22 +250,22 @@
                         <i class="bi bi-command" aria-hidden="true"></i><kbd data-cmdk-key>Ctrl K</kbd>
                     </button>
                     <button class="btn btn-outline-danger btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-on-click="openWatchHistoryModal" title="查看播放歷史清單">
-                        <i class="bi bi-clock-history"></i> 觀看歷史 <span class="badge bg-danger text-white rounded-pill ms-1" id="navWatchHistoryBadge">0</span>
+                        <i class="bi bi-clock-history"></i><span class="acg-nav-label">觀看歷史</span><span class="badge bg-danger text-white rounded-pill ms-1" id="navWatchHistoryBadge">0</span>
                     </button>
-                    <button class="btn btn-outline-success btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-bs-toggle="modal" data-bs-target="#bangumiSyncModal">
-                        <i class="bi bi-arrow-repeat"></i> 同步 Bangumi 追番
+                    <button class="btn btn-outline-success btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-bs-toggle="modal" data-bs-target="#bangumiSyncModal" title="同步 Bangumi 追番">
+                        <i class="bi bi-arrow-repeat"></i><span class="acg-nav-label">同步 Bangumi 追番</span>
                     </button>
                     <button type="button" class="btn btn-outline-info btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-on-click="startAcgTour" title="ACG 專區與 KazumiRules 規則匯入導覽">
-                        <i class="bi bi-signpost-split"></i> ACG 導覽
+                        <i class="bi bi-signpost-split"></i><span class="acg-nav-label">ACG 導覽</span>
                     </button>
-                    <a href="learn.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2">
-                        <i class="bi bi-mortarboard"></i> 學習站
+                    <a href="learn.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" title="前往學習站">
+                        <i class="bi bi-mortarboard"></i><span class="acg-nav-label">學習站</span>
                     </a>
-                    <a href="index.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2">
-                        <i class="bi bi-arrow-left"></i> 回圖書館首頁
+                    <a href="index.html" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" title="回圖書館首頁">
+                        <i class="bi bi-arrow-left"></i><span class="acg-nav-label">回圖書館首頁</span>
                     </a>
                     <button class="btn btn-outline-danger btn-sm d-flex align-items-center justify-content-center gap-1 rounded-2" data-on-click="logoutUser" title="登出當前帳號">
-                        <i class="bi bi-box-arrow-right"></i> 登出
+                        <i class="bi bi-box-arrow-right"></i><span class="acg-nav-label">登出</span>
                     </button>
                 </div>
             </div>
