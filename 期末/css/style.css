@@ -190,6 +190,31 @@ body {
   gap: 6px;
 }
 
+/* 桌機窄寬（992–1499px）：右側 10 顆按鈕連文字放不下，會撐出整頁橫向捲軸。
+   這段寬度只留圖示（數字徽章、頭像、通知紅點照留），完整文字靠各按鈕的 title 提示。 */
+@media (min-width: 992px) and (max-width: 1499.98px) {
+  .navbar-actions-group .btn > span:not(.badge):not(.notif-badge):not(#navUserAvatarWrapper) {
+    display: none !important;
+  }
+  .navbar-actions-group #navUserAvatarWrapper {
+    margin-right: 0 !important;
+  }
+}
+
+/* 保險：帳號名稱很長或徽章數字變寬時，先縮搜尋框（縮到 130px 為止），
+   再不夠才讓按鈕換行，永遠不撐出橫向捲軸。flex-shrink 給極小值＝搜尋框縮到底前按鈕群不動。 */
+@media (min-width: 992px) {
+  .navbar-actions-group {
+    flex-shrink: 0.01;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  /* 搜尋框從 0 長到 max-width；原本 width:100% 當起點會先被 max-width 卡住、不肯縮，空間不夠時全擠到按鈕群 */
+  .navbar-search-wrapper {
+    flex-basis: 0;
+  }
+}
+
 /* 搜尋框外框：pill 圓角膠囊；:focus-within 代表裡面的 input 被點到時，整個外框亮藍色光圈 */
 
 .search-input-group {
