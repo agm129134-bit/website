@@ -432,12 +432,28 @@
     return { w: Math.round(base.w * s), h: Math.round(base.h * s) };
   }
 
-  function applyPosition(x, y) {
+  // 右下角「回到頂端」按鈕（捲動後才出現，但位置固定）：桌寵或縮小膠囊和它重疊時往上讓位，上方放不下就往左讓
+  function avoidBackToTop(x, y, w, h, b) {
+    const btn = document.getElementById("backToTopBtn");
+    if (!btn) return { x, y };
+    const r = btn.getBoundingClientRect();
+    if (!r.width || !r.height) return { x, y };
+    const gap = 8;
+    const overlaps = x < r.right + gap && x + w > r.left - gap && y < r.bottom + gap && y + h > r.top - gap;
+    if (!overlaps) return { x, y };
+    const upY = Math.round(r.top - gap - h);
+    if (upY >= b.minY) return { x, y: upY };
+    return { x: Math.max(b.minX, Math.round(r.left - gap - w)), y };
+  }
+
+  // opts.free：拖曳途中不做讓位，放開時再套用，避免拖到角落時跳動
+  function applyPosition(x, y, opts) {
     if (!rootEl) return;
     const { w, h } = currentRootSize();
     const b = getSafeBounds(w, h);
-    const cx = Math.min(b.maxX, Math.max(b.minX, Math.round(x)));
-    const cy = Math.min(b.maxY, Math.max(b.minY, Math.round(y)));
+    let cx = Math.min(b.maxX, Math.max(b.minX, Math.round(x)));
+    let cy = Math.min(b.maxY, Math.max(b.minY, Math.round(y)));
+    if (!(opts && opts.free)) ({ x: cx, y: cy } = avoidBackToTop(cx, cy, w, h, b));
     rootEl.style.left = `${cx}px`;
     rootEl.style.top = `${cy}px`;
     rootEl.classList.toggle("is-dock-left", cx < window.innerWidth / 2);
@@ -524,7 +540,7 @@
         rootEl.classList.add("is-dragging");
       }
       if (moved) {
-        applyPosition(originLeft + dx, originTop + dy);
+        applyPosition(originLeft + dx, originTop + dy, { free: true });
       }
     });
 
@@ -537,6 +553,8 @@
       }
       pointerId = null;
       if (moved) {
+        const dropped = rootEl.getBoundingClientRect();
+        applyPosition(dropped.left, dropped.top);
         const rect = rootEl.getBoundingClientRect();
         const { w, h } = currentRootSize();
         saveNormalizedPosition(rect.left, rect.top, w, h);
