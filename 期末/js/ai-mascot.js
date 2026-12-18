@@ -453,8 +453,8 @@
     const margin = 10;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const pw = Math.min(348, vw - margin * 2);
-    const ph = Math.min(460, vh - 96);
+    const pw = Math.min(420, vw - margin * 2);
+    const ph = Math.min(560, vh - 96);
 
     const nav = document.querySelector("nav.navbar, .navbar");
     const topSafe = nav ? Math.max(margin, Math.round(nav.getBoundingClientRect().bottom) + 8) : margin;
@@ -1027,7 +1027,8 @@
       class: "wl-mascot-input",
       rows: "1",
       maxlength: "500",
-      placeholder: "向 AI 館員提問（Enter 送出，Shift+Enter 換行）",
+      placeholder: "向 AI 館員提問（Enter 送出）",
+      title: "Enter 送出，Shift+Enter 換行",
       "aria-label": "輸入想問 AI 館員的問題",
       oninput: () => {
         if (!chatBusy) setState("listening");

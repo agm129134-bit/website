@@ -446,9 +446,9 @@ body.dark-theme .wl-mascot-img {
 .wl-mascot-panel {
   position: fixed;
   z-index: 1039;
-  width: 348px;
+  width: 420px;
   max-width: calc(100vw - 24px);
-  height: 460px;
+  height: 560px;
   max-height: calc(100vh - 96px);
   border-radius: var(--radius-lg, 14px);
   background: var(--bg-elevated, var(--bg-surface, #ffffff));
@@ -492,7 +492,7 @@ body.dark-theme .wl-mascot-img {
 
 .wl-mascot-panel-title {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
   color: var(--text-primary, #0f172a);
@@ -502,7 +502,7 @@ body.dark-theme .wl-mascot-img {
 }
 
 .wl-mascot-panel-sub {
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   color: var(--text-tertiary, var(--text-secondary, #64748b));
   white-space: nowrap;
   overflow: hidden;
@@ -517,14 +517,14 @@ body.dark-theme .wl-mascot-img {
 }
 
 .wl-mascot-icon-btn {
-  height: 28px;
-  min-width: 28px;
+  height: 30px;
+  min-width: 30px;
   padding: 0 7px;
   border-radius: 8px;
   border: 1px solid var(--border, #e2e8f0);
   background: var(--bg-surface, #ffffff);
   color: var(--text-secondary, #475569);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -564,7 +564,7 @@ body.dark-theme .wl-mascot-img {
   border: 1px solid var(--border, #e2e8f0);
   background: var(--bg-subtle, #f1f5f9);
   color: var(--text-secondary, #475569);
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -599,7 +599,7 @@ body.dark-theme .wl-mascot-img {
   text-align: center;
   padding: 10px 6px;
   color: var(--text-secondary, #475569);
-  font-size: 0.82rem;
+  font-size: 0.9rem;
 }
 
 .wl-mascot-empty p {
@@ -619,7 +619,7 @@ body.dark-theme .wl-mascot-img {
   color: var(--text-primary, #0f172a);
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -633,7 +633,7 @@ body.dark-theme .wl-mascot-img {
   max-width: 88%;
   padding: 8px 11px;
   border-radius: 12px;
-  font-size: 0.83rem;
+  font-size: 0.92rem;
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -679,7 +679,7 @@ body.dark-theme .wl-mascot-msg.is-error {
   border: 1px solid var(--mascot-accent, var(--accent, #2563eb));
   background: var(--bg-subtle, #f1f5f9);
   color: var(--text-primary, #0f172a);
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.35;
   cursor: pointer;
@@ -717,13 +717,13 @@ body.dark-theme .wl-mascot-msg.is-error {
   min-width: 0;
   resize: none;
   max-height: 88px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 7px 10px;
   border-radius: 10px;
   border: 1px solid var(--border-input, var(--border, #cbd5e1));
   background: var(--bg-input, var(--bg-surface, #ffffff));
   color: var(--text-primary, #0f172a);
-  font-size: 0.84rem;
+  font-size: 0.92rem;
   line-height: 1.4;
 }
 
@@ -734,13 +734,13 @@ body.dark-theme .wl-mascot-msg.is-error {
 
 .wl-mascot-send-btn {
   flex: 0 0 auto;
-  height: 36px;
+  height: 40px;
   padding: 0 13px;
   border-radius: 10px;
   border: none;
   background: var(--ink, var(--accent, #0f172a));
   color: var(--on-ink, var(--accent-contrast, #ffffff));
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s ease;
@@ -753,7 +753,7 @@ body.dark-theme .wl-mascot-msg.is-error {
 
 .wl-mascot-foot-note {
   padding: 4px 12px 7px;
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   color: var(--text-tertiary, var(--text-secondary, #64748b));
   background: var(--bg-surface, #ffffff);
   display: flex;
