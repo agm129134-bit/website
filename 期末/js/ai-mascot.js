@@ -1326,6 +1326,8 @@
     clearTransientTimers();
     revokeEasterObjectUrl();
     easterBubbleActive = false;
+    // 重新掛載時 DOM 寫死 state-idle，內部狀態要一致，否則眨眼與彩蛋排程會卡住
+    currentState = "idle";
     clearTimeout(blinkTimer);
     blinkTimer = 0;
     clearTimeout(bubbleTimer);

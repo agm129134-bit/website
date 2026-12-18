@@ -1,1 +1,3 @@
 node_modules/
+# 桌寵彩蛋拆幀原始檔（只保留合成後的動態 WebP）
+期末/images/mascot/*/*-[0-9].webp

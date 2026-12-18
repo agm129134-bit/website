@@ -10,3 +10,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# 桌寵彩蛋拆幀原始檔
+images/mascot/*/*-[0-9].webp
