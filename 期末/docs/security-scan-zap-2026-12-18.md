@@ -34,5 +34,5 @@
 
 ## 四、附註
 
-- HTML 報告沒有放進專案，只存在當次 scratchpad（`render-auth-scan-2026-12-18.html`）。報告裡沒有 token 和密碼。
+- HTML 報告沒有放進專案，存在 `F:\網站系統設計\2026-12-18-ZAP-Report-Render登入後.html`。報告裡沒有 token 和密碼。
 - 掃描可能在 Render 的 `test` 帳號留下垃圾收藏或資料。下次同步 Render 時會清空。
