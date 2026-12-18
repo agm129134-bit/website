@@ -1,6 +1,6 @@
 # Web Library 完整重建規格書（給本地 AI 一次完成用）
 
-> 版本：**2026-12-12 更新**（階段 0～6 全部完成，Render 已於 2026-12-11 部署：https://web-library-qufr.onrender.com；12-12 的修正與新增見文末「2026-12-12 修正與新增」）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
+> 版本：**2026-12-18 更新**（階段 0～7 全部完成，階段 7＝AI 館員助手與 2D 桌寵見 6.20；Render 已於 2026-12-11 部署：https://web-library-qufr.onrender.com；12-12 的修正與新增見文末「2026-12-12 修正與新增」）｜初版 2026-11-18｜整理來源：Antigravity 對話「Website Final Project Design」（約 17,500 步，含 90 份 Qwen 任務回報）、Antigravity 規劃檔（`project_plan_web_library.md`、`project_architecture_and_feature_summary.md`、`tasks.json`、`prompt_tasks.txt`）、Claude Code 23 個工作階段（11/04–11/16）、`WORK_LOG.md`、`TASK_HANDOFF_TO_CLAUDE.md`、`docs/qa-report-8095-2026-11-16.md`，以及目前 `main` 分支的程式碼。
 >
 > **怎麼用**：把第 0 節的「一次性總指令」整段貼給本地 AI（Qwen／DeepSeek／Antigravity 等），並把這份檔案當成附件或 context file 一起給它。第 1–10 節是規格本體，第 11 節是驗收清單，附錄是你下過的指令跟 AI 協作紀錄，供 AI 了解「為什麼這樣設計」。
 
@@ -24,7 +24,7 @@
 8. 前端第三方程式（Bootstrap、GSAP、three.js、Vue、driver.js、hls.js、JSZip）一律固定版本放 js/vendor/，不用 CDN。
 
 【工作方式】
-- 依規格書第 11 節的「里程碑 M1→M10」分批做（M10 是階段 0～6 加上的進階功能，見第 6.11～6.19 節），一次只做一個里程碑；每做完一個就：
+- 依規格書第 11 節的「里程碑 M1→M10」分批做（M10 是階段 0～7 加上的進階功能，見第 6.11～6.20 節），一次只做一個里程碑；每做完一個就：
   (a) node --check 所有 .js；(b) 啟動 8090 用瀏覽器實際點過該里程碑的功能；(c) 對照驗收清單打勾；
   (d) 沒問題才 git commit（訊息用繁體中文），再做下一個。
 - 遇到規格沒寫清楚的地方，選最簡單、最不會出 bug 的做法，並在 docs/decisions.md 記下理由。
@@ -79,6 +79,8 @@
 ├── index.html  acg.html  login.html  favicon.svg  favicon.ico
 ├── css/style.css  css/reading-desk.css  css/three-3d.css  css/phase3d.css   # reading-desk.css：3B；three-3d.css：3C；phase3d.css：3D 學習站／公開書架／主題書架抽屜樣式
 ├── css/csp-migrated.css  css/acg-page.css  css/login-page.css  css/error-page.css   # 嚴格版 CSP：原本的 style= 屬性改成的 class、acg／login 頁原本 <style> 區塊、404 頁樣式
+├── css/push.css  css/ai-mascot.css   # push.css：階段 4 推播權限介面；ai-mascot.css：階段 7 桌寵與 AI 館員對話窗
+├── css/vendor/  (bootstrap.min.css、bootstrap-icons.min.css、driver.css)
 ├── js/
 │   ├── csp-actions.js     # 嚴格版 CSP 事件分派器：data-on-* 直接綁到元素（MutationObserver）、WLActions.register 白名單、data-style、圖片備援；每頁 <head> 第一支
 │   ├── appearance-init.js # 渲染前先設色系與深淺色（原本五頁 <head> 的內嵌 script），同步載入避免閃爍
@@ -100,7 +102,14 @@
 │   ├── push.js            # 階段 4：Web Push 權限介面、裝置管理、點推播後捲到新書到館
 │   ├── island-dodge.js    # 音樂動態島與導覽列按鈕重疊時移到導覽列下方（實際量測）
 │   ├── tour.js            # 新手導覽（driver.js）；ACG 導覽的 KazumiRules 步驟帶使用者動手匯入
-│   └── vendor/vue.runtime.global.prod.js
+│   ├── appearance.js      # 外觀與版面設定抽屜（色系、深淺色、區塊排序／隱藏）
+│   ├── site-viewer.js  continue-reading.js  command-palette.js  study-room.js  bookmark-import.js   # 階段 1：站內開啟網頁、繼續閱讀、Ctrl+K、自習室、匯入書籤
+│   ├── scroll-reveal.js   # 捲動進場動畫共用模組（GSAP ScrollTrigger，index／acg 共用）
+│   ├── site-info.js       # 共用 GET /api/site-info（各模組不再各自 fetch）
+│   ├── feedback.js  ephemeral-notice.js   # 回報問題／GitHub 倉庫連結、展示站資料清空提醒條
+│   ├── mascot-roster.js   # 階段 7：8 位 AI 娘資料總表、resolveMascotId（與 api/ai.js 一致）、待機彩蛋設定
+│   ├── ai-mascot.js       # 階段 7：跨頁 2D 桌寵與 AI 館員對話窗（index／acg／learn 載入）
+│   └── vendor/  (bootstrap.bundle、gsap＋ScrollTrigger、three.module、vue.runtime、driver.js、hls、jszip，附 LICENSES)
 ├── api/
 │   ├── db.js              # NeDB 集合初始化、預設 guest／demo 帳號
 │   ├── auth.js            # token 發放、驗證（X-WL-Token）、撤銷
@@ -125,17 +134,22 @@
 │   ├── ai.js              # 階段 3B：AI 摘要（供應商 Gemini／OpenAI／Claude／OpenCode Go／Ollama、金鑰 AES-GCM 加密、/api/ai/*）
 │   ├── public-shelf.js    # 階段 3A：公開書架唯讀 API（免登入、限流、不回帳號名稱）
 │   ├── docker.js          # Docker 狀態與一鍵操作（只有 OWNER_USER 能用）
+│   ├── owner.js           # 站長帳號（OWNER_USER）共用判斷與清洗規則
+│   ├── announcements.js   # 站務公告 API（讀 announcements.json）＋上游公告與啟動推播
+│   ├── site-settings.js   # 站長整站設定（data/site-settings.json，原子寫入）與 /api/mascot/config
 │   └── game-defaults.js   # 遊戲專區預設卡片
 ├── rules/AGE.json  rules/7sefun.json  rules/LICENSE-KazumiRules.txt   # 舊的內建規則檔與 MIT 授權檔；階段 6 起不再預設載入，動畫來源改由使用者從 KazumiRules 倉庫匯入
 ├── sw.js  manifest.webmanifest  images/icons/   # Service Worker（推播）、加到主畫面設定與圖示
+├── announcements.json   # 站務公告（每次加功能或修 bug 加一筆，跟著程式碼部署）
 ├── learn.html  shelf.html                       # 學習站、公開書架唯讀頁
 ├── vue-templates/learn.html  watch-history.html  game-hub.html   # Vue 模板原始檔（學習站、觀看紀錄、遊戲專區），改完要 npm run build:vue
 ├── scripts/build-vue-templates.js   # 用 @vue/compiler-dom 把 vue-templates/*.html 編譯成 js/vue-templates.js
 ├── scripts/test-ai.js     # 階段 3B：AI 供應商請求／回應／加解密測試（測試替身，不連網）：node scripts/test-ai.js
 ├── scripts/test-push.js   # 階段 4：Web Push 加密（RFC 8291 測試向量）、VAPID、白名單
 ├── scripts/test-ai-live.js  scripts/gen-vapid.js  scripts/publish-deploy.js  scripts/setup-env.js   # 真 key 實測、產生 VAPID 金鑰、同步部署倉庫、問答產生 .env
+├── scripts/test-mascot-backend.js  scripts/test-body-utf8.js  scripts/test-shared-utils.js   # 階段 7 桌寵後端、請求內容 UTF-8 切塊、共用工具回歸測試
 ├── tampermonkey/web-library.user.js
-├── images/  (kazumi_logo.png、tachimanga_logo.png、docker_logo.png)
+├── images/  (kazumi_logo.png、tachimanga_logo.png、docker_logo.png；mascot/<id>/ 8 位 AI 娘 7 狀態＋待機彩蛋 WebP 與 manifest.json)
 ├── data/    (*.db，不進 git)
 └── docs/
 ```
@@ -192,6 +206,9 @@
 | `GET /api/site-info` | 階段 6 第 25 項：免登入，回 `{ ok, publicBaseUrl, ownerConfigured }`（`PUBLIC_BASE_URL` 只收 http／https、去結尾斜線，前端組公開書架與內容包分享連結用；站長在網頁設定的值〔`data/site-settings.json` 的 `publicBaseUrl`〕優先於 `.env`；`ownerConfigured` 只回有沒有設 `OWNER_USER`，不回帳號名稱，沒設時主頁使用者選單顯示 `#ownerSetupHint` 提示） |
 | （回報問題，2026-12-11） | `site-info` 另回 `repoUrl`：環境變數 `REPO_URL`（只收 `https://github.com/擁有者/倉庫`），沒設時用 Render 自動提供的 `RENDER_GIT_REPO_SLUG`；都沒有回空字串。`js/feedback.js`（index／acg／learn／shelf 都載入）：有 repoUrl 才顯示使用者選單「回報問題」「GitHub 倉庫」、頁尾連結、Ctrl+K 兩個動作；回報視窗（標題必填、描述、重現步驟、可勾選附上頁面／瀏覽器／畫面大小，不含帳號）送出後開 `<repo>/issues/new?labels=bug&title=[回報] …&body=…`，網址超過 7000 字元就截短內文；標題欄（第 39 項）是會自動長高的單列 textarea（不允許換行，Enter 送出、貼上多行壓成一行），下方顯示「N／120 字」，送出時空白壓成單一空格並截到 120 字（GitHub Issue 標題上限 256，加上「[回報] 」仍遠低於上限）；沒有 Bootstrap 的 shelf.html 直接開新增 Issue 頁。回報不存在本站 |
 | （關於本站第 5 頁，2026-12-11） | 「關於本站」書本視窗加 Chapter 05「🖥️ 在自己電腦架設」（`TOTAL_FLOATING_PAGES = 5`）：Node.js（8090）與 Docker（8095）兩種步驟、setup-env.js、Ollama 的 `OLLAMA_HOST`、篡改猴、線上版資料會清空的提醒。`git clone` 網址與 README 連結由 `js/feedback.js` 依 `repoUrl` 填入（`data-wl-repo-git`／`data-wl-repo-link`／`data-wl-repo-only`），沒設倉庫網址時顯示「<GitHub 倉庫網址>」 |
+| `POST /api/ai/chat`、`GET/POST /api/mascot/config` | 階段 7：AI 館員問答（唯讀，限流與摘要共用）與站長整站桌寵開關，細節見 6.20 |
+| `GET /api/announcements`、`GET/POST /api/announcements/upstream` | 站務公告（公開）與站長的上游公告開關，細節見文末「站務公告」兩節 |
+| `GET/POST /api/site-info/public-url` | 站長在網頁設定分享用公開網址：GET 一律 200 `{ isOwner, ownerConfigured, url, envUrl?, saved? }`（`envUrl`、`saved` 只給站長）；POST 只限 OWNER_USER（否則 403，不回 401），只收 http／https，存進 `data/site-settings.json` 並優先於 `.env` |
 | `GET/POST /api/user/bookshelf`、`/api/bookshelf` | 漫畫/小說書架、閱讀歷史 |
 | `GET/POST /api/user/music`、`/api/user/music/search`、`/api/music*` | 音樂庫與線上搜尋（網易雲音樂搜尋→injahow meting 取完整音源；iTunes 備援） |
 | `GET/POST /api/user/games` | 遊戲專區卡片（預設＋個人） |
@@ -596,7 +613,7 @@ CSP 是伺服器在網頁載入前送出的**固定白名單**，事先就要列
 
 **站長帳號（階段 5，phase5-spec 4.1）**：三種部署都可設，都不強制。`node server.js` 讀 `.env` 的 `OWNER_USER`；Docker 用 `DOCKER_OWNER_USER`（compose 映射成容器內 `OWNER_USER`，同一份 `.env` 不會讓本機 node 也變站長模式）；Render 在後台填。`node scripts/setup-env.js` 問答產生 `.env`（node／Docker、站長、Ollama、公開網址、排程；`AI_KEY_SECRET` 與 VAPID 自動產生，已有 `.env` 要回答 y 才覆蓋，舊檔備份成 `.env.bak` 並沿用舊金鑰）。沒設站長時：伺服器啟動 log 印設定方式、使用者選單顯示一行純文字提示，指向 README「站長帳號」。
 
-`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`OWNER_USER`（node 自架的站長）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
+`.env.example`：`PORT`、`DEFAULT_ADMIN_PASSWORD`（空的話隨機產生只印一次 log）、`OWNER_USER`（node 自架的站長）、`DOCKER_OWNER_USER`、`ALLOW_PASSWORD_RESET`、`DANDANPLAY_APP_ID`、`DANDANPLAY_APP_SECRET`、`COPYMANGA_TOKEN`、`ENABLE_SCHEDULER`（訂閱背景排程開關，預設關閉；Web Push 只在排程找到新書時送出）、`VAPID_PUBLIC_KEY`／`VAPID_PRIVATE_KEY`／`VAPID_SUBJECT`（Web Push，留空自動產生存 `data/vapid.json`；`docker-compose.yml` 也要映射 `ENABLE_SCHEDULER` 與這三個）、`AI_KEY_SECRET`（AI 摘要主金鑰，沒設定＝停用）、`AI_PROVIDERS`（開放的供應商，逗號分隔 `gemini,openai,claude,opencode-go,ollama`，留空＝前四個雲端供應商；Ollama 要明寫，且需 `OLLAMA_BASE_URL` 與 `OWNER_USER`）、`DOCKER_OLLAMA_BASE_URL`（compose 映射為容器內 `OLLAMA_BASE_URL`，Docker 內連本機填 `http://host.docker.internal:11434`）、`PUBLIC_BASE_URL`（分享連結用的公開網址，留空＝瀏覽器目前網址；本機網址時介面會提醒別人打不開）、`REPO_URL`（回報問題用的 GitHub 倉庫）、`EPHEMERAL_DATA`（本機模擬展示站提醒條，Render 自動偵測）、`SITE_NOTICE`（站務通知，最多 300 字）、`UPSTREAM_ANNOUNCEMENTS_URL`（上游公告來源）、`MASCOT_ENABLED`（`false`／`off` 強制關閉 2D 桌寵）。`server.js` 自己讀 `.env`；`docker-compose.yml` 要映射 `ENABLE_SCHEDULER`、`VAPID_*`、`PUBLIC_BASE_URL`。Render 上 `AI_KEY_SECRET` 由 `render.yaml` 的 `generateValue` 自動產生，VAPID 與 `PUBLIC_BASE_URL` 在後台自己填（`sync: false`）。
 
 **Render 實際部署（2026-12-11）**：服務 `web-library`（免費方案、Blueprint 管理），網址 https://web-library-qufr.onrender.com ；GitHub 只安裝 Render App 給 `web-library` 倉庫，部署倉庫一 push 就自動重新部署（主倉庫改完 → `node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push`）。後台環境變數：VAPID 三個（金鑰備份在主倉庫外的 `D:/網頁圖書館/render-vapid-keys.txt`）、`PUBLIC_BASE_URL`；`OWNER_USER` 未設。UptimeRobot（免費）每 5 分鐘打 `/api/health`，防閒置休眠，掛掉寄 Email。
 
@@ -678,7 +695,7 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 | **M7 音樂庫** | 動態島播放器、搜尋、收藏、三種模式、影音互斥 | 完整長度播放；切頁不中斷；播動畫時自動暫停且圖示正確 |
 | **M8 遊戲專區＋自訂規則＋關於** | Vue 遊戲區、自訂規則＋AI 指令、關於飄浮書頁 | 新帳號看得到預設卡片、個人卡片不互通；用 AI 指令產生的規則能搜到真實網站 |
 | **M9 篡改猴＋Docker＋總檢** | userscript（Alt+B、Alt+N、截圖、8090/8095 路由）、Dockerfile、compose、Docker 選單、全站安全/RWD 總檢 | 8095 只顯示「容器運行中」；篡改猴收藏進正確帳號；第 7 節逐項通過 |
-| **M10 進階功能（階段 0～6）** | 四色系＋外觀版面設定（6.11）、書架檢視與 3D 抽書開書（6.12、3C）、繼續閱讀、站內開啟與閱讀模式、`Ctrl+K`、自習室、新手導覽（6.13～6.15）、訂閱資料夾與新書到館（6.16）、閱覽檯摘要與 AI 摘要（6.17）、Web Push 與加到主畫面（6.18）、積讀書塔／動畫盒、學習站內容包、主題與公開書架（3C／3D）、階段 6 細修（6.19） | 四色系 × 淺深色、一般與滑過狀態文字對比都 ≥ 4.5；375／768／1440／1920 不重疊；`node scripts/test-push.js`、`node scripts/test-ai.js` 通過；AI key 與 Bangumi 令牌只回末四碼、不進備份；公開書架只露出設定公開的項目；推播在 localhost 實際收到；分享連結在設定 `PUBLIC_BASE_URL` 後是公開網址 |
+| **M10 進階功能（階段 0～6）** | 四色系＋外觀版面設定（6.11）、書架檢視與 3D 抽書開書（6.12、3C）、繼續閱讀、站內開啟與閱讀模式、`Ctrl+K`、自習室、新手導覽（6.13～6.15）、訂閱資料夾與新書到館（6.16）、閱覽檯摘要與 AI 摘要（6.17）、Web Push 與加到主畫面（6.18）、積讀書塔／動畫盒、學習站內容包、主題與公開書架（3C／3D）、階段 6 細修（6.19）、AI 館員助手與 2D 桌寵含待機彩蛋（6.20） | 四色系 × 淺深色、一般與滑過狀態文字對比都 ≥ 4.5；375／768／1440／1920 不重疊；`node scripts/test-push.js`、`node scripts/test-ai.js`、`node scripts/test-mascot-backend.js` 通過；AI key 與 Bangumi 令牌只回末四碼、不進備份；公開書架只露出設定公開的項目；推播在 localhost 實際收到；分享連結在設定 `PUBLIC_BASE_URL` 後是公開網址 |
 
 ---
 
