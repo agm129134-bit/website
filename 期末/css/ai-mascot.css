@@ -401,6 +401,12 @@ body.dark-theme .wl-mascot-img {
   animation: wlMascotTroubled 0.45s ease-in-out 1;
 }
 
+/* 待機彩蛋狀態：動態 WebP 本身已有完整動作，不疊加呼吸漂浮避免晃動 */
+.wl-mascot-root.state-easter .wl-mascot-sprite-wrap {
+  animation: none;
+  transform: none;
+}
+
 @keyframes wlMascotBreathe {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }

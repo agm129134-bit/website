@@ -32,6 +32,12 @@
   const SS_CHAT = "wl_mascot_chat_history";
   const MAX_SESSION_MSGS = 24;
   const DRAG_THRESHOLD_PX = 6;
+  // 待機彩蛋動畫排程（桌寵連續 idle 一段時間後機率觸發）
+  const EASTER_IDLE_MIN_MS = 45000;
+  const EASTER_CHECK_EVERY_MS = 30000;
+  const EASTER_CHANCE = 0.35;
+  const EASTER_COOLDOWN_MS = 90000;
+  const EASTER_LOOPS = 1;
 
   const MOOD_LABELS = {
     idle: "待機中",
@@ -40,7 +46,8 @@
     thinking: "思考中…",
     speaking: "回答中",
     happy: "開心 ♪",
-    troubled: "傷腦筋…"
+    troubled: "傷腦筋…",
+    easter: "彩蛋互動中"
   };
 
   const reducedMotionMq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -153,6 +160,10 @@
 
   // 圖片可用性快取：mascotId -> { idle: true|false, ... }
   const spriteCache = new Map();
+  // 彩蛋動態 WebP 懶載入快取：mascotId -> Blob | false（首次觸發才下載，之後零網路請求）
+  const easterBlobCache = new Map();
+  const easterBlobPending = new Map();
+  let activeEasterObjectUrl = "";
 
   // 計時器
   let blinkTimer = 0;
@@ -162,6 +173,11 @@
   let revertTimer = 0;
   let hoverActive = false;
   let typingTimer = 0;
+  let easterCheckTimer = 0;
+  let easterEndTimer = 0;
+  let easterCooldownUntil = 0;
+  let easterPlaySeq = 0;
+  let easterBubbleActive = false;
 
   // DOM 參照（未掛載時全為 null）
   let rootEl = null;
@@ -249,6 +265,16 @@
     if (!rootEl || !activeMascotId) return;
     const info = Roster.getMascot(activeMascotId);
     if (!info) return;
+    if (visualState === "easter" && activeEasterObjectUrl && spriteImg) {
+      const moodLabel = (info.easter && info.easter.label) || MOOD_LABELS.easter;
+      if (spriteImg.getAttribute("src") !== activeEasterObjectUrl) {
+        spriteImg.setAttribute("src", activeEasterObjectUrl);
+      }
+      spriteImg.alt = `${info.name}（${moodLabel}）`;
+      spriteImg.hidden = false;
+      if (fallbackEl) fallbackEl.hidden = true;
+      return;
+    }
     const available = resolveAvailableSpriteState(activeMascotId, visualState);
     if (available && spriteImg) {
       const nextUrl = Roster.assetUrl(activeMascotId, available);
@@ -288,7 +314,152 @@
     }
   }
 
-  // ---------- 狀態機（idle / listening / thinking / speaking / happy / troubled） ----------
+  // ---------- 狀態機（idle / listening / thinking / speaking / happy / troubled / easter） ----------
+  function revokeEasterObjectUrl() {
+    if (!activeEasterObjectUrl) return;
+    try { URL.revokeObjectURL(activeEasterObjectUrl); } catch (_) {}
+    activeEasterObjectUrl = "";
+  }
+
+  function cancelEasterCheck() {
+    clearTimeout(easterCheckTimer);
+    easterCheckTimer = 0;
+  }
+
+  function stopEasterTimers() {
+    easterPlaySeq += 1;
+    clearTimeout(easterEndTimer);
+    easterEndTimer = 0;
+  }
+
+  function loadEasterBlob(mascotId) {
+    if (!mascotId || typeof Roster.easterAssetUrl !== "function") return Promise.resolve(null);
+    if (easterBlobCache.has(mascotId)) {
+      const cached = easterBlobCache.get(mascotId);
+      return Promise.resolve(cached || null);
+    }
+    if (easterBlobPending.has(mascotId)) return easterBlobPending.get(mascotId);
+    const url = Roster.easterAssetUrl(mascotId);
+    if (!url) return Promise.resolve(null);
+    const p = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error("easter fetch failed");
+        return res.blob();
+      })
+      .then((blob) => {
+        if (!blob || !blob.size) throw new Error("empty easter blob");
+        easterBlobCache.set(mascotId, blob);
+        return blob;
+      })
+      .catch(() => {
+        easterBlobCache.set(mascotId, false);
+        return null;
+      })
+      .finally(() => {
+        easterBlobPending.delete(mascotId);
+      });
+    easterBlobPending.set(mascotId, p);
+    return p;
+  }
+
+  function canRunIdleEaster() {
+    return !!(
+      rootEl &&
+      activeMascotId &&
+      !isMinimized &&
+      !chatOpen &&
+      !chatBusy &&
+      !hoverActive &&
+      currentState === "idle" &&
+      !document.hidden &&
+      !prefersReducedMotion()
+    );
+  }
+
+  function scheduleEasterCheck(delayMs) {
+    cancelEasterCheck();
+    if (!canRunIdleEaster()) return;
+    const now = Date.now();
+    const baseDelay = typeof delayMs === "number" ? delayMs : EASTER_IDLE_MIN_MS;
+    const wait = Math.max(baseDelay, easterCooldownUntil - now);
+    easterCheckTimer = setTimeout(() => {
+      easterCheckTimer = 0;
+      if (!canRunIdleEaster()) return;
+      if (Date.now() < easterCooldownUntil) {
+        scheduleEasterCheck(EASTER_CHECK_EVERY_MS);
+        return;
+      }
+      if (Math.random() < EASTER_CHANCE) {
+        playEasterEgg({ force: false });
+      } else {
+        scheduleEasterCheck(EASTER_CHECK_EVERY_MS);
+      }
+    }, wait);
+  }
+
+  async function playEasterEgg({ force = false } = {}) {
+    if (!rootEl || !activeMascotId || isMinimized || chatBusy) return false;
+    if (!force && !canRunIdleEaster()) return false;
+    const targetId = activeMascotId;
+    const info = Roster.getMascot(targetId);
+    const easter = info && info.easter;
+    if (!easter || !easter.action) return false;
+
+    cancelEasterCheck();
+    const seq = ++easterPlaySeq;
+    const blob = await loadEasterBlob(targetId);
+
+    // 非同步取得後再次確認序號與狀態，避免蓋掉途中發生的互動或切換角色
+    if (seq !== easterPlaySeq) return false;
+    if (!blob || !rootEl || isMinimized || chatBusy || activeMascotId !== targetId) {
+      if (currentState === "idle") scheduleEasterCheck(EASTER_CHECK_EVERY_MS);
+      return false;
+    }
+    if (!force && !canRunIdleEaster()) {
+      if (currentState === "idle") scheduleEasterCheck(EASTER_CHECK_EVERY_MS);
+      return false;
+    }
+
+    clearTransientTimers();
+    let nextUrl = "";
+    try {
+      nextUrl = URL.createObjectURL(blob);
+    } catch (_) {
+      if (currentState === "idle") scheduleEasterCheck(EASTER_CHECK_EVERY_MS);
+      return false;
+    }
+
+    const prevUrl = activeEasterObjectUrl;
+    activeEasterObjectUrl = nextUrl;
+    currentState = "easter";
+    ["idle", "listening", "thinking", "speaking", "happy", "troubled", "easter"].forEach((s) => {
+      rootEl.classList.toggle(`state-${s}`, s === "easter");
+    });
+    applySprite("easter");
+    if (prevUrl) {
+      try { URL.revokeObjectURL(prevUrl); } catch (_) {}
+    }
+
+    const totalMs = Math.max(1200, (Number(easter.durationMs) || 2700) * EASTER_LOOPS);
+    const line = pick(easter.lines);
+    if (line) {
+      showBubble(line, { durationMs: totalMs });
+      easterBubbleActive = true;
+    } else {
+      easterBubbleActive = false;
+    }
+
+    easterEndTimer = setTimeout(() => {
+      easterEndTimer = 0;
+      easterBubbleActive = false;
+      easterCooldownUntil = Date.now() + EASTER_COOLDOWN_MS;
+      if (currentState === "easter" && !chatBusy) {
+        setState(chatOpen || hoverActive ? "listening" : "idle");
+      }
+    }, totalMs);
+    return true;
+  }
+
   function clearTransientTimers() {
     clearInterval(speakTimer);
     speakTimer = 0;
@@ -296,6 +467,8 @@
     revertTimer = 0;
     clearTimeout(blinkRestoreTimer);
     blinkRestoreTimer = 0;
+    clearTimeout(easterEndTimer);
+    easterEndTimer = 0;
   }
 
   function scheduleBlink() {
@@ -316,12 +489,21 @@
 
   function setState(next, { autoRevertMs = 0 } = {}) {
     if (!rootEl) return;
+    const interruptedEaster = currentState === "easter" && next !== "easter";
+    stopEasterTimers();
     clearTransientTimers();
+    if (interruptedEaster && easterBubbleActive) {
+      easterBubbleActive = false;
+      hideBubble();
+    }
     currentState = next;
-    ["idle", "listening", "thinking", "speaking", "happy", "troubled"].forEach((s) => {
+    ["idle", "listening", "thinking", "speaking", "happy", "troubled", "easter"].forEach((s) => {
       rootEl.classList.toggle(`state-${s}`, s === next);
     });
     applySprite(next);
+    if (next !== "easter") {
+      revokeEasterObjectUrl();
+    }
 
     if (next === "happy") {
       spawnSparks();
@@ -337,6 +519,11 @@
       revertTimer = setTimeout(() => {
         if (!chatBusy) setState(chatOpen || hoverActive ? "listening" : "idle");
       }, autoRevertMs);
+    }
+    if (next === "idle") {
+      scheduleEasterCheck();
+    } else {
+      cancelEasterCheck();
     }
   }
 
@@ -355,6 +542,7 @@
   // ---------- 頭頂對話泡泡 ----------
   function showBubble(text, { durationMs = 4200, thinking = false, troubled = false } = {}) {
     if (!bubbleEl || isMinimized) return;
+    easterBubbleActive = false;
     clearTimeout(bubbleTimer);
     bubbleTimer = 0;
     bubbleEl.replaceChildren(document.createTextNode(String(text || "")));
@@ -538,6 +726,7 @@
       if (!moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
         moved = true;
         rootEl.classList.add("is-dragging");
+        if (!chatBusy && currentState === "easter") setState("listening");
       }
       if (moved) {
         applyPosition(originLeft + dx, originTop + dy, { free: true });
@@ -558,6 +747,7 @@
         const rect = rootEl.getBoundingClientRect();
         const { w, h } = currentRootSize();
         saveNormalizedPosition(rect.left, rect.top, w, h);
+        if (!chatBusy && !chatOpen && !hoverActive && currentState === "listening") setState("idle");
       } else if (!cancelled && typeof onClick === "function") {
         onClick(e);
       }
@@ -833,12 +1023,21 @@
     if (isMinimized) {
       closeChat();
       hideBubble();
+      cancelEasterCheck();
+      if (currentState === "easter") setState("idle");
+      else {
+        stopEasterTimers();
+        revokeEasterObjectUrl();
+      }
     }
     rootEl.classList.toggle("is-minimized", isMinimized);
     if (stageEl) stageEl.hidden = isMinimized;
     if (miniBtn) miniBtn.hidden = !isMinimized;
     clampPositionToViewport();
-    if (!isMinimized) scheduleBlink();
+    if (!isMinimized) {
+      scheduleBlink();
+      scheduleEasterCheck();
+    }
   }
 
   function scaleLabel() {
@@ -971,7 +1170,7 @@
       hidden: isMinimized,
       onmouseenter: () => {
         hoverActive = true;
-        if (!chatBusy && currentState === "idle") setState("listening");
+        if (!chatBusy && (currentState === "idle" || currentState === "easter")) setState("listening");
       },
       onmouseleave: () => {
         hoverActive = false;
@@ -1113,6 +1312,7 @@
     updatePersonaBtn();
     clampPositionToViewport();
     scheduleBlink();
+    scheduleEasterCheck();
 
     if (!isMinimized) {
       const info = Roster.getMascot(activeMascotId);
@@ -1121,7 +1321,11 @@
   }
 
   function unmount() {
+    cancelEasterCheck();
+    stopEasterTimers();
     clearTransientTimers();
+    revokeEasterObjectUrl();
+    easterBubbleActive = false;
     clearTimeout(blinkTimer);
     blinkTimer = 0;
     clearTimeout(bubbleTimer);
@@ -1311,6 +1515,7 @@
 
     mount();
     if (switched) {
+      easterCooldownUntil = 0;
       const info = Roster.getMascot(activeMascotId);
       setState("happy", { autoRevertMs: 1600 });
       if (info) showBubble(`已切換為 ${info.name}！`, { durationMs: 3200 });
@@ -1357,6 +1562,16 @@
     }
   }, true);
 
+  document.addEventListener("visibilitychange", () => {
+    if (!rootEl) return;
+    if (document.hidden) {
+      cancelEasterCheck();
+      if (currentState === "easter") setState("idle");
+    } else if (!isMinimized && currentState === "idle") {
+      scheduleEasterCheck();
+    }
+  });
+
   if (reducedMotionMq && reducedMotionMq.addEventListener) {
     reducedMotionMq.addEventListener("change", () => {
       if (prefersReducedMotion()) {
@@ -1364,8 +1579,11 @@
         blinkTimer = 0;
         clearInterval(speakTimer);
         speakTimer = 0;
+        cancelEasterCheck();
+        if (currentState === "easter") setState("idle");
       } else {
         scheduleBlink();
+        scheduleEasterCheck();
       }
     });
   }
@@ -1382,7 +1600,8 @@
     setVisible: (v) => setPersonalHidden(!v),
     openChat,
     closeChat,
-    toggleSiteEnabled
+    toggleSiteEnabled,
+    triggerEasterEgg: () => playEasterEgg({ force: true })
   };
 
   if (document.readyState === "loading") {

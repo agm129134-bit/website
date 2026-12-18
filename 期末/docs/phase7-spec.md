@@ -85,6 +85,15 @@
 - **懶載入**：初始化只預載**目前出場的 1 位角色**（7 張 WebP 合計約 150~250 KB）；使用者切換 AI 供應商／模型時才動態載入新角色資源。
 - **減少動態效果**：偵測 `@media (prefers-reduced-motion: reduce)` 時，全面停用呼吸、彈跳、搖擺、微粒等 CSS 動畫，僅做靜態表情切圖（眨眼亦改為靜止不閃）。
 
+### 2.3 待機特殊動畫彩蛋（`easter` 狀態，2026-12-18）
+
+- **專屬動態素材（8 位各 1 張合成動態 WebP，`256×256`、`loop=0`）**：
+  - `claude/refuse.webp`（2750 ms）、`gpt/draw.webp`（2650 ms）、`gemini/banana.webp`（2620 ms）、`deepseek/eat.webp`（2620 ms）、`qwen/gift.webp`（2900 ms）、`glm/sleep.webp`（4100 ms）、`hunyuan/penguin.webp`（2700 ms）、`minimax/action.webp`（2600 ms）。
+  - 僅收錄合成動態 WebP（不將拆幀原圖 `*-1..4.webp` 納入版本庫）。
+- **觸發節奏與冷卻**：桌寵於未縮小、對話窗關閉、未懸停、分頁可見狀態下連續 `idle` 滿 **45 秒**起，每 **30 秒**以 **35% 機率**觸發一次；單次播 **1 輪完整動畫**（依各角色 `durationMs` 精準計時）並附上角色專屬短台詞泡泡，播畢自動切回 `idle` 並進入 **90 秒冷卻**。
+- **懶載入與從第 1 格重播**：初始載入頁面對彩蛋檔零請求；首次觸發時才以 `fetch()` 取得當前角色之動態 WebP `Blob` 並快取於記憶體，每次播放產生新 `URL.createObjectURL(blob)` 確保必從第 1 格起播，結束／中斷／卸載時立即 `revokeObjectURL`。
+- **中斷與無障礙**：滑鼠懸停、點擊、拖曳、摸頭、縮小、分頁切背景（`visibilitychange`）或 AI 活動事件均立即中斷彩蛋；`prefers-reduced-motion: reduce` 啟用時完全停用待機彩蛋排程。另於 `window.AiMascot.triggerEasterEgg()` 提供 Console 測試入口（工具列維持無多餘按鈕）。
+
 ---
 
 ## 三、站長整站開關（Render + Docker 8095 + 本機 8090 通用）

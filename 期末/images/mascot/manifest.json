@@ -4,13 +4,13 @@
   "canvas": "256x256",
   "states": ["idle", "blink", "listening", "thinking", "speaking", "happy", "troubled"],
   "mascots": [
-    { "id": "claude", "name": "Claude 娘", "accent": "#d97742" },
-    { "id": "gpt", "name": "GPT 娘", "accent": "#4f8df5" },
-    { "id": "gemini", "name": "Gemini 娘", "accent": "#9b6bff" },
-    { "id": "deepseek", "name": "大肥魚", "accent": "#3b82f6" },
-    { "id": "qwen", "name": "千問大小姐", "accent": "#4f46e5" },
-    { "id": "glm", "name": "智譜娘", "accent": "#b91c1c" },
-    { "id": "hunyuan", "name": "混元娘", "accent": "#e11d48" },
-    { "id": "minimax", "name": "MiniMax 娘", "accent": "#f97316" }
+    { "id": "claude", "name": "Claude 娘", "accent": "#d97742", "easter": { "action": "refuse", "durationMs": 2750 } },
+    { "id": "gpt", "name": "GPT 娘", "accent": "#4f8df5", "easter": { "action": "draw", "durationMs": 2650 } },
+    { "id": "gemini", "name": "Gemini 娘", "accent": "#9b6bff", "easter": { "action": "banana", "durationMs": 2620 } },
+    { "id": "deepseek", "name": "大肥魚", "accent": "#3b82f6", "easter": { "action": "eat", "durationMs": 2620 } },
+    { "id": "qwen", "name": "千問大小姐", "accent": "#4f46e5", "easter": { "action": "gift", "durationMs": 2900 } },
+    { "id": "glm", "name": "智譜娘", "accent": "#b91c1c", "easter": { "action": "sleep", "durationMs": 4100 } },
+    { "id": "hunyuan", "name": "混元娘", "accent": "#e11d48", "easter": { "action": "penguin", "durationMs": 2700 } },
+    { "id": "minimax", "name": "MiniMax 娘", "accent": "#f97316", "easter": { "action": "action", "durationMs": 2600 } }
   ]
 }
