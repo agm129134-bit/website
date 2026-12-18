@@ -12,7 +12,7 @@
   left: 0;
   top: 0;
   z-index: 1038;
-  /* 桌寵大小由 JS 設 --wl-mascot-scale（0.8／1／1.35／1.7），縮小膠囊與對話窗不受影響 */
+  /* 桌寵大小由 JS 設 --wl-mascot-scale（0.8／1／1.35／1.7／2.2），縮小膠囊與對話窗不受影響 */
   --wl-mascot-scale: 1;
   width: calc(124px * var(--wl-mascot-scale));
   user-select: none;
@@ -763,21 +763,22 @@ body.dark-theme .wl-mascot-msg.is-error {
 
 /* ---------- RWD（手機 375px / 平板 768px） ---------- */
 @media (max-width: 575.98px) {
+  /* 手機最大 1.7 倍（與 JS 的 MOBILE_MAX_SCALE 一致） */
   .wl-mascot-root:not(.is-minimized) {
-    width: calc(104px * var(--wl-mascot-scale));
+    width: calc(104px * min(var(--wl-mascot-scale), 1.7));
   }
   .wl-mascot-stage {
-    width: calc(104px * var(--wl-mascot-scale));
-    height: calc(112px * var(--wl-mascot-scale));
+    width: calc(104px * min(var(--wl-mascot-scale), 1.7));
+    height: calc(112px * min(var(--wl-mascot-scale), 1.7));
   }
   .wl-mascot-sprite-wrap,
   .wl-mascot-img {
-    width: calc(100px * var(--wl-mascot-scale));
-    height: calc(100px * var(--wl-mascot-scale));
+    width: calc(100px * min(var(--wl-mascot-scale), 1.7));
+    height: calc(100px * min(var(--wl-mascot-scale), 1.7));
   }
   .wl-mascot-fallback {
-    width: calc(84px * var(--wl-mascot-scale));
-    height: calc(94px * var(--wl-mascot-scale));
+    width: calc(84px * min(var(--wl-mascot-scale), 1.7));
+    height: calc(94px * min(var(--wl-mascot-scale), 1.7));
   }
   .wl-mascot-panel {
     width: calc(100vw - 20px);
