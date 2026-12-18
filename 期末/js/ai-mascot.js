@@ -18,6 +18,14 @@
   const LS_MINI = "wl_mascot_mini";
   const LS_PERSONA = "wl_mascot_persona";
   const LS_POS = "wl_mascot_pos";
+  const LS_SCALE = "wl_mascot_scale";
+  // 桌寵大小（每台裝置各自記住）；1 = 原本的 120px
+  const SCALE_STEPS = [
+    { value: 0.8, label: "小" },
+    { value: 1, label: "標準" },
+    { value: 1.35, label: "大" },
+    { value: 1.7, label: "特大" }
+  ];
   const SS_CHAT = "wl_mascot_chat_history";
   const MAX_SESSION_MSGS = 24;
   const DRAG_THRESHOLD_PX = 6;
@@ -130,6 +138,10 @@
   let isMinimized = lsGet(LS_MINI, "0") === "1";
   let isPersonalHidden = lsGet(LS_HIDDEN, "0") === "1";
   let personaEnabled = lsGet(LS_PERSONA, "1") !== "0";
+  let mascotScale = (() => {
+    const v = Number(lsGet(LS_SCALE, "1"));
+    return SCALE_STEPS.some((s) => s.value === v) ? v : 1;
+  })();
   let chatOpen = false;
   let chatBusy = false;
   let chatScope = "shelf"; // "book" | "shelf"
@@ -412,7 +424,8 @@
   function currentRootSize() {
     if (isMinimized) return { w: 54, h: 54 };
     const compact = window.innerWidth < 576;
-    return compact ? { w: 104, h: 112 } : { w: 124, h: 132 };
+    const base = compact ? { w: 104, h: 112 } : { w: 124, h: 132 };
+    return { w: Math.round(base.w * mascotScale), h: Math.round(base.h * mascotScale) };
   }
 
   function applyPosition(x, y) {
@@ -806,6 +819,28 @@
     if (!isMinimized) scheduleBlink();
   }
 
+  function scaleLabel() {
+    const step = SCALE_STEPS.find((s) => s.value === mascotScale);
+    return step ? step.label : "標準";
+  }
+
+  function applyScale() {
+    if (rootEl) rootEl.style.setProperty("--wl-mascot-scale", String(mascotScale));
+  }
+
+  // 依序切換 小 → 標準 → 大 → 特大 → 小
+  function cycleScale() {
+    const i = SCALE_STEPS.findIndex((s) => s.value === mascotScale);
+    mascotScale = SCALE_STEPS[(i + 1) % SCALE_STEPS.length].value;
+    lsSet(LS_SCALE, String(mascotScale));
+    if (rootEl) {
+      applyScale();
+      clampPositionToViewport();
+      if (!isMinimized) showBubble(`大小：${scaleLabel()}`, { durationMs: 1600 });
+    }
+    syncPersonalMenuItems();
+  }
+
   function patHead() {
     if (!rootEl || chatBusy) return;
     const info = Roster.getMascot(activeMascotId);
@@ -890,6 +925,13 @@
         "aria-label": "縮小桌寵",
         onclick: (e) => { e.stopPropagation(); setMinimized(true); }
       }, el("i", { class: "bi bi-dash-lg", "aria-hidden": "true" })),
+      el("button", {
+        type: "button",
+        class: "wl-mascot-tool-btn",
+        title: "調整大小（小／標準／大／特大）",
+        "aria-label": "調整桌寵大小",
+        onclick: (e) => { e.stopPropagation(); cycleScale(); }
+      }, el("i", { class: "bi bi-arrows-angle-expand", "aria-hidden": "true" })),
       el("button", {
         type: "button",
         class: "wl-mascot-tool-btn",
@@ -1038,6 +1080,7 @@
     }, stageEl, miniBtn, panelEl);
 
     document.body.append(rootEl);
+    applyScale();
 
     bindDrag(stageEl, () => toggleChat());
     bindDrag(miniBtn, () => setMinimized(false));
@@ -1119,6 +1162,25 @@
       );
       insertAfter.insertAdjacentElement("afterend", li);
       insertAfter = li;
+      // 桌寵大小（點一下換下一級；顯示中才出現）
+      if (!isPersonalHidden) {
+        const sizeLi = el("li", { class: "wl-mascot-menu-item" },
+          el("a", {
+            class: "dropdown-item d-flex align-items-center gap-2",
+            href: "#",
+            onclick: (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              cycleScale();
+            }
+          },
+            el("i", { class: "bi bi-arrows-angle-expand", "aria-hidden": "true" }),
+            `桌寵大小：${scaleLabel()}`
+          )
+        );
+        insertAfter.insertAdjacentElement("afterend", sizeLi);
+        insertAfter = sizeLi;
+      }
     }
 
     // 2. 站長整站 2D 桌寵開關（Render／Docker 8095／本機 8090 通用）

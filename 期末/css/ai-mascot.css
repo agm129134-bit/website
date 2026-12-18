@@ -12,7 +12,9 @@
   left: 0;
   top: 0;
   z-index: 1038;
-  width: 124px;
+  /* 桌寵大小由 JS 設 --wl-mascot-scale（0.8／1／1.35／1.7），縮小膠囊與對話窗不受影響 */
+  --wl-mascot-scale: 1;
+  width: calc(124px * var(--wl-mascot-scale));
   user-select: none;
   -webkit-user-select: none;
   pointer-events: none;
@@ -35,8 +37,8 @@ body:has(.batch-action-bar:not(.d-none)) .wl-mascot-root:not(.is-chat-open) {
 /* ---------- 桌寵本體舞台 ---------- */
 .wl-mascot-stage {
   position: relative;
-  width: 124px;
-  height: 132px;
+  width: calc(124px * var(--wl-mascot-scale));
+  height: calc(132px * var(--wl-mascot-scale));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -59,8 +61,8 @@ body:has(.batch-action-bar:not(.d-none)) .wl-mascot-root:not(.is-chat-open) {
 
 .wl-mascot-sprite-wrap {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: calc(120px * var(--wl-mascot-scale));
+  height: calc(120px * var(--wl-mascot-scale));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -68,8 +70,8 @@ body:has(.batch-action-bar:not(.d-none)) .wl-mascot-root:not(.is-chat-open) {
 }
 
 .wl-mascot-img {
-  width: 120px;
-  height: 120px;
+  width: calc(120px * var(--wl-mascot-scale));
+  height: calc(120px * var(--wl-mascot-scale));
   object-fit: contain;
   display: block;
   pointer-events: none;
@@ -92,8 +94,8 @@ body.dark-theme .wl-mascot-img {
 
 /* 7A 素材尚未補齊前的精緻角色替身徽章（有真實 .webp 後自動隱藏） */
 .wl-mascot-fallback {
-  width: 96px;
-  height: 108px;
+  width: calc(96px * var(--wl-mascot-scale));
+  height: calc(108px * var(--wl-mascot-scale));
   border-radius: 22px;
   border: 2px solid var(--mascot-accent, var(--accent, #3b82f6));
   background: var(--bg-elevated, var(--bg-surface, #ffffff));
@@ -761,21 +763,21 @@ body.dark-theme .wl-mascot-msg.is-error {
 
 /* ---------- RWD（手機 375px / 平板 768px） ---------- */
 @media (max-width: 575.98px) {
-  .wl-mascot-root {
-    width: 104px;
+  .wl-mascot-root:not(.is-minimized) {
+    width: calc(104px * var(--wl-mascot-scale));
   }
   .wl-mascot-stage {
-    width: 104px;
-    height: 112px;
+    width: calc(104px * var(--wl-mascot-scale));
+    height: calc(112px * var(--wl-mascot-scale));
   }
   .wl-mascot-sprite-wrap,
   .wl-mascot-img {
-    width: 100px;
-    height: 100px;
+    width: calc(100px * var(--wl-mascot-scale));
+    height: calc(100px * var(--wl-mascot-scale));
   }
   .wl-mascot-fallback {
-    width: 84px;
-    height: 94px;
+    width: calc(84px * var(--wl-mascot-scale));
+    height: calc(94px * var(--wl-mascot-scale));
   }
   .wl-mascot-panel {
     width: calc(100vw - 20px);
