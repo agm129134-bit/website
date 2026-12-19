@@ -30,3 +30,9 @@ GSAP 由另一個分支處理，不在這份清單。
 4. 用瀏覽器檢查 index、acg、login 三頁（版面、圖示、影片播放、EPUB 匯入）後再 commit。
 
 hls.js 從 `@latest` 改成固定 1.7.4（2026-11 當下 `latest` 標籤指向的穩定版，也就是改之前網站實際載到的版本）。
+
+## 其他第三方圖檔
+
+| 本地檔案 | 來源 | 版本 | 原始路徑 | 授權 |
+|---|---|---|---|---|
+| `images/star-fallback.png` | twemoji | 14.0.2 | `assets/72x72/2b50.png`（⭐，首頁 Bangumi 卡片 logo 載入失敗時的備用圖） | CC-BY 4.0（`LICENSES/twemoji-graphics.txt`） |

@@ -1,0 +1,7 @@
+Twemoji graphics
+Copyright 2019 Twitter, Inc and other contributors
+Code licensed under the MIT License: http://opensource.org/licenses/MIT
+Graphics licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+本專案使用的圖檔：
+- images/star-fallback.png ← twemoji 14.0.2 assets/72x72/2b50.png（⭐ U+2B50），未修改
