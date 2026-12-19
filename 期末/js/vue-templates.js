@@ -284,7 +284,7 @@ return function render(_ctx, _cache) {
                 _cache[0] || (_cache[0] = _createElementVNode("i", {
                   class: "bi bi-person-check me-1",
                   "aria-hidden": "true"
-                }, null, -1 /* HOISTED */)),
+                }, null, -1 /* CACHED */)),
                 _createTextVNode(_toDisplayString(_ctx.currentUsername), 1 /* TEXT */)
               ]))
             : (_openBlock(), _createElementBlock("a", _hoisted_5, "登入帳號")),
@@ -310,7 +310,7 @@ return function render(_ctx, _cache) {
                 _cache[2] || (_cache[2] = _createElementVNode("i", {
                   class: "bi bi-share me-1",
                   "aria-hidden": "true"
-                }, null, -1 /* HOISTED */)),
+                }, null, -1 /* CACHED */)),
                 _createTextVNode("正在檢視公開分享包：" + _toDisplayString(_ctx.sharedPreview.name), 1 /* TEXT */)
               ]),
               _createElementVNode("span", _hoisted_9, "（共 " + _toDisplayString((_ctx.sharedPreview.items || []).length) + " 筆，v" + _toDisplayString(_ctx.sharedPreview.version || 1) + "）", 1 /* TEXT */)
@@ -323,13 +323,13 @@ return function render(_ctx, _cache) {
                     class: "btn btn-sm btn-primary",
                     disabled: _ctx.busy,
                     onClick: _ctx.importSharedPreview
-                  }, _cache[3] || (_cache[3] = [
+                  }, [...(_cache[3] || (_cache[3] = [
                     _createElementVNode("i", {
                       class: "bi bi-download me-1",
                       "aria-hidden": "true"
-                    }, null, -1 /* HOISTED */),
-                    _createTextVNode("複製到我的內容包 ")
-                  ]), 8 /* PROPS */, _hoisted_11))
+                    }, null, -1 /* CACHED */),
+                    _createTextVNode("複製到我的內容包 ", -1 /* CACHED */)
+                  ]))], 8 /* PROPS */, _hoisted_11))
                 : _createCommentVNode("v-if", true),
               _createElementVNode("button", {
                 type: "button",
@@ -366,7 +366,7 @@ return function render(_ctx, _cache) {
                 "aria-hidden": "true"
               }),
               _createTextVNode("預設包（系統提供）")
-            ], -1 /* HOISTED */)),
+            ], -1 /* CACHED */)),
             _createElementVNode("span", _hoisted_18, _toDisplayString(_ctx.systemPacks.length), 1 /* TEXT */)
           ]),
           (_ctx.loading)
@@ -399,7 +399,7 @@ return function render(_ctx, _cache) {
             ? (_openBlock(), _createElementBlock("div", _hoisted_25, "登入後可開關要啟用的預設包。"))
             : _createCommentVNode("v-if", true)
         ]),
-        _cache[12] || (_cache[12] = _createElementVNode("hr", { class: "my-0" }, null, -1 /* HOISTED */)),
+        _cache[12] || (_cache[12] = _createElementVNode("hr", { class: "my-0" }, null, -1 /* CACHED */)),
         _createElementVNode("div", null, [
           _createElementVNode("div", _hoisted_26, [
             _cache[5] || (_cache[5] = _createElementVNode("span", null, [
@@ -408,7 +408,7 @@ return function render(_ctx, _cache) {
                 "aria-hidden": "true"
               }),
               _createTextVNode("我的內容包")
-            ], -1 /* HOISTED */)),
+            ], -1 /* CACHED */)),
             _createElementVNode("span", _hoisted_27, _toDisplayString(_ctx.myPacks.length), 1 /* TEXT */)
           ]),
           (!_ctx.isLoggedIn)
@@ -419,36 +419,36 @@ return function render(_ctx, _cache) {
                     type: "button",
                     class: "btn btn-sm btn-primary",
                     onClick: $event => (_ctx.openEditorModal(null))
-                  }, _cache[6] || (_cache[6] = [
+                  }, [...(_cache[6] || (_cache[6] = [
                     _createElementVNode("i", {
                       class: "bi bi-plus-lg me-1",
                       "aria-hidden": "true"
-                    }, null, -1 /* HOISTED */),
-                    _createTextVNode("新增內容包 ")
-                  ]), 8 /* PROPS */, _hoisted_30),
+                    }, null, -1 /* CACHED */),
+                    _createTextVNode("新增內容包 ", -1 /* CACHED */)
+                  ]))], 8 /* PROPS */, _hoisted_30),
                   _createElementVNode("div", _hoisted_31, [
                     _createElementVNode("button", {
                       type: "button",
                       class: "btn btn-sm btn-outline-secondary flex-fill",
                       onClick: $event => (_ctx.openBookmarkPickerModal(null))
-                    }, _cache[7] || (_cache[7] = [
+                    }, [...(_cache[7] || (_cache[7] = [
                       _createElementVNode("i", {
                         class: "bi bi-bookmarks me-1",
                         "aria-hidden": "true"
-                      }, null, -1 /* HOISTED */),
-                      _createTextVNode("從書籤建包 ")
-                    ]), 8 /* PROPS */, _hoisted_32),
+                      }, null, -1 /* CACHED */),
+                      _createTextVNode("從書籤建包 ", -1 /* CACHED */)
+                    ]))], 8 /* PROPS */, _hoisted_32),
                     _createElementVNode("button", {
                       type: "button",
                       class: "btn btn-sm btn-outline-secondary flex-fill",
                       onClick: _ctx.openImportModal
-                    }, _cache[8] || (_cache[8] = [
+                    }, [...(_cache[8] || (_cache[8] = [
                       _createElementVNode("i", {
                         class: "bi bi-box-arrow-in-down me-1",
                         "aria-hidden": "true"
-                      }, null, -1 /* HOISTED */),
-                      _createTextVNode("匯入 ")
-                    ]), 8 /* PROPS */, _hoisted_33)
+                      }, null, -1 /* CACHED */),
+                      _createTextVNode("匯入 ", -1 /* CACHED */)
+                    ]))], 8 /* PROPS */, _hoisted_33)
                   ])
                 ]),
                 (_ctx.myPacks.length === 0)
@@ -472,7 +472,7 @@ return function render(_ctx, _cache) {
         ]),
         (_ctx.isAdmin)
           ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
-              _cache[11] || (_cache[11] = _createElementVNode("hr", { class: "my-0" }, null, -1 /* HOISTED */)),
+              _cache[11] || (_cache[11] = _createElementVNode("hr", { class: "my-0" }, null, -1 /* CACHED */)),
               _createElementVNode("div", null, [
                 _cache[10] || (_cache[10] = _createElementVNode("div", { class: "wl-learn-group-title" }, [
                   _createElementVNode("span", null, [
@@ -482,18 +482,18 @@ return function render(_ctx, _cache) {
                     }),
                     _createTextVNode("站長後台")
                   ])
-                ], -1 /* HOISTED */)),
+                ], -1 /* CACHED */)),
                 _createElementVNode("button", {
                   type: "button",
                   class: _normalizeClass(['btn', 'btn-sm', 'w-100', _ctx.activeMode === 'admin' ? 'btn-warning' : 'btn-outline-warning']),
                   onClick: _ctx.openAdminView
-                }, _cache[9] || (_cache[9] = [
+                }, [...(_cache[9] || (_cache[9] = [
                   _createElementVNode("i", {
                     class: "bi bi-sliders me-1",
                     "aria-hidden": "true"
-                  }, null, -1 /* HOISTED */),
-                  _createTextVNode("管理預設包（OWNER） ")
-                ]), 10 /* CLASS, PROPS */, _hoisted_38)
+                  }, null, -1 /* CACHED */),
+                  _createTextVNode("管理預設包（OWNER） ", -1 /* CACHED */)
+                ]))], 10 /* CLASS, PROPS */, _hoisted_38)
               ])
             ], 64 /* STABLE_FRAGMENT */))
           : _createCommentVNode("v-if", true)
@@ -515,31 +515,31 @@ return function render(_ctx, _cache) {
                     _createElementVNode("code", null, "OWNER_USER"),
                     _createTextVNode(" 使用。")
                   ])
-                ], -1 /* HOISTED */)),
+                ], -1 /* CACHED */)),
                 _createElementVNode("div", _hoisted_41, [
                   _createElementVNode("button", {
                     type: "button",
                     class: "btn btn-sm btn-primary",
                     onClick: $event => (_ctx.startAdminPackEdit(null))
-                  }, _cache[13] || (_cache[13] = [
+                  }, [...(_cache[13] || (_cache[13] = [
                     _createElementVNode("i", {
                       class: "bi bi-plus-lg me-1",
                       "aria-hidden": "true"
-                    }, null, -1 /* HOISTED */),
-                    _createTextVNode("新增預設包 ")
-                  ]), 8 /* PROPS */, _hoisted_42),
+                    }, null, -1 /* CACHED */),
+                    _createTextVNode("新增預設包 ", -1 /* CACHED */)
+                  ]))], 8 /* PROPS */, _hoisted_42),
                   _createElementVNode("button", {
                     type: "button",
                     class: "btn btn-sm btn-outline-secondary",
                     disabled: _ctx.busy,
                     onClick: _ctx.exportAdminDefaults
-                  }, _cache[14] || (_cache[14] = [
+                  }, [...(_cache[14] || (_cache[14] = [
                     _createElementVNode("i", {
                       class: "bi bi-file-earmark-code me-1",
                       "aria-hidden": "true"
-                    }, null, -1 /* HOISTED */),
-                    _createTextVNode("匯出成預設檔（pack-defaults.js） ")
-                  ]), 8 /* PROPS */, _hoisted_43)
+                    }, null, -1 /* CACHED */),
+                    _createTextVNode("匯出成預設檔（pack-defaults.js） ", -1 /* CACHED */)
+                  ]))], 8 /* PROPS */, _hoisted_43)
                 ])
               ]),
               _cache[22] || (_cache[22] = _createElementVNode("div", { class: "alert alert-warning small py-2 mb-3" }, [
@@ -555,7 +555,7 @@ return function render(_ctx, _cache) {
                   _createTextVNode(" 覆蓋")
                 ]),
                 _createTextVNode("。若要永久生效，請按「匯出成預設檔」覆蓋倉庫檔案並提交。 ")
-              ], -1 /* HOISTED */)),
+              ], -1 /* CACHED */)),
               (_ctx.adminExportText)
                 ? (_openBlock(), _createElementBlock("div", _hoisted_44, [
                     _createElementVNode("div", _hoisted_45, [
@@ -563,7 +563,7 @@ return function render(_ctx, _cache) {
                         _createTextVNode("匯出結果（可直接覆蓋 "),
                         _createElementVNode("code", null, "api/pack-defaults.js"),
                         _createTextVNode("）")
-                      ], -1 /* HOISTED */)),
+                      ], -1 /* CACHED */)),
                       _createElementVNode("div", _hoisted_46, [
                         _createElementVNode("button", {
                           type: "button",
@@ -599,7 +599,7 @@ return function render(_ctx, _cache) {
                 ? (_openBlock(), _createElementBlock("div", _hoisted_53, [
                     _createElementVNode("div", _hoisted_54, [
                       _createElementVNode("div", _hoisted_55, [
-                        _cache[17] || (_cache[17] = _createElementVNode("label", { class: "form-label small fw-bold" }, "預設包 ID（英數底線連字號）", -1 /* HOISTED */)),
+                        _cache[17] || (_cache[17] = _createElementVNode("label", { class: "form-label small fw-bold" }, "預設包 ID（英數底線連字號）", -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "text",
                           class: "form-control form-control-sm",
@@ -616,7 +616,7 @@ return function render(_ctx, _cache) {
                         ])
                       ]),
                       _createElementVNode("div", _hoisted_57, [
-                        _cache[18] || (_cache[18] = _createElementVNode("label", { class: "form-label small fw-bold" }, "名稱", -1 /* HOISTED */)),
+                        _cache[18] || (_cache[18] = _createElementVNode("label", { class: "form-label small fw-bold" }, "名稱", -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "text",
                           class: "form-control form-control-sm",
@@ -632,7 +632,7 @@ return function render(_ctx, _cache) {
                         ])
                       ]),
                       _createElementVNode("div", _hoisted_59, [
-                        _cache[19] || (_cache[19] = _createElementVNode("label", { class: "form-label small fw-bold" }, "說明", -1 /* HOISTED */)),
+                        _cache[19] || (_cache[19] = _createElementVNode("label", { class: "form-label small fw-bold" }, "說明", -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "text",
                           class: "form-control form-control-sm",
@@ -654,13 +654,13 @@ return function render(_ctx, _cache) {
                         type: "button",
                         class: "btn btn-sm btn-outline-primary",
                         onClick: $event => (_ctx.adminEditing.items.push({ kind: 'link', title: '', url: '' }))
-                      }, _cache[20] || (_cache[20] = [
+                      }, [...(_cache[20] || (_cache[20] = [
                         _createElementVNode("i", {
                           class: "bi bi-plus-lg me-1",
                           "aria-hidden": "true"
-                        }, null, -1 /* HOISTED */),
-                        _createTextVNode("新增項目 ")
-                      ]), 8 /* PROPS */, _hoisted_63)
+                        }, null, -1 /* CACHED */),
+                        _createTextVNode("新增項目 ", -1 /* CACHED */)
+                      ]))], 8 /* PROPS */, _hoisted_63)
                     ]),
                     (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.adminEditing.items, (it, idx) => {
                       return (_openBlock(), _createElementBlock("div", {
@@ -712,13 +712,13 @@ return function render(_ctx, _cache) {
                         class: "btn btn-sm btn-success",
                         disabled: _ctx.busy,
                         onClick: _ctx.saveAdminPack
-                      }, _cache[21] || (_cache[21] = [
+                      }, [...(_cache[21] || (_cache[21] = [
                         _createElementVNode("i", {
                           class: "bi bi-check2 me-1",
                           "aria-hidden": "true"
-                        }, null, -1 /* HOISTED */),
-                        _createTextVNode("儲存預設包（版本 +1） ")
-                      ]), 8 /* PROPS */, _hoisted_71)
+                        }, null, -1 /* CACHED */),
+                        _createTextVNode("儲存預設包（版本 +1） ", -1 /* CACHED */)
+                      ]))], 8 /* PROPS */, _hoisted_71)
                     ])
                   ]))
                 : _createCommentVNode("v-if", true)
@@ -750,57 +750,57 @@ return function render(_ctx, _cache) {
                                 type: "button",
                                 class: "btn btn-sm btn-outline-primary",
                                 onClick: $event => (_ctx.openEditorModal(_ctx.displayPack))
-                              }, _cache[23] || (_cache[23] = [
+                              }, [...(_cache[23] || (_cache[23] = [
                                 _createElementVNode("i", {
                                   class: "bi bi-pencil me-1",
                                   "aria-hidden": "true"
-                                }, null, -1 /* HOISTED */),
-                                _createTextVNode("編輯 ")
-                              ]), 8 /* PROPS */, _hoisted_81),
+                                }, null, -1 /* CACHED */),
+                                _createTextVNode("編輯 ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_81),
                               _createElementVNode("button", {
                                 type: "button",
                                 class: "btn btn-sm btn-outline-secondary",
                                 onClick: $event => (_ctx.openBookmarkPickerModal(_ctx.displayPack))
-                              }, _cache[24] || (_cache[24] = [
+                              }, [...(_cache[24] || (_cache[24] = [
                                 _createElementVNode("i", {
                                   class: "bi bi-bookmarks me-1",
                                   "aria-hidden": "true"
-                                }, null, -1 /* HOISTED */),
-                                _createTextVNode("從書籤加入 ")
-                              ]), 8 /* PROPS */, _hoisted_82),
+                                }, null, -1 /* CACHED */),
+                                _createTextVNode("從書籤加入 ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_82),
                               _createElementVNode("button", {
                                 type: "button",
                                 class: "btn btn-sm btn-outline-success",
                                 onClick: $event => (_ctx.openShareModal(_ctx.displayPack))
-                              }, _cache[25] || (_cache[25] = [
+                              }, [...(_cache[25] || (_cache[25] = [
                                 _createElementVNode("i", {
                                   class: "bi bi-share me-1",
                                   "aria-hidden": "true"
-                                }, null, -1 /* HOISTED */),
-                                _createTextVNode("分享 ")
-                              ]), 8 /* PROPS */, _hoisted_83),
+                                }, null, -1 /* CACHED */),
+                                _createTextVNode("分享 ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_83),
                               _createElementVNode("button", {
                                 type: "button",
                                 class: "btn btn-sm btn-outline-secondary",
                                 onClick: $event => (_ctx.exportPackJson(_ctx.displayPack))
-                              }, _cache[26] || (_cache[26] = [
+                              }, [...(_cache[26] || (_cache[26] = [
                                 _createElementVNode("i", {
                                   class: "bi bi-download me-1",
                                   "aria-hidden": "true"
-                                }, null, -1 /* HOISTED */),
-                                _createTextVNode("匯出 JSON ")
-                              ]), 8 /* PROPS */, _hoisted_84),
+                                }, null, -1 /* CACHED */),
+                                _createTextVNode("匯出 JSON ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_84),
                               _createElementVNode("button", {
                                 type: "button",
                                 class: "btn btn-sm btn-outline-danger",
                                 onClick: $event => (_ctx.deleteMyPack(_ctx.displayPack))
-                              }, _cache[27] || (_cache[27] = [
+                              }, [...(_cache[27] || (_cache[27] = [
                                 _createElementVNode("i", {
                                   class: "bi bi-trash me-1",
                                   "aria-hidden": "true"
-                                }, null, -1 /* HOISTED */),
-                                _createTextVNode("刪除 ")
-                              ]), 8 /* PROPS */, _hoisted_85)
+                                }, null, -1 /* CACHED */),
+                                _createTextVNode("刪除 ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_85)
                             ], 64 /* STABLE_FRAGMENT */))
                           : (_ctx.displayPack.enabled)
                             ? (_openBlock(), _createElementBlock("button", {
@@ -808,13 +808,13 @@ return function render(_ctx, _cache) {
                                 type: "button",
                                 class: "btn btn-sm btn-outline-secondary",
                                 onClick: $event => (_ctx.exportPackJson(_ctx.displayPack))
-                              }, _cache[28] || (_cache[28] = [
+                              }, [...(_cache[28] || (_cache[28] = [
                                 _createElementVNode("i", {
                                   class: "bi bi-download me-1",
                                   "aria-hidden": "true"
-                                }, null, -1 /* HOISTED */),
-                                _createTextVNode("匯出 JSON ")
-                              ]), 8 /* PROPS */, _hoisted_86))
+                                }, null, -1 /* CACHED */),
+                                _createTextVNode("匯出 JSON ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_86))
                             : _createCommentVNode("v-if", true)
                       ]))
                     : _createCommentVNode("v-if", true)
@@ -860,13 +860,13 @@ return function render(_ctx, _cache) {
                                   type: "button",
                                   class: "btn btn-sm btn-primary flex-fill",
                                   onClick: $event => (_ctx.openItem(it, true))
-                                }, _cache[29] || (_cache[29] = [
+                                }, [...(_cache[29] || (_cache[29] = [
                                   _createElementVNode("i", {
                                     class: "bi bi-window me-1",
                                     "aria-hidden": "true"
-                                  }, null, -1 /* HOISTED */),
-                                  _createTextVNode("站內開啟 ")
-                                ]), 8 /* PROPS */, _hoisted_96))
+                                  }, null, -1 /* CACHED */),
+                                  _createTextVNode("站內開啟 ", -1 /* CACHED */)
+                                ]))], 8 /* PROPS */, _hoisted_96))
                               : _createCommentVNode("v-if", true),
                             (it.url)
                               ? (_openBlock(), _createElementBlock("a", {
@@ -876,12 +876,12 @@ return function render(_ctx, _cache) {
                                   rel: "noopener noreferrer",
                                   class: "btn btn-sm btn-outline-secondary",
                                   title: "新分頁開啟"
-                                }, _cache[30] || (_cache[30] = [
+                                }, [...(_cache[30] || (_cache[30] = [
                                   _createElementVNode("i", {
                                     class: "bi bi-box-arrow-up-right",
                                     "aria-hidden": "true"
-                                  }, null, -1 /* HOISTED */)
-                                ]), 8 /* PROPS */, _hoisted_97))
+                                  }, null, -1 /* CACHED */)
+                                ]))], 8 /* PROPS */, _hoisted_97))
                               : _createCommentVNode("v-if", true)
                           ])
                         ]))
@@ -901,11 +901,11 @@ return function render(_ctx, _cache) {
               class: "btn-close",
               "data-bs-dismiss": "modal",
               "aria-label": "關閉"
-            }, null, -1 /* HOISTED */))
+            }, null, -1 /* CACHED */))
           ]),
           _createElementVNode("div", _hoisted_104, [
             _createElementVNode("div", _hoisted_105, [
-              _cache[32] || (_cache[32] = _createElementVNode("label", { class: "form-label fw-bold small" }, "名稱（1～60 字）", -1 /* HOISTED */)),
+              _cache[32] || (_cache[32] = _createElementVNode("label", { class: "form-label fw-bold small" }, "名稱（1～60 字）", -1 /* CACHED */)),
               _withDirectives(_createElementVNode("input", {
                 type: "text",
                 class: "form-control",
@@ -921,7 +921,7 @@ return function render(_ctx, _cache) {
               ])
             ]),
             _createElementVNode("div", _hoisted_107, [
-              _cache[33] || (_cache[33] = _createElementVNode("label", { class: "form-label fw-bold small" }, "說明（選填，最多 300 字）", -1 /* HOISTED */)),
+              _cache[33] || (_cache[33] = _createElementVNode("label", { class: "form-label fw-bold small" }, "說明（選填，最多 300 字）", -1 /* CACHED */)),
               _withDirectives(_createElementVNode("textarea", {
                 class: "form-control",
                 rows: "2",
@@ -942,13 +942,13 @@ return function render(_ctx, _cache) {
                 type: "button",
                 class: "btn btn-sm btn-outline-primary",
                 onClick: $event => (_ctx.editorForm.items.push({ kind: 'link', title: '', url: '' }))
-              }, _cache[34] || (_cache[34] = [
+              }, [...(_cache[34] || (_cache[34] = [
                 _createElementVNode("i", {
                   class: "bi bi-plus-lg me-1",
                   "aria-hidden": "true"
-                }, null, -1 /* HOISTED */),
-                _createTextVNode("新增一筆 ")
-              ]), 8 /* PROPS */, _hoisted_111)
+                }, null, -1 /* CACHED */),
+                _createTextVNode("新增一筆 ", -1 /* CACHED */)
+              ]))], 8 /* PROPS */, _hoisted_111)
             ]),
             (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.editorForm.items, (it, idx) => {
               return (_openBlock(), _createElementBlock("div", {
@@ -1000,7 +1000,7 @@ return function render(_ctx, _cache) {
               type: "button",
               class: "btn btn-secondary",
               "data-bs-dismiss": "modal"
-            }, "取消", -1 /* HOISTED */)),
+            }, "取消", -1 /* CACHED */)),
             _createElementVNode("button", {
               type: "button",
               class: "btn btn-primary",
@@ -1021,12 +1021,12 @@ return function render(_ctx, _cache) {
               class: "btn-close",
               "data-bs-dismiss": "modal",
               "aria-label": "關閉"
-            }, null, -1 /* HOISTED */))
+            }, null, -1 /* CACHED */))
           ]),
           _createElementVNode("div", _hoisted_125, [
             (!_ctx.pickerTargetPack)
               ? (_openBlock(), _createElementBlock("div", _hoisted_126, [
-                  _cache[37] || (_cache[37] = _createElementVNode("label", { class: "form-label fw-bold small" }, "新內容包名稱", -1 /* HOISTED */)),
+                  _cache[37] || (_cache[37] = _createElementVNode("label", { class: "form-label fw-bold small" }, "新內容包名稱", -1 /* CACHED */)),
                   _withDirectives(_createElementVNode("input", {
                     type: "text",
                     class: "form-control",
@@ -1088,7 +1088,7 @@ return function render(_ctx, _cache) {
               type: "button",
               class: "btn btn-secondary",
               "data-bs-dismiss": "modal"
-            }, "取消", -1 /* HOISTED */)),
+            }, "取消", -1 /* CACHED */)),
             _createElementVNode("button", {
               type: "button",
               class: "btn btn-primary",
@@ -1110,10 +1110,10 @@ return function render(_ctx, _cache) {
               "data-bs-dismiss": "modal",
               "aria-label": "關閉"
             })
-          ], -1 /* HOISTED */)),
+          ], -1 /* CACHED */)),
           _createElementVNode("div", _hoisted_142, [
             _createElementVNode("div", _hoisted_143, [
-              _cache[39] || (_cache[39] = _createElementVNode("label", { class: "form-label fw-bold small" }, "方式一：輸入 24 字元分享碼", -1 /* HOISTED */)),
+              _cache[39] || (_cache[39] = _createElementVNode("label", { class: "form-label fw-bold small" }, "方式一：輸入 24 字元分享碼", -1 /* CACHED */)),
               _createElementVNode("div", _hoisted_144, [
                 _withDirectives(_createElementVNode("input", {
                   type: "text",
@@ -1136,16 +1136,16 @@ return function render(_ctx, _cache) {
                 }, "匯入", 8 /* PROPS */, _hoisted_146)
               ])
             ]),
-            _cache[42] || (_cache[42] = _createElementVNode("hr", null, null, -1 /* HOISTED */)),
+            _cache[42] || (_cache[42] = _createElementVNode("hr", null, null, -1 /* CACHED */)),
             _createElementVNode("div", null, [
-              _cache[40] || (_cache[40] = _createElementVNode("label", { class: "form-label fw-bold small" }, "方式二：上傳內容包 JSON 檔", -1 /* HOISTED */)),
+              _cache[40] || (_cache[40] = _createElementVNode("label", { class: "form-label fw-bold small" }, "方式二：上傳內容包 JSON 檔", -1 /* CACHED */)),
               _createElementVNode("input", {
                 type: "file",
                 class: "form-control form-control-sm",
                 accept: ".json,application/json",
                 onChange: _ctx.importByFile
               }, null, 40 /* PROPS, NEED_HYDRATION */, _hoisted_147),
-              _cache[41] || (_cache[41] = _createElementVNode("div", { class: "form-text" }, "匯入別人的包會複製成你自己的私人包，互不影響。", -1 /* HOISTED */))
+              _cache[41] || (_cache[41] = _createElementVNode("div", { class: "form-text" }, "匯入別人的包會複製成你自己的私人包，互不影響。", -1 /* CACHED */))
             ])
           ])
         ])
@@ -1162,7 +1162,7 @@ return function render(_ctx, _cache) {
                   class: "btn-close",
                   "data-bs-dismiss": "modal",
                   "aria-label": "關閉"
-                }, null, -1 /* HOISTED */))
+                }, null, -1 /* CACHED */))
               ]),
               _createElementVNode("div", _hoisted_153, [
                 _createElementVNode("div", _hoisted_154, [
@@ -1177,11 +1177,11 @@ return function render(_ctx, _cache) {
                   _cache[45] || (_cache[45] = _createElementVNode("label", {
                     class: "form-check-label fw-bold",
                     for: "packShareToggle"
-                  }, "開啟公開分享連結（唯讀）", -1 /* HOISTED */))
+                  }, "開啟公開分享連結（唯讀）", -1 /* CACHED */))
                 ]),
                 (_ctx.shareTarget.visibility === 'public' && _ctx.shareTarget.shareCode)
                   ? (_openBlock(), _createElementBlock("div", _hoisted_156, [
-                      _cache[48] || (_cache[48] = _createElementVNode("label", { class: "form-label small fw-bold" }, "分享連結", -1 /* HOISTED */)),
+                      _cache[48] || (_cache[48] = _createElementVNode("label", { class: "form-label small fw-bold" }, "分享連結", -1 /* CACHED */)),
                       _createElementVNode("div", _hoisted_157, [
                         _createElementVNode("input", {
                           type: "text",
@@ -1196,15 +1196,15 @@ return function render(_ctx, _cache) {
                         }, "複製連結", 8 /* PROPS */, _hoisted_159)
                       ]),
                       (_ctx.shareLocalOnly)
-                        ? (_openBlock(), _createElementBlock("p", _hoisted_160, _cache[46] || (_cache[46] = [
+                        ? (_openBlock(), _createElementBlock("p", _hoisted_160, [...(_cache[46] || (_cache[46] = [
                             _createElementVNode("i", {
                               class: "bi bi-exclamation-triangle",
                               "aria-hidden": "true"
-                            }, null, -1 /* HOISTED */),
-                            _createTextVNode(" 這是本機網址，別人打不開；請站長在主頁「公開書架設定」填「分享用網址」（或部署到 Render）後才能分享。")
-                          ])))
+                            }, null, -1 /* CACHED */),
+                            _createTextVNode(" 這是本機網址，別人打不開；請站長在主頁「公開書架設定」填「分享用網址」（或部署到 Render）後才能分享。", -1 /* CACHED */)
+                          ]))]))
                         : _createCommentVNode("v-if", true),
-                      _cache[49] || (_cache[49] = _createElementVNode("label", { class: "form-label small fw-bold" }, "分享碼", -1 /* HOISTED */)),
+                      _cache[49] || (_cache[49] = _createElementVNode("label", { class: "form-label small fw-bold" }, "分享碼", -1 /* CACHED */)),
                       _createElementVNode("div", _hoisted_161, [
                         _createElementVNode("input", {
                           type: "text",
@@ -1223,13 +1223,13 @@ return function render(_ctx, _cache) {
                         class: "btn btn-sm btn-outline-warning",
                         disabled: _ctx.busy,
                         onClick: _ctx.regeneratePackShare
-                      }, _cache[47] || (_cache[47] = [
+                      }, [...(_cache[47] || (_cache[47] = [
                         _createElementVNode("i", {
                           class: "bi bi-arrow-repeat me-1",
                           "aria-hidden": "true"
-                        }, null, -1 /* HOISTED */),
-                        _createTextVNode("重新產生分享碼（舊連結將立即失效） ")
-                      ]), 8 /* PROPS */, _hoisted_164)
+                        }, null, -1 /* CACHED */),
+                        _createTextVNode("重新產生分享碼（舊連結將立即失效） ", -1 /* CACHED */)
+                      ]))], 8 /* PROPS */, _hoisted_164)
                     ]))
                   : (_openBlock(), _createElementBlock("p", _hoisted_165, "目前為私人內容包；關閉公開後原分享碼即立即失效。"))
               ])
@@ -1263,11 +1263,11 @@ const _hoisted_12 = ["onClick"]
 return function render(_ctx, _cache) {
   return (_openBlock(), _createElementBlock(_Fragment, null, [
     (_ctx.items.length === 0)
-      ? (_openBlock(), _createElementBlock("div", _hoisted_1, _cache[0] || (_cache[0] = [
-          _createElementVNode("i", { class: "bi bi-clock-history fs-1 d-block mb-3 text-secondary opacity-50" }, null, -1 /* HOISTED */),
-          _createElementVNode("h6", { class: "fw-bold" }, "目前尚無任何播放紀錄", -1 /* HOISTED */),
-          _createElementVNode("p", { class: "small text-muted mb-0" }, "當你在圖書館觀看動漫劇院、Bilibili 或 YouTube 影片時，系統會自動為你記錄集數與進度，隨時一鍵接續開播！", -1 /* HOISTED */)
-        ])))
+      ? (_openBlock(), _createElementBlock("div", _hoisted_1, [...(_cache[0] || (_cache[0] = [
+          _createElementVNode("i", { class: "bi bi-clock-history fs-1 d-block mb-3 text-secondary opacity-50" }, null, -1 /* CACHED */),
+          _createElementVNode("h6", { class: "fw-bold" }, "目前尚無任何播放紀錄", -1 /* CACHED */),
+          _createElementVNode("p", { class: "small text-muted mb-0" }, "當你在圖書館觀看動漫劇院、Bilibili 或 YouTube 影片時，系統會自動為你記錄集數與進度，隨時一鍵接續開播！", -1 /* CACHED */)
+        ]))]))
       : _createCommentVNode("v-if", true),
     (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.items, (r) => {
       return (_openBlock(), _createElementBlock("div", {
@@ -1290,9 +1290,9 @@ return function render(_ctx, _cache) {
               class: "watch-history-del-btn",
               onClick: $event => (_ctx.remove(r.item.id, $event)),
               title: "刪除此紀錄"
-            }, _cache[1] || (_cache[1] = [
-              _createElementVNode("i", { class: "bi bi-x-lg" }, null, -1 /* HOISTED */)
-            ]), 8 /* PROPS */, _hoisted_4),
+            }, [...(_cache[1] || (_cache[1] = [
+              _createElementVNode("i", { class: "bi bi-x-lg" }, null, -1 /* CACHED */)
+            ]))], 8 /* PROPS */, _hoisted_4),
             _createElementVNode("img", {
               src: r.item.cover || r.fallback,
               class: "watch-history-cover",
@@ -1315,7 +1315,7 @@ return function render(_ctx, _cache) {
             _createElementVNode("div", _hoisted_9, _toDisplayString(r.item.epTitle || ""), 1 /* TEXT */),
             _createElementVNode("div", _hoisted_10, [
               _createElementVNode("span", null, [
-                _cache[2] || (_cache[2] = _createElementVNode("i", { class: "bi bi-clock me-1" }, null, -1 /* HOISTED */)),
+                _cache[2] || (_cache[2] = _createElementVNode("i", { class: "bi bi-clock me-1" }, null, -1 /* CACHED */)),
                 _createTextVNode(_toDisplayString(r.timeStr), 1 /* TEXT */)
               ]),
               _createElementVNode("span", _hoisted_11, _toDisplayString(r.pct > 0 ? r.pct + "%" : "未看完"), 1 /* TEXT */)
@@ -1323,10 +1323,10 @@ return function render(_ctx, _cache) {
             _createElementVNode("button", {
               class: "btn btn-danger btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1 shadow-sm",
               onClick: $event => (_ctx.resume(r.item.id))
-            }, _cache[3] || (_cache[3] = [
-              _createElementVNode("i", { class: "bi bi-play-fill fs-6" }, null, -1 /* HOISTED */),
-              _createTextVNode(" 繼續播放 ")
-            ]), 8 /* PROPS */, _hoisted_12)
+            }, [...(_cache[3] || (_cache[3] = [
+              _createElementVNode("i", { class: "bi bi-play-fill fs-6" }, null, -1 /* CACHED */),
+              _createTextVNode(" 繼續播放 ", -1 /* CACHED */)
+            ]))], 8 /* PROPS */, _hoisted_12)
           ])
         ])
       ]))
@@ -1469,9 +1469,9 @@ return function render(_ctx, _cache) {
   return (_openBlock(), _createElementBlock(_Fragment, null, [
     _createElementVNode("div", _hoisted_1, [
       _createElementVNode("div", _hoisted_2, [
-        _cache[1] || (_cache[1] = _createElementVNode("span", { class: "badge bg-warning text-dark fw-bold" }, "Game Hub", -1 /* HOISTED */)),
+        _cache[1] || (_cache[1] = _createElementVNode("span", { class: "badge bg-warning text-dark fw-bold" }, "Game Hub", -1 /* CACHED */)),
         _createElementVNode("h5", _hoisted_3, [
-          _cache[0] || (_cache[0] = _createElementVNode("i", { class: "bi bi-controller text-warning me-1" }, null, -1 /* HOISTED */)),
+          _cache[0] || (_cache[0] = _createElementVNode("i", { class: "bi bi-controller text-warning me-1" }, null, -1 /* CACHED */)),
           (!_ctx.adminMode)
             ? (_openBlock(), _createElementBlock("span", _hoisted_4, "ACG 遊戲專區與攻略資料庫"))
             : (_openBlock(), _createElementBlock("span", _hoisted_5, "遊戲專區站長後台"))
@@ -1484,10 +1484,10 @@ return function render(_ctx, _cache) {
               class: "btn btn-sm btn-outline-light game-hub-round-btn d-flex align-items-center justify-content-center",
               onClick: _ctx.resetDefaults,
               title: "恢復所有被刪除的預設遊戲卡片"
-            }, _cache[2] || (_cache[2] = [
-              _createElementVNode("i", { class: "bi bi-arrow-counterclockwise" }, null, -1 /* HOISTED */),
-              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "恢復預設", -1 /* HOISTED */)
-            ]), 8 /* PROPS */, _hoisted_7))
+            }, [...(_cache[2] || (_cache[2] = [
+              _createElementVNode("i", { class: "bi bi-arrow-counterclockwise" }, null, -1 /* CACHED */),
+              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "恢復預設", -1 /* CACHED */)
+            ]))], 8 /* PROPS */, _hoisted_7))
           : _createCommentVNode("v-if", true),
         (!_ctx.adminMode)
           ? (_openBlock(), _createElementBlock("button", {
@@ -1495,10 +1495,10 @@ return function render(_ctx, _cache) {
               class: "btn btn-sm btn-outline-warning game-hub-round-btn d-flex align-items-center justify-content-center",
               onClick: _ctx.openAddForm,
               title: "自定義加入遊戲/Wiki"
-            }, _cache[3] || (_cache[3] = [
-              _createElementVNode("i", { class: "bi bi-plus-lg" }, null, -1 /* HOISTED */),
-              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "自訂加入", -1 /* HOISTED */)
-            ]), 8 /* PROPS */, _hoisted_8))
+            }, [...(_cache[3] || (_cache[3] = [
+              _createElementVNode("i", { class: "bi bi-plus-lg" }, null, -1 /* CACHED */),
+              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "自訂加入", -1 /* CACHED */)
+            ]))], 8 /* PROPS */, _hoisted_8))
           : _createCommentVNode("v-if", true),
         (_ctx.isOwner && !_ctx.adminMode)
           ? (_openBlock(), _createElementBlock("button", {
@@ -1506,10 +1506,10 @@ return function render(_ctx, _cache) {
               class: "btn btn-sm btn-outline-info game-hub-round-btn d-flex align-items-center justify-content-center",
               onClick: _ctx.enterAdminMode,
               title: "站長後台：管理全站預設卡片"
-            }, _cache[4] || (_cache[4] = [
-              _createElementVNode("i", { class: "bi bi-shield-lock" }, null, -1 /* HOISTED */),
-              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "站長後台", -1 /* HOISTED */)
-            ]), 8 /* PROPS */, _hoisted_9))
+            }, [...(_cache[4] || (_cache[4] = [
+              _createElementVNode("i", { class: "bi bi-shield-lock" }, null, -1 /* CACHED */),
+              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "站長後台", -1 /* CACHED */)
+            ]))], 8 /* PROPS */, _hoisted_9))
           : _createCommentVNode("v-if", true),
         (_ctx.adminMode)
           ? (_openBlock(), _createElementBlock("button", {
@@ -1517,17 +1517,17 @@ return function render(_ctx, _cache) {
               class: "btn btn-sm btn-outline-light game-hub-round-btn d-flex align-items-center justify-content-center",
               onClick: _ctx.exitAdminMode,
               title: "回到遊戲清單"
-            }, _cache[5] || (_cache[5] = [
-              _createElementVNode("i", { class: "bi bi-arrow-left" }, null, -1 /* HOISTED */),
-              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "回到遊戲清單", -1 /* HOISTED */)
-            ]), 8 /* PROPS */, _hoisted_10))
+            }, [...(_cache[5] || (_cache[5] = [
+              _createElementVNode("i", { class: "bi bi-arrow-left" }, null, -1 /* CACHED */),
+              _createElementVNode("span", { class: "d-none d-md-inline ms-1" }, "回到遊戲清單", -1 /* CACHED */)
+            ]))], 8 /* PROPS */, _hoisted_10))
           : _createCommentVNode("v-if", true),
         _cache[6] || (_cache[6] = _createElementVNode("button", {
           type: "button",
           class: "btn-close btn-close-white ms-1",
           "data-bs-dismiss": "modal",
           "aria-label": "關閉"
-        }, null, -1 /* HOISTED */))
+        }, null, -1 /* CACHED */))
       ])
     ]),
     _createElementVNode("div", _hoisted_11, [
@@ -1536,7 +1536,7 @@ return function render(_ctx, _cache) {
             _cache[28] || (_cache[28] = _createElementVNode("div", { class: "alert alert-info bg-black border-info border-opacity-50 text-light small d-flex align-items-start gap-2 mb-3 rounded-3" }, [
               _createElementVNode("i", { class: "bi bi-info-circle-fill text-info mt-1 flex-shrink-0" }),
               _createElementVNode("div", null, "這裡改的是全站預設卡片，存檔後所有人都會看到；Render 重新部署會回到程式檔版本，要永久保留請用『匯出成程式檔』貼回 api/game-defaults.js。")
-            ], -1 /* HOISTED */)),
+            ], -1 /* CACHED */)),
             _createElementVNode("div", _hoisted_13, [
               _createElementVNode("div", _hoisted_14, [
                 _createElementVNode("button", {
@@ -1544,10 +1544,10 @@ return function render(_ctx, _cache) {
                   class: "btn btn-sm btn-warning text-dark fw-semibold rounded-pill px-3",
                   disabled: _ctx.adminBusy,
                   onClick: _ctx.openAdminCreateForm
-                }, _cache[7] || (_cache[7] = [
-                  _createElementVNode("i", { class: "bi bi-plus-lg me-1" }, null, -1 /* HOISTED */),
-                  _createTextVNode("新增卡片 ")
-                ]), 8 /* PROPS */, _hoisted_15),
+                }, [...(_cache[7] || (_cache[7] = [
+                  _createElementVNode("i", { class: "bi bi-plus-lg me-1" }, null, -1 /* CACHED */),
+                  _createTextVNode("新增卡片 ", -1 /* CACHED */)
+                ]))], 8 /* PROPS */, _hoisted_15),
                 _createElementVNode("span", _hoisted_16, "目前共 " + _toDisplayString(_ctx.adminDraft.length) + " 張預設卡片", 1 /* TEXT */)
               ]),
               _createElementVNode("div", _hoisted_17, [
@@ -1556,26 +1556,26 @@ return function render(_ctx, _cache) {
                   class: "btn btn-sm btn-outline-info rounded-pill px-3",
                   disabled: _ctx.adminBusy,
                   onClick: _ctx.exportAdminDefaults
-                }, _cache[8] || (_cache[8] = [
-                  _createElementVNode("i", { class: "bi bi-file-earmark-code me-1" }, null, -1 /* HOISTED */),
-                  _createTextVNode("匯出成程式檔 ")
-                ]), 8 /* PROPS */, _hoisted_18),
+                }, [...(_cache[8] || (_cache[8] = [
+                  _createElementVNode("i", { class: "bi bi-file-earmark-code me-1" }, null, -1 /* CACHED */),
+                  _createTextVNode("匯出成程式檔 ", -1 /* CACHED */)
+                ]))], 8 /* PROPS */, _hoisted_18),
                 _createElementVNode("button", {
                   type: "button",
                   class: "btn btn-sm btn-outline-danger rounded-pill px-3",
                   disabled: _ctx.adminBusy,
                   onClick: _ctx.resetAdminDefaults
-                }, _cache[9] || (_cache[9] = [
-                  _createElementVNode("i", { class: "bi bi-arrow-counterclockwise me-1" }, null, -1 /* HOISTED */),
-                  _createTextVNode("還原成程式檔預設 ")
-                ]), 8 /* PROPS */, _hoisted_19)
+                }, [...(_cache[9] || (_cache[9] = [
+                  _createElementVNode("i", { class: "bi bi-arrow-counterclockwise me-1" }, null, -1 /* CACHED */),
+                  _createTextVNode("還原成程式檔預設 ", -1 /* CACHED */)
+                ]))], 8 /* PROPS */, _hoisted_19)
               ])
             ]),
             (_ctx.adminFormOpen)
               ? (_openBlock(), _createElementBlock("div", _hoisted_20, [
                   _createElementVNode("div", _hoisted_21, [
                     _createElementVNode("span", _hoisted_22, [
-                      _cache[10] || (_cache[10] = _createElementVNode("i", { class: "bi bi-pencil-square me-1" }, null, -1 /* HOISTED */)),
+                      _cache[10] || (_cache[10] = _createElementVNode("i", { class: "bi bi-pencil-square me-1" }, null, -1 /* CACHED */)),
                       (_ctx.adminEditIndex >= 0)
                         ? (_openBlock(), _createElementBlock("span", _hoisted_23, "編輯預設卡片（第 " + _toDisplayString(_ctx.adminEditIndex + 1) + " 張）", 1 /* TEXT */))
                         : (_openBlock(), _createElementBlock("span", _hoisted_24, "新增預設卡片"))
@@ -1599,7 +1599,7 @@ return function render(_ctx, _cache) {
                         }, [
                           _createTextVNode("標題 "),
                           _createElementVNode("span", { class: "text-danger" }, "*")
-                        ], -1 /* HOISTED */)),
+                        ], -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "text",
                           id: "gameAdminTitleInput",
@@ -1619,7 +1619,7 @@ return function render(_ctx, _cache) {
                         }, [
                           _createTextVNode("網址（須為 http:// 或 https://）"),
                           _createElementVNode("span", { class: "text-danger" }, "*")
-                        ], -1 /* HOISTED */)),
+                        ], -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "url",
                           id: "gameAdminUrlInput",
@@ -1636,7 +1636,7 @@ return function render(_ctx, _cache) {
                         _cache[13] || (_cache[13] = _createElementVNode("label", {
                           class: "form-label small fw-semibold text-white mb-1",
                           for: "gameAdminBadgeInput"
-                        }, "徽章文字", -1 /* HOISTED */)),
+                        }, "徽章文字", -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "text",
                           id: "gameAdminBadgeInput",
@@ -1652,7 +1652,7 @@ return function render(_ctx, _cache) {
                         _cache[14] || (_cache[14] = _createElementVNode("label", {
                           class: "form-label small fw-semibold text-white mb-1",
                           for: "gameAdminBadgeClassSelect"
-                        }, "徽章樣式", -1 /* HOISTED */)),
+                        }, "徽章樣式", -1 /* CACHED */)),
                         _createElementVNode("div", _hoisted_35, [
                           _withDirectives(_createElementVNode("select", {
                             id: "gameAdminBadgeClassSelect",
@@ -1677,7 +1677,7 @@ return function render(_ctx, _cache) {
                         _cache[15] || (_cache[15] = _createElementVNode("label", {
                           class: "form-label small fw-semibold text-white mb-1",
                           for: "gameAdminTagsInput"
-                        }, "標籤（以逗號分隔，最多 20 個）", -1 /* HOISTED */)),
+                        }, "標籤（以逗號分隔，最多 20 個）", -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("input", {
                           type: "text",
                           id: "gameAdminTagsInput",
@@ -1692,7 +1692,7 @@ return function render(_ctx, _cache) {
                         _cache[16] || (_cache[16] = _createElementVNode("label", {
                           class: "form-label small fw-semibold text-white mb-1",
                           for: "gameAdminDescInput"
-                        }, "說明", -1 /* HOISTED */)),
+                        }, "說明", -1 /* CACHED */)),
                         _withDirectives(_createElementVNode("textarea", {
                           id: "gameAdminDescInput",
                           class: "form-control form-control-sm bg-dark border-secondary text-white",
@@ -1717,7 +1717,7 @@ return function render(_ctx, _cache) {
                           _cache[17] || (_cache[17] = _createElementVNode("label", {
                             class: "form-check-label small text-white",
                             for: "gameAdminOpenNewTab"
-                          }, "在新分頁開啟（禁止 iframe 嵌入的網站請勾選）", -1 /* HOISTED */))
+                          }, "在新分頁開啟（禁止 iframe 嵌入的網站請勾選）", -1 /* CACHED */))
                         ]),
                         _createElementVNode("div", _hoisted_45, [
                           _createElementVNode("button", {
@@ -1767,38 +1767,38 @@ return function render(_ctx, _cache) {
                           title: "上移",
                           disabled: idx === 0 || _ctx.adminBusy,
                           onClick: $event => (_ctx.moveAdminCard(idx, -1))
-                        }, _cache[18] || (_cache[18] = [
-                          _createElementVNode("i", { class: "bi bi-arrow-up" }, null, -1 /* HOISTED */)
-                        ]), 8 /* PROPS */, _hoisted_59),
+                        }, [...(_cache[18] || (_cache[18] = [
+                          _createElementVNode("i", { class: "bi bi-arrow-up" }, null, -1 /* CACHED */)
+                        ]))], 8 /* PROPS */, _hoisted_59),
                         _createElementVNode("button", {
                           type: "button",
                           class: "btn btn-sm btn-outline-light",
                           title: "下移",
                           disabled: idx === _ctx.adminDraft.length - 1 || _ctx.adminBusy,
                           onClick: $event => (_ctx.moveAdminCard(idx, 1))
-                        }, _cache[19] || (_cache[19] = [
-                          _createElementVNode("i", { class: "bi bi-arrow-down" }, null, -1 /* HOISTED */)
-                        ]), 8 /* PROPS */, _hoisted_60),
+                        }, [...(_cache[19] || (_cache[19] = [
+                          _createElementVNode("i", { class: "bi bi-arrow-down" }, null, -1 /* CACHED */)
+                        ]))], 8 /* PROPS */, _hoisted_60),
                         _createElementVNode("button", {
                           type: "button",
                           class: "btn btn-sm btn-outline-warning",
                           title: "編輯",
                           disabled: _ctx.adminBusy,
                           onClick: $event => (_ctx.openAdminEditForm(idx))
-                        }, _cache[20] || (_cache[20] = [
-                          _createElementVNode("i", { class: "bi bi-pencil" }, null, -1 /* HOISTED */),
-                          _createElementVNode("span", { class: "d-none d-sm-inline ms-1" }, "編輯", -1 /* HOISTED */)
-                        ]), 8 /* PROPS */, _hoisted_61),
+                        }, [...(_cache[20] || (_cache[20] = [
+                          _createElementVNode("i", { class: "bi bi-pencil" }, null, -1 /* CACHED */),
+                          _createElementVNode("span", { class: "d-none d-sm-inline ms-1" }, "編輯", -1 /* CACHED */)
+                        ]))], 8 /* PROPS */, _hoisted_61),
                         _createElementVNode("button", {
                           type: "button",
                           class: "btn btn-sm btn-outline-danger",
                           title: "刪除",
                           disabled: _ctx.adminBusy,
                           onClick: $event => (_ctx.deleteAdminCard(idx))
-                        }, _cache[21] || (_cache[21] = [
-                          _createElementVNode("i", { class: "bi bi-trash" }, null, -1 /* HOISTED */),
-                          _createElementVNode("span", { class: "d-none d-sm-inline ms-1" }, "刪除", -1 /* HOISTED */)
-                        ]), 8 /* PROPS */, _hoisted_62)
+                        }, [...(_cache[21] || (_cache[21] = [
+                          _createElementVNode("i", { class: "bi bi-trash" }, null, -1 /* CACHED */),
+                          _createElementVNode("span", { class: "d-none d-sm-inline ms-1" }, "刪除", -1 /* CACHED */)
+                        ]))], 8 /* PROPS */, _hoisted_62)
                       ])
                     ], 2 /* CLASS */))
                   }), 128 /* KEYED_FRAGMENT */))
@@ -1807,7 +1807,7 @@ return function render(_ctx, _cache) {
               ? (_openBlock(), _createElementBlock("div", _hoisted_63, [
                   _createElementVNode("div", _hoisted_64, [
                     _createElementVNode("span", _hoisted_65, [
-                      _cache[22] || (_cache[22] = _createElementVNode("i", { class: "bi bi-code-square me-1" }, null, -1 /* HOISTED */)),
+                      _cache[22] || (_cache[22] = _createElementVNode("i", { class: "bi bi-code-square me-1" }, null, -1 /* CACHED */)),
                       _createTextVNode("匯出檔案內容：" + _toDisplayString(_ctx.exportFilename), 1 /* TEXT */)
                     ]),
                     _createElementVNode("div", _hoisted_66, [
@@ -1815,18 +1815,18 @@ return function render(_ctx, _cache) {
                         type: "button",
                         class: "btn btn-sm btn-outline-light rounded-pill px-3",
                         onClick: _ctx.copyExportContent
-                      }, _cache[23] || (_cache[23] = [
-                        _createElementVNode("i", { class: "bi bi-clipboard me-1" }, null, -1 /* HOISTED */),
-                        _createTextVNode("複製 ")
-                      ]), 8 /* PROPS */, _hoisted_67),
+                      }, [...(_cache[23] || (_cache[23] = [
+                        _createElementVNode("i", { class: "bi bi-clipboard me-1" }, null, -1 /* CACHED */),
+                        _createTextVNode("複製 ", -1 /* CACHED */)
+                      ]))], 8 /* PROPS */, _hoisted_67),
                       _createElementVNode("button", {
                         type: "button",
                         class: "btn btn-sm btn-info text-dark fw-semibold rounded-pill px-3",
                         onClick: _ctx.downloadExportContent
-                      }, _cache[24] || (_cache[24] = [
-                        _createElementVNode("i", { class: "bi bi-download me-1" }, null, -1 /* HOISTED */),
-                        _createTextVNode("下載 ")
-                      ]), 8 /* PROPS */, _hoisted_68),
+                      }, [...(_cache[24] || (_cache[24] = [
+                        _createElementVNode("i", { class: "bi bi-download me-1" }, null, -1 /* CACHED */),
+                        _createTextVNode("下載 ", -1 /* CACHED */)
+                      ]))], 8 /* PROPS */, _hoisted_68),
                       _createElementVNode("button", {
                         type: "button",
                         class: "btn btn-sm btn-outline-secondary rounded-pill px-2",
@@ -1850,16 +1850,16 @@ return function render(_ctx, _cache) {
                 class: "btn btn-sm btn-outline-light rounded-pill px-3",
                 disabled: _ctx.adminBusy,
                 onClick: _ctx.exitAdminMode
-              }, _cache[25] || (_cache[25] = [
-                _createElementVNode("i", { class: "bi bi-arrow-left me-1" }, null, -1 /* HOISTED */),
-                _createTextVNode("回到遊戲清單 ")
-              ]), 8 /* PROPS */, _hoisted_73),
+              }, [...(_cache[25] || (_cache[25] = [
+                _createElementVNode("i", { class: "bi bi-arrow-left me-1" }, null, -1 /* CACHED */),
+                _createTextVNode("回到遊戲清單 ", -1 /* CACHED */)
+              ]))], 8 /* PROPS */, _hoisted_73),
               _createElementVNode("div", _hoisted_74, [
                 (_ctx.adminDirty)
-                  ? (_openBlock(), _createElementBlock("span", _hoisted_75, _cache[26] || (_cache[26] = [
-                      _createElementVNode("i", { class: "bi bi-exclamation-circle me-1" }, null, -1 /* HOISTED */),
-                      _createTextVNode("有未儲存的變更 ")
-                    ])))
+                  ? (_openBlock(), _createElementBlock("span", _hoisted_75, [...(_cache[26] || (_cache[26] = [
+                      _createElementVNode("i", { class: "bi bi-exclamation-circle me-1" }, null, -1 /* CACHED */),
+                      _createTextVNode("有未儲存的變更 ", -1 /* CACHED */)
+                    ]))]))
                   : _createCommentVNode("v-if", true),
                 _createElementVNode("button", {
                   type: "button",
@@ -1867,7 +1867,7 @@ return function render(_ctx, _cache) {
                   disabled: _ctx.adminBusy,
                   onClick: _ctx.saveAdminDefaults
                 }, [
-                  _cache[27] || (_cache[27] = _createElementVNode("i", { class: "bi bi-cloud-check me-1" }, null, -1 /* HOISTED */)),
+                  _cache[27] || (_cache[27] = _createElementVNode("i", { class: "bi bi-cloud-check me-1" }, null, -1 /* CACHED */)),
                   (_ctx.adminBusy)
                     ? (_openBlock(), _createElementBlock("span", _hoisted_77, "處理中..."))
                     : (_ctx.adminDirty)
@@ -1883,7 +1883,7 @@ return function render(_ctx, _cache) {
                 _createElementVNode("div", _hoisted_83, [
                   _cache[29] || (_cache[29] = _createElementVNode("span", { class: "input-group-text bg-black border-secondary text-white-50" }, [
                     _createElementVNode("i", { class: "bi bi-search" })
-                  ], -1 /* HOISTED */)),
+                  ], -1 /* CACHED */)),
                   _withDirectives(_createElementVNode("input", {
                     type: "text",
                     id: "gameHubSearchInput",
@@ -1897,7 +1897,7 @@ return function render(_ctx, _cache) {
               ]),
               _cache[30] || (_cache[30] = _createElementVNode("div", { class: "col-12 col-md-6 text-md-end text-white-50 small" }, [
                 _createElementVNode("span", null, "點擊「在線開啟」直接在當前頁面操作，或點擊「跳轉原網頁」另開新分頁。")
-              ], -1 /* HOISTED */))
+              ], -1 /* CACHED */))
             ]),
             _createElementVNode("div", _hoisted_85, [
               (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.filteredGames, (game) => {
@@ -1913,7 +1913,7 @@ return function render(_ctx, _cache) {
                         }, _toDisplayString(game.badge || '熱門工具'), 3 /* TEXT, CLASS */),
                         _cache[31] || (_cache[31] = _createElementVNode("span", { class: "small text-white-50" }, [
                           _createElementVNode("i", { class: "bi bi-controller fs-6 text-warning" })
-                        ], -1 /* HOISTED */))
+                        ], -1 /* CACHED */))
                       ]),
                       _createElementVNode("h6", _hoisted_89, _toDisplayString(game.title), 1 /* TEXT */),
                       _createElementVNode("div", _hoisted_90, [
@@ -1928,34 +1928,34 @@ return function render(_ctx, _cache) {
                               key: 0,
                               class: "btn btn-sm btn-primary flex-grow-1 rounded-pill fw-semibold shadow-sm",
                               onClick: $event => (_ctx.openNewTab(game.url))
-                            }, _cache[32] || (_cache[32] = [
-                              _createElementVNode("i", { class: "bi bi-box-arrow-up-right" }, null, -1 /* HOISTED */),
-                              _createTextVNode(" 開啟暢玩 ")
-                            ]), 8 /* PROPS */, _hoisted_94))
+                            }, [...(_cache[32] || (_cache[32] = [
+                              _createElementVNode("i", { class: "bi bi-box-arrow-up-right" }, null, -1 /* CACHED */),
+                              _createTextVNode(" 開啟暢玩 ", -1 /* CACHED */)
+                            ]))], 8 /* PROPS */, _hoisted_94))
                           : (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
                               _createElementVNode("button", {
                                 class: "btn btn-sm btn-primary flex-grow-1 rounded-pill fw-semibold shadow-sm text-nowrap wl-game-btn-open",
                                 onClick: $event => (_ctx.openInline(game))
-                              }, _cache[33] || (_cache[33] = [
-                                _createElementVNode("i", { class: "bi bi-window-fullscreen me-1" }, null, -1 /* HOISTED */),
-                                _createTextVNode(" 在線開啟 ")
-                              ]), 8 /* PROPS */, _hoisted_95),
+                              }, [...(_cache[33] || (_cache[33] = [
+                                _createElementVNode("i", { class: "bi bi-window-fullscreen me-1" }, null, -1 /* CACHED */),
+                                _createTextVNode(" 在線開啟 ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_95),
                               _createElementVNode("button", {
                                 class: "btn btn-sm btn-outline-info rounded-pill text-nowrap wl-game-btn-jump",
                                 onClick: $event => (_ctx.openNewTab(game.url)),
                                 title: "另開新分頁跳轉原網頁"
-                              }, _cache[34] || (_cache[34] = [
-                                _createElementVNode("i", { class: "bi bi-box-arrow-up-right" }, null, -1 /* HOISTED */),
-                                _createTextVNode(" 跳轉 ")
-                              ]), 8 /* PROPS */, _hoisted_96)
+                              }, [...(_cache[34] || (_cache[34] = [
+                                _createElementVNode("i", { class: "bi bi-box-arrow-up-right" }, null, -1 /* CACHED */),
+                                _createTextVNode(" 跳轉 ", -1 /* CACHED */)
+                              ]))], 8 /* PROPS */, _hoisted_96)
                             ], 64 /* STABLE_FRAGMENT */)),
                         _createElementVNode("button", {
                           class: "btn btn-sm btn-outline-danger rounded-pill px-2",
                           onClick: $event => (_ctx.removeGame(game)),
                           title: game.isCustom ? '刪除自定義卡片' : '移除此預設卡片'
-                        }, _cache[35] || (_cache[35] = [
-                          _createElementVNode("i", { class: "bi bi-trash" }, null, -1 /* HOISTED */)
-                        ]), 8 /* PROPS */, _hoisted_97)
+                        }, [...(_cache[35] || (_cache[35] = [
+                          _createElementVNode("i", { class: "bi bi-trash" }, null, -1 /* CACHED */)
+                        ]))], 8 /* PROPS */, _hoisted_97)
                       ])
                     ])
                   ])
@@ -1966,11 +1966,11 @@ return function render(_ctx, _cache) {
                   class: "card h-100 border border-secondary border-opacity-50 shadow-sm rounded-3 d-flex flex-column align-items-center justify-content-center p-4 text-center cursor-pointer wl-game-add-card",
                   onClick: _ctx.openAddForm,
                   title: "點擊新增您喜愛的遊戲攻略或資料庫"
-                }, _cache[36] || (_cache[36] = [
-                  _createElementVNode("i", { class: "bi bi-plus-circle-dotted fs-1 text-warning mb-2 opacity-75" }, null, -1 /* HOISTED */),
-                  _createElementVNode("h6", { class: "fw-bold text-white mb-1" }, "新增自定義遊戲 / Wiki", -1 /* HOISTED */),
-                  _createElementVNode("p", { class: "small text-white-50 mb-0 wl-game-add-desc" }, "可自訂加入任何遊戲 Wiki 百科、素材工具或地圖", -1 /* HOISTED */)
-                ]), 8 /* PROPS */, _hoisted_99)
+                }, [...(_cache[36] || (_cache[36] = [
+                  _createElementVNode("i", { class: "bi bi-plus-circle-dotted fs-1 text-warning mb-2 opacity-75" }, null, -1 /* CACHED */),
+                  _createElementVNode("h6", { class: "fw-bold text-white mb-1" }, "新增自定義遊戲 / Wiki", -1 /* CACHED */),
+                  _createElementVNode("p", { class: "small text-white-50 mb-0 wl-game-add-desc" }, "可自訂加入任何遊戲 Wiki 百科、素材工具或地圖", -1 /* CACHED */)
+                ]))], 8 /* PROPS */, _hoisted_99)
               ])
             ])
           ]))

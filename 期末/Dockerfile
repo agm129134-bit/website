@@ -1,14 +1,14 @@
 # 【總說明】Dockerfile 是「做出容器映像檔 (image) 的食譜」。
 # 配合 docker-compose.yml 使用：compose 會呼叫這份檔案 build 映像，再把它跑成容器。
-# 映像的內容 = Node.js 20 + 本專案原始碼 + 依賴套件；啟動時執行 node server.js。
+# 映像的內容 = Node.js 24 + 本專案原始碼 + 依賴套件；啟動時執行 node server.js。
 # 每一行指令會產生一層 (layer)，Docker 會快取沒變動的層，所以指令順序有講究（見下方 COPY package）。
 # ============================================================
 # Web Library - Dockerfile
-# 輕量級 Node.js 20 Alpine 鏡像 (極速啟動、免外掛套件、無依賴)
+# 輕量級 Node.js 24 Alpine 鏡像 (極速啟動、免外掛套件、無依賴)
 # ============================================================
 
-# FROM：指定基底映像。node:20-alpine = 內建 Node 20 的 Alpine Linux（體積很小，約 100MB 內）。
-FROM node:20-alpine
+# FROM：指定基底映像。node:24-alpine = 內建 Node 24 的 Alpine Linux（體積很小，約 100MB 內）。
+FROM node:24-alpine
 
 # 設定容器環境為生產環境
 # ENV：設定容器內的環境變數。NODE_ENV=production 讓 Node 以正式環境模式執行。

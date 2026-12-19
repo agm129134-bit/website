@@ -14952,10 +14952,10 @@ function ensureVueLoaded() {
     vueLoadingPromise = (async () => {
       try {
         if (!window.Vue) {
-          await loadScriptOnce("js/vendor/vue.runtime.global.prod.js");
+          await loadScriptOnce("js/vendor/vue.runtime.global.prod.js?v=20261219_vue");
         }
         if (!window.WL_VUE_RENDER) {
-          await loadScriptOnce("js/vue-templates.js?v=20261217_player");
+          await loadScriptOnce("js/vue-templates.js?v=20261219_vue");
         }
         return window.Vue;
       } catch (err) {

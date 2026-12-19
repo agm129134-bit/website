@@ -60,7 +60,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "24"
       - key: AI_KEY_SECRET
         generateValue: true
       - key: AI_PROVIDERS
