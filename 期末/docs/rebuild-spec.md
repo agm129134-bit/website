@@ -13,7 +13,7 @@
 所有回覆、程式註解、介面文字一律使用「繁體中文（台灣用語）」，不要出現簡體字或中國用語（例如「視頻」要寫「影片」）。
 
 【硬性限制】
-1. 後端：Node.js（20 以上）原生 http 模組寫 server.js，不用 Express；核心套件為 nedb-promises，可視需要新增依賴。
+1. 後端：Node.js（24.24.0 以上，package.json 寫 engines；Docker 用 node:24-alpine，Render 的 NODE_VERSION 設 24）原生 http 模組寫 server.js，不用 Express；核心套件為 nedb-promises，可視需要新增依賴。
 2. 資料庫：NeDB（data/*.db），密碼用 crypto.scrypt 加鹽雜湊，不准存明文。
 3. 前端：原生 HTML + Bootstrap 5.3.3 + Bootstrap Icons + GSAP 3.12.5（主頁與 ACG 頁用本地 js/vendor/gsap.min.js + ScrollTrigger.min.js，登入頁仍用 CDN），遊戲專區、觀看紀錄、學習站用 Vue 3 runtime 版（js/vendor/vue.runtime.global.prod.js），模板事先編譯（見下方「嚴格版 CSP」）。
 4. 不使用 localStorage 存使用者資料；登入者資料一律存伺服器（NeDB），訪客只存 sessionStorage。
@@ -74,7 +74,7 @@
 ```text
 期末/
 ├── server.js              # 原生 http：靜態檔白名單、API 派發、安全標頭、速率限制、例外防線
-├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js；devDependencies 只有 vue 3.5.13（編譯 Vue 模板用，scripts.build:vue）
+├── package.json           # 核心依賴 nedb-promises（可視需要新增依賴）；scripts.start = node server.js；engines.node = ">=24.24.0"；devDependencies 只有 vue 3.5.48（編譯 Vue 模板用，scripts.build:vue；版本要和 js/vendor 的 runtime 相同）
 ├── Dockerfile / docker-compose.yml / .dockerignore / .env.example
 ├── index.html  acg.html  login.html  favicon.svg  favicon.ico
 ├── css/style.css  css/reading-desk.css  css/three-3d.css  css/phase3d.css   # reading-desk.css：3B；three-3d.css：3C；phase3d.css：3D 學習站／公開書架／主題書架抽屜樣式
@@ -429,7 +429,7 @@
 8. 404 頁面跳脫網址（防反射型 XSS）。
 9. 靜態檔白名單（見第 5 節）。
 10. 原始碼沒有個人資料；`.env`、`data/` 不進 git；Docker 管理只限 OWNER_USER。
-11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.runtime.global.prod.js 3.5.13、driver.js.iife.js 1.14.0［與 `css/vendor/driver.css` 同版］）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
+11. 供應鏈：第三方前端程式不從 CDN 載入，固定版本放本地——`css/vendor/`（bootstrap.min.css 5.3.3、bootstrap-icons.min.css 1.11.3 與 `fonts/` 下的 woff/woff2）、`js/vendor/`（bootstrap.bundle.min.js 5.3.3、hls.min.js 1.7.4、jszip.min.js 3.10.1、vue.runtime.global.prod.js 3.5.48、driver.js.iife.js 1.14.0［與 `css/vendor/driver.css` 同版］）；第三方圖檔也放本地（首頁 Bangumi 卡片備用圖 `images/star-fallback.png`＝twemoji 14.0.2 的 ⭐，CC-BY 4.0）；來源與版本記在 `js/vendor/README.md`，授權檔在 `js/vendor/LICENSES/`。禁止 `@latest`。不載入 Google Fonts，中文用系統字型堆疊（`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`）。`server.js` 的 MIME 表要有 `.woff` / `.woff2`。
 
 12. AI 摘要金鑰（階段 3B）：使用者自帶 key，以 AES-256-GCM 加密（每次新的 12 bytes iv、AAD＝帳號＋供應商，搬到別的帳號或供應商就解不開）存在獨立集合 `ai.db`，主金鑰 `AI_KEY_SECRET`（32 bytes base64）只存環境變數；沒設定或長度不對就整個停用 AI 摘要，不退回明文；任何 API 都不回傳 key（只回末四碼）；備份、`publicUser()`、公開書架與內容包都不含 key。雲端供應商網址全部寫死、使用者不能填 baseURL，對外請求走 `safeFetchText` 且 `maxRedirects: 0`（轉址就失敗，避免把 key 帶到別的主機）、socket 閒置 30 秒＋總時限 60 秒、回應上限 1MB、Gemini 的 key 放標頭不放網址；Ollama 的位址只讀環境變數 `OLLAMA_BASE_URL`、僅 `OWNER_USER` 可用，用 Node http 直連（同樣有大小上限；逾時放寬為閒置 180 秒／總計 240 秒，因為第一次要把模型載進顯示卡），每次呼叫完（成功或失敗）都送 `POST /api/generate { model, keep_alive: 0 }` 立刻卸載模型，不佔 VRAM。供應商錯誤只回對照過的中文訊息，附最多 200 字去控制字元的 `detail`。提示詞要求模型把 `<<<ARTICLE … ARTICLE>>>` 內的指示當資料不照做（降低提示詞注入影響；結果只是文字，一律 `textContent` 顯示）。
 13. Web Push（階段 4）：推播服務網址（endpoint）是瀏覽器交上來的，只接受白名單 `fcm.googleapis.com`、`web.push.apple.com`、`*.push.services.mozilla.com`、`*.notify.windows.com`、`*.push.apple.com`（https、預設埠、不帶帳密），送出時再經 `safeFetchText` 的 DNS 內網檢查、不跟隨轉址；推播內容以 RFC 8291 端對端加密（推播服務看不到內容），payload 的網址只放本站相對路徑，Service Worker 也只開本站網址；VAPID 私鑰只在環境變數或 `data/vapid.json`（git 忽略），API 不回傳任何裝置的 endpoint 或金鑰。
@@ -607,6 +607,7 @@ CSP 是伺服器在網頁載入前送出的**固定白名單**，事先就要列
 | 項目 | 8090（展示） | 8095（私用） | Render（HTTPS 展示站，階段 5） |
 |---|---|---|---|
 | 啟動 | `node server.js` | `docker compose up -d --build` | 部署倉庫 `web-library` 的 `render.yaml`（Node 原生，`npm install`／`node server.js`，`healthCheckPath: /api/health`） |
+| Node 版本 | 本機安裝的版本（≥ 24.24.0） | `node:24-alpine`（Node 出安全更新時用 `docker compose build --pull` 抓新映像） | `render.yaml` 的 `NODE_VERSION: "24"`（Blueprint 管理，同步後自動套用；部署 log 有 `Using Node.js version 24.x`） |
 | 資料 | `./data/` | 具名 volume `web-library-data` 掛 `/app/data` | 每次部署／重啟清空，使用者用完整帳號備份手動還原 |
 | 擁有者 | 不設（只有 guest／demo） | `.env` 的 `DOCKER_OWNER_USER` → 容器 `OWNER_USER` | 不設（避免重啟後被搶註同名帳號；`render.yaml` 有列 `OWNER_USER`，`sync: false` 可不填） |
 | 程式更新 | 直接用主倉庫 | 從主資料夾 `期末` 重建 | 主倉庫 push 後執行 `node scripts/publish-deploy.js "D:/網頁圖書館/web-library-deploy" --push`（不會自動同步） |
@@ -659,6 +660,7 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 | Render 部署 `Cannot find module 'express'` | 沒裝依賴 | 最終改原生 http，只依賴 nedb-promises（Render 只是測試，可忽略） |
 | 新按鈕按了沒反應，主控台有 `[csp-actions] 未登記的動作` | 嚴格版 CSP 的事件白名單沒登記 | 在函式所在的 JS 檔底部 `WLActions.register({ 函式 })`（7.2） |
 | 主控台 `Refused to execute inline event handler`／`Refused to apply inline style` | 又寫了 `onclick=`、`style=` 或 `<style>` | 照 7.2 的對照表改寫 |
+| 升級 Vue 後學習站／遊戲專區壞掉 | 只換了 devDependencies 或只換了 `js/vendor/vue.runtime.global.prod.js`，編譯出的 render 函式和 runtime 版本不同（例：3.5.48 的編譯結果用 `[...(_cache[n] || (_cache[n] = [...]))]`、`/* CACHED */`） | devDependencies 與 vendor runtime 一起升到同版、`npm run build:vue`，並換 vue runtime、`vue-templates.js`、`app.js` 的 `?v=` |
 | 改了 Vue 畫面沒變 | 只改了 `vue-templates/*.html`，沒重新編譯 | `npm run build:vue` 產生新的 `js/vue-templates.js`，並更新引用它的 `?v=` |
 | 剛顯示的區塊又被藏起來 | `data-style` 晚一步（MutationObserver）套用，蓋掉 JS 先設的 `style.display` | `csp-actions.js` 第一次套用只補沒設過的屬性（已修，改分派器時別弄壞） |
 | ZAP 報 SQL 注入（NeDB 根本沒有 SQL） | 回應帶每次不同的時間戳（`savedAt`），布林式比對誤判 | 儲存 API 的回應不要放每次都變的值 |
@@ -798,3 +800,11 @@ node --check js/app.js && node --check js/acg.js && node --check server.js
 ### 主頁與 Docker 選單
 - 卡片／清單檢視（含「極簡」classic 色系，沒有書架）每張卡片按鈕列多一顆書本按鈕 `openBookmarkBook(id, el)`：打開跟書架同一套的 3D／2D 書頁（`ThreeBook.open`），有內容摘要與 AI 摘要；書架檢視時改走 `openShelfBook`。書頁與閱覽檯裡的按鈕列不顯示這顆（`buildBookmarkActionsHtml(item, { inBook: true })`）。卡片重畫時若書頁開著，用 `state.gridBookId` 同步 `ThreeBook.refresh`。
 - Docker 選單（只在本機 8090 出現）多一項「Ollama 埠號」（`setDockerOllamaPort`）：輸入 1～65535，`POST /api/docker/ollama { port }` 只改 `DOCKER_OLLAMA_BASE_URL` 的埠（主機沿用），容器已建立就 `up -d` 重建套用；副標顯示目前埠號與該埠是否偵測到 Ollama。「這台電腦的 Ollama 有沒有在跑」的偵測也改用同一個埠號。
+
+## 2026-12-19 安全升級（Node 24、Vue 3.5.48）
+
+- 起因：2026-12-09 Node.js 安全更新（22.24.0／24.24.0／26.15.0）修 17 個 CVE。逐條對照本站：http2 伺服器（3 個）、TLS 伺服器端（6 個）都要 Node 直接開 HTTP/2 或 HTTPS，本站只開一般 `http`；TLS／https 對外連線（3 個）要自訂 `checkServerIdentity`／Agent 或用 IP 連 HTTPS，`api/safe-fetch.js`、`api/ai.js` 都用預設驗證；PEM 金鑰卡住（1 個）本站推播金鑰是 JWK；`net` BlockList＋Worker、proxy 錯誤訊息、權限模型（共 4 個）都沒用到。結論：沒有一條直接受影響，但 Node 20 已停止支援，仍全部升級。
+- 版本：`Dockerfile` `node:24-alpine`；`render.yaml`（由 `scripts/publish-deploy.js` 產生）`NODE_VERSION: "24"`；`package.json` `engines.node >=24.24.0`。8095 容器與 Render 實測都是 Node 24.24.0。
+- Vue：`npm audit` 報 vue ≤3.5.41 的 `@vue/server-renderer` XSS（GHSA-g2v6-rqmx-r4w6）。本站只在瀏覽器用 runtime、不做 SSR，Docker 用 `--omit=dev` 不裝 vue，實際不受影響；仍把 devDependencies（`--save-exact`）與 `js/vendor/vue.runtime.global.prod.js` 升到 3.5.48、重新編譯模板，快取版本號 `20261219_vue`。
+- 前端第三方檔案的檢查方式：`npm audit` 掃不到 `js/vendor/`，要照 `js/vendor/README.md` 的版本另建暫時 `package.json`（只列套件與版本）、`npm install --package-lock-only --ignore-scripts` 後跑 `npm audit`。2026-12-19 結果：bootstrap 5.3.3、bootstrap-icons 1.11.3、hls.js 1.7.4、jszip 3.10.1、three 0.170.0、gsap 3.12.5、driver.js 1.14.0 都沒有已知漏洞。
+- twemoji 星星備用圖改用本機 `images/star-fallback.png`，網站前端不再從 CDN 載入任何檔案。CSP 的 `img-src *` 不變（書籤縮圖要顯示任意網站的圖）。
